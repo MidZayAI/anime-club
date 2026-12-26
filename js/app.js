@@ -1,8 +1,10 @@
-import {DB,h,load} from "./core.js";
+import {DB,block,h,load,onColor} from "./core.js";
 import {homePage,statsPage,versusPage} from "./stats.js";
 import {openRoom,watchGallery} from "./room.js";
 import {draftHome,draftRoom,galleryPage} from "./draft.js";
 import {hush,songRoom,songsHome} from "./songs.js";
+import {isMuted,setMuted} from "./sound.js";
+import {animate,still} from "./motion.js";
 
 const app=document.getElementById("app");let leave=null,timers=[],visit=0,follow=null;
 const clear=()=>{timers.forEach(clearInterval);timers=[]};
@@ -12,34 +14,43 @@ function show(...nodes){
   const kept=Object.fromEntries([...app.querySelectorAll("[data-keep]")].map(e=>[e.dataset.keep,[e.scrollTop,e.scrollLeft]]));
   app.replaceChildren(...nodes.flat(9).filter(Boolean));
   for(const e of app.querySelectorAll("[data-keep]"))if(kept[e.dataset.keep])[e.scrollTop,e.scrollLeft]=kept[e.dataset.keep];
+  // The header takes the first section's color; the footer picks one that differs from the last.
+  const tones=[...app.querySelectorAll("[data-tone]")],first=app.firstElementChild?.matches("[data-tone],.recap")?tones[0]?.dataset.tone:"#ffd60a",last=tones.at(-1)?.dataset.tone;
+  document.body.style.setProperty("--bg",first);document.body.style.setProperty("--ink",onColor(first));document.body.style.setProperty("--fbg",last==="#ff9be0"?"#ffd60a":"#ff9be0");
   const b=id&&document.getElementById(id);if(b){if(typed!=null)b.value=typed;b.focus({preventScroll:true});if(sel)try{b.setSelectionRange(...sel)}catch{}}
 }
+// First look at a page: slide it in and start its scroll effects.
+function open(...nodes){show(...nodes);app.classList.remove("enter");void app.offsetWidth;app.classList.add("enter");animate(app)}
+app.addEventListener("animationend",e=>e.target===app&&app.classList.remove("enter"));
 const goRoom=code=>{const to="#room-"+code;location.hash===to?route():location.hash=to};
 async function route(){
   const my=++visit,[page,...rest]=(location.hash.slice(1)||"home").split("-"),arg=rest.join("-");
-  leave?.();leave=null;clear();hush();if(page!=="room")follow=null;
+  leave?.();leave=null;clear();hush();still();let scene="";if(page!=="room")follow=null;
   const tab={stats:"stats",versus:"versus",draft:"draft",gallery:"draft",songs:"songs"}[page];
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
-  scrollTo(0,0);
-  if(page==="stats")return show(statsPage(arg));
-  if(page==="versus")return show(versusPage(...arg.split("--")));
-  if(page==="draft")return show(draftHome(goRoom));
-  if(page==="songs")return show(songsHome(goRoom));
-  const wait=()=>show(h("p.wrap.sec",{},"Connecting…")),fail=()=>my===visit&&show(h("section.wrap.sec.stack",{},h("h1",{},"Couldn't connect"),h("p.lead",{},"Check your connection, then try again."),h("div",{},h("button.go",{onclick:route},"Try again"))));
-  if(page==="gallery"){wait();try{const stop=await watchGallery(g=>my===visit&&show(galleryPage(g)));my===visit?leave=stop:stop()}catch{fail()}return}
+  scrollTo({top:0,behavior:"instant"});
+  if(page==="stats")return open(statsPage(arg));
+  if(page==="versus")return open(versusPage(...arg.split("--")));
+  if(page==="draft")return open(draftHome(goRoom));
+  if(page==="songs")return open(songsHome(goRoom));
+  const wait=()=>show(block("yellow",h("p",{},"Connecting…"))),fail=()=>my===visit&&show(block("yellow",h("h1",{},"Couldn't connect"),h("p.lead",{},"Check your connection, then try again."),h("div",{style:"margin-top:24px"},h("button.go",{onclick:route},"Try again"))));
+  if(page==="gallery"){wait();try{const stop=await watchGallery(g=>my===visit&&(scene?show(galleryPage(g)):(scene="g",open(galleryPage(g)))));my===visit?leave=stop:stop()}catch{fail()}return}
   if(page==="room"&&/^([A-Z]{4})$/.test(arg.toUpperCase())){
     wait();
     const draw=room=>{if(my!==visit)return;const s=room.state;
-      if(!s?.meta)return show(h("section.wrap.sec.stack",{},h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Song rooms"))));
+      if(!s?.meta)return show(block("yellow",h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{style:"margin-top:24px"},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Song rooms"))));
       const me=room.me();
       if(s.meta.next){if(me)follow={list:me.list||"",name:me.name,knows:me.knows||""};return goRoom(s.meta.next)}
       if(!me&&follow){const f=follow;follow=null;room.join(f).catch(()=>{});return} // rejoin as the same person after "again"
       if(me&&room.solo)follow={list:me.list||"",name:me.name,knows:me.knows||""};
-      clear();room.redraw=()=>draw(room);show((s.meta.game==="songs"?songRoom:draftRoom)(room,t=>timers.push(t)))};
+      clear();room.redraw=()=>draw(room);const page=(s.meta.game==="songs"?songRoom:draftRoom)(room,t=>timers.push(t)),now=s.meta.phase+!!me;if(now!==scene){if(scene)scrollTo({top:0,behavior:"instant"});scene=now;open(page)}else{still();show(page)}};
     try{const stop=await openRoom(arg.toUpperCase(),draw);my===visit?leave=stop:stop()}catch{fail()}
     return;
   }
-  show(homePage());
+  open(homePage());
 }
+const speaker=document.getElementById("sound"),wave=()=>{const off=isMuted();speaker.setAttribute("aria-label",off?"Turn sound effects on":"Turn sound effects off");speaker.title=speaker.getAttribute("aria-label");
+  speaker.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/>${off?'<path d="M16 9.5l5 5m0-5l-5 5"/>':'<path d="M15.5 9a4.5 4.5 0 010 6M18.5 6.5a8 8 0 010 11"/>'}</svg>`};
+speaker.onclick=()=>{setMuted(!isMuted());wave()};wave();
 try{await load();document.getElementById("updated").textContent=`Lists updated ${DB.updated}.`;addEventListener("hashchange",route);route()}
-catch(e){console.error(e);show(h("section.wrap.sec",{},h("h1",{},"The lists didn't load"),h("p.lead",{},"Refresh the page to try again.")))}
+catch(e){console.error(e);show(block("yellow",h("h1",{},"The lists didn't load"),h("p.lead",{},"Refresh the page to try again.")))}

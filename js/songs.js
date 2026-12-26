@@ -1,6 +1,8 @@
-import {DB,DONE,h,paint,person,rng,shuffle,store} from "./core.js";
+import {DB,DONE,block,h,num,paint,person,rng,shuffle,store,tone} from "./core.js";
 import {createRoom,invite,joinForm,seatColor} from "./room.js";
 import {list} from "./draft.js";
+import {quietWhen,sfx} from "./sound.js";
+import {confetti} from "./motion.js";
 
 export const LEVELS={easy:["Easy","Famous openings, longer clips",[5,10,20]],normal:["Normal","Most openings and endings",[2,5,10,20]],hard:["Hard","Deep cuts, tiny clips",[1,3,8]]};
 const LIMIT=30,LEAD=4; // seconds to answer; countdown before the clip
@@ -23,11 +25,10 @@ export const songOf=q=>DB.songs.find(s=>s.dz===q.dz&&q.opts.includes(fam(s)));
 export function pointsFor(step,secs,streak){return Math.round((Math.max(250,1000-200*step-15*Math.max(0,secs))+(streak>=3?200:0))/10)*10}
 export function standings(s){const rounds=list(s.meta.qs).length;
   return Object.entries(s.players||{}).map(([uid,p])=>{let pts=0,right=0,run=0,best=0;for(let r=0;r<rounds;r++){const a=s.answers?.[r]?.[uid];if(a?.ok){pts+=a.pts;right++;best=Math.max(best,++run)}else if(a||r<s.meta.round)run=0}return{uid,p,pts,right,run,best}}).sort((a,b)=>b.pts-a.pts)}
-// Rounds where at least half the room got it right hurt the demon.
-const wins=s=>list(s.meta.qs).filter((_,r)=>{const a=Object.values(s.answers?.[r]||{});return a.length&&(r<s.meta.round||s.meta.reveal)&&a.filter(x=>x.ok).length>=Math.max(1,Object.values(s.players).filter(p=>p.online).length/2)}).length;
-
 // ---- audio: one player, unlocked by a tap, with a fresh Deezer link per song (links expire after about 15 minutes)
 const audio=new Audio();audio.preload="auto";let stopAt=null,unlocked=false;
+quietWhen(()=>stopAt!=null&&!audio.paused); // no sound effects over a clip
+for(const e of ["playing","pause","ended"])audio.addEventListener(e,()=>document.querySelector(".card")?.classList.toggle("live",stopAt!=null&&!audio.paused));
 audio.addEventListener("timeupdate",()=>{if(stopAt!=null&&audio.currentTime>=stopAt)audio.pause()});
 const SILENCE="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
 export function unlock(){if(unlocked)return;unlocked=true;audio.src=SILENCE;audio.play().catch(()=>{})}
@@ -40,60 +41,70 @@ async function cue(id){const url=await link(id);if(audio.src!==url){audio.src=ur
 async function play(id,secs){await cue(id);stopAt=secs;audio.currentTime=0;await audio.play()}
 export function hush(){audio.pause();stopAt=null}
 
-function boss(ko,mad){
-  const eye=x=>ko?`<path d="M${x-13} 118l26 24m0-24l-26 24" stroke="#121216" stroke-width="8" stroke-linecap="round"/>`:`<ellipse cx="${x}" cy="132" rx="20" ry="${mad?15:20}" fill="#fff"/><circle cx="${x}" cy="135" r="9" fill="#121216"/><path d="M${x-26} ${x<160?108:120}L${x+26} ${x<160?120:108}" stroke="#121216" stroke-width="11" stroke-linecap="round"/>`;
-  return `<svg viewBox="0 0 320 270" role="img" aria-label="The Karaoke Demon"><path d="M88 78Q46 56 54 6Q98 18 128 60ZM232 78Q274 56 266 6Q222 18 192 60Z" fill="#fff"/><path d="M30 270Q40 206 110 200H210Q280 206 290 270Z" fill="#1733c4"/><rect x="72" y="44" width="176" height="190" rx="82" fill="#2f55ff"/><path d="M196 50Q248 70 248 126V152Q248 220 184 233Q216 190 216 130Q216 80 196 50Z" fill="#1733c4"/><path d="M66 130Q66 36 160 36T254 130" fill="none" stroke="#121216" stroke-width="13"/><rect x="50" y="108" width="34" height="64" rx="17" fill="#ff4d5e"/><rect x="236" y="108" width="34" height="64" rx="17" fill="#ff4d5e"/>${eye(124)}${eye(196)}${ko?`<ellipse cx="160" cy="196" rx="18" ry="13" fill="#121216"/>`:`<path d="M112 172Q160 190 208 172Q204 222 160 224Q116 222 112 172Z" fill="#121216"/><path d="M124 176l10 22 10-18zM176 180l10 18 10-22z" fill="#fff"/>`}<path d="M232 270L216 226 238 216 262 270Z" fill="#121216"/><circle cx="222" cy="206" r="24" fill="#d9d9e0"/><path d="M207 198l30 20M215 188l26 18" stroke="#8b8b98" stroke-width="4"/></svg>`}
-function stage(s,big,cls=""){const need=Math.ceil(list(s.meta.qs).length*.6),hp=Math.max(0,1-wins(s)/need),e=h("div.stage"+cls,{style:paint("#ffd60a")});e.innerHTML=boss(hp===0,hp<.4);
-  e.prepend(h("div.hp",{title:"Demon's health"},h("i",{style:`width:${hp*100}%;background:#ff4d5e`})));e.append(big);return e}
 const youtube=(s)=>h("a",{href:"https://www.youtube.com/results?search_query="+encodeURIComponent(`${s.n} ${s.by} ${DB.anime[s.id].t}`),target:"_blank",rel:"noopener"},"YouTube");
 
 export function songsHome(go){
-  const err=h("p.err",{role:"alert"}),code=h("input",{id:"song-code",maxlength:4,placeholder:"ABCD",autocomplete:"off",style:"text-transform:uppercase;width:110px"});
+  const err=h("p.err",{role:"alert"}),code=h("input",{id:"song-code",maxlength:4,class:"letters",placeholder:"ABCD",autocomplete:"off"});
   const make=solo=>{unlock();createRoom("songs",{level:store.get("club-level","normal"),rounds:10},solo).then(go,()=>err.textContent="Couldn't make a room. Check your connection.")};
-  if(!DB.songs.length)return h("section.wrap.sec",{},h("h1",{},"Song rooms"),h("p.lead",{},"No songs loaded yet. Run tools/songs.py to build the list."));
-  return h("section.wrap.sec.stack",{},h("h1",{},"Name that anime"),h("p.lead",{},`Everyone hears the same clip and picks from 4 anime. ${DB.songs.length} openings and endings, all from shows your group has finished.`),
-    h("div.row",{},h("button.go",{onclick:()=>make(false)},"Start a room"),h("button",{onclick:()=>make(true)},"Play alone"),h("form.row",{onsubmit:e=>{e.preventDefault();const c=code.value.trim().toUpperCase();unlock();/^[A-Z]{4}$/.test(c)?go(c):err.textContent="Room codes are 4 letters."}},h("label",{for:"song-code"},"or join"),code,h("button",{},"Join"))),err,
-    h("p.mute",{},"Clips are 30-second previews from Deezer, which picks the part of the song, so you may get the chorus rather than the TV intro."));
+  if(!DB.songs.length)return block("green",h("h1",{},"Song rooms"),h("p.lead",{},"No songs loaded yet. Run tools/songs.py to build the list."));
+  const step=(t,d,i)=>h("div.card-l",{"data-in":"pop"},h("h2",{},t),h("p",{},d));
+  return[block("green",h("div.stack.center",{},h("h1",{"data-in":""},"Name that anime"),h("p.lead",{},`Everyone hears the same clip and picks from 4 anime. ${DB.songs.length} openings and endings, all from shows your group has finished.`),
+      h("div.row",{style:"margin-top:12px"},h("button.go",{onclick:()=>make(false)},"Start a room"),h("button.go",{onclick:()=>make(true)},"Play alone")),
+      h("form.row",{onsubmit:e=>{e.preventDefault();const c=code.value.trim().toUpperCase();unlock();/^[A-Z]{4}$/.test(c)?go(c):err.textContent="Room codes are 4 letters."}},h("label",{for:"song-code"},"Have a code?"),code,h("button",{},"Join")),err)),
+    block("yellow",h("div.g3",{},step("Be quick","1,000 points for an instant answer. They drain while you think."),step("Need more?","Hear a longer clip for 200 fewer points."),step("Get on a run","Three right in a row adds 200 to every answer until you miss."))),
+    block("cream",h("p",{},"Clips are 30-second previews from Deezer, which picks the part of the song, so you may get the chorus rather than the TV intro."))];
 }
 const ui={};
 export function songRoom(room,later){
   const s=room.state,{meta}=s,me=room.me(),host=room.isHost(),players=room.players(),here=players.filter(p=>p.online);
-  if(ui.room!==room.code+meta.seed)Object.assign(ui,{room:room.code+meta.seed,round:-1,step:0,played:false,msg:"",bad:false});
-  if(!me)return h("section.wrap.sec.cols",{onclick:unlock},joinForm(room,{guestText:"No list here? Join as a guest and tick the shows you know."}),h("div",{},h("h1",{},"Song room"),h("p.lead",{},room.solo?"Just you against the Karaoke Demon.":`${here.length} in the room`)));
+  if(ui.room!==room.code+meta.seed)Object.assign(ui,{room:room.code+meta.seed,round:-1,step:0,played:false,msg:"",bad:false,over:false});
+  const lobby=(...k)=>{const b=block("green",...k);b.onclick=unlock;return b};
+  if(!me)return lobby(h("div.g2.wide",{},h("div",{},h("h1",{},room.solo?"Play alone":"Song room"),h("p.lead",{},room.solo?"Get 60% right to win.":`${here.length} in the room`)),joinForm(room,{guestText:"No list here? Join as a guest and tick the shows you know."})));
   if(meta.phase==="lobby"){
     const known=new Set(String(me.knows||"").split(",").filter(Boolean).map(Number)),shows=byFame().slice(0,120);
-    return h("section.wrap.sec.stack",{onclick:unlock},h("div.cols",{},room.solo?h("div",{},h("h1",{},"Play alone"),h("p.lead",{},"Beat the Karaoke Demon by getting 60% right.")):invite(room),
+    return[lobby(h("div.g2.wide",{},room.solo?h("div",{},h("h1",{},"Play alone"),h("p.lead",{},"Get 60% right to win.")):invite(room),
       h("div.stack",{},!room.solo&&h("div.board",{},players.map(p=>h("div",{},h("span",{style:paint(seatColor(p))},h("span.dot"),p.name,p.online?"":" (left)")))),
-      host?h("div.panel.stack",{},h("div.row",{role:"group","aria-label":"Difficulty"},Object.entries(LEVELS).map(([k,[t]])=>h("button",{style:"background:"+(meta.level===k?"":"var(--bg)"),"aria-pressed":String(meta.level===k),onclick:()=>{store.set("club-level",k);room.put({"meta/level":k})}},t))),h("p.mute",{},LEVELS[meta.level][1]),
-        h("div.row",{role:"group","aria-label":"Rounds"},[10,15].map(n=>h("button",{style:"background:"+(meta.rounds===n?"":"var(--bg)"),"aria-pressed":String(meta.rounds===n),onclick:()=>room.put({"meta/rounds":n})},n+" songs"))),
-        h("button.go",{onclick:()=>{unlock();room.put({"meta/qs":buildRounds(here,meta.level,meta.rounds,meta.seed),"meta/round":0,"meta/reveal":false,"meta/roundAt":room.now()+LEAD*1000,"meta/phase":"play"})}},"Start")):h("p.mute",{},`${LEVELS[meta.level][0]}, ${meta.rounds} songs. Waiting for the host to start.`))),
-      !me.list&&h("div.stack",{},h("h2",{},"Which of these do you know?"),h("div.known",{"data-keep":"known"},shows.map(f=>h("label",{},h("input",{type:"checkbox",checked:known.has(f),onchange:e=>{e.target.checked?known.add(f):known.delete(f);room.put({[`players/${room.uid}/knows`]:[...known].join(",")})}}),title(f))))));
+      host?h("div.stack",{},h("div.row",{role:"group","aria-label":"Difficulty"},Object.entries(LEVELS).map(([k,[t]])=>h("button",{"aria-pressed":String(meta.level===k),onclick:()=>{store.set("club-level",k);room.put({"meta/level":k})}},t))),h("p",{},LEVELS[meta.level][1]),
+        h("div.row",{role:"group","aria-label":"Rounds"},[10,15].map(n=>h("button",{"aria-pressed":String(meta.rounds===n),onclick:()=>room.put({"meta/rounds":n})},n+" songs"))),
+        h("button.go",{onclick:()=>{unlock();room.put({"meta/qs":buildRounds(here,meta.level,meta.rounds,meta.seed),"meta/round":0,"meta/reveal":false,"meta/roundAt":room.now()+LEAD*1000,"meta/phase":"play"})}},"Start")):h("p",{},`${LEVELS[meta.level][0]}, ${meta.rounds} songs. Waiting for the host to start.`)))),
+      !me.list&&block("yellow",h("h2.title",{},"Which of these do you know?"),h("div.known",{"data-keep":"known"},shows.map(f=>h("label",{},h("input",{type:"checkbox",checked:known.has(f),onchange:e=>{e.target.checked?known.add(f):known.delete(f);room.put({[`players/${room.uid}/knows`]:[...known].join(",")})}}),title(f)))))];
   }
-  const qs=list(meta.qs),table=standings(s),board=h("div.board",{},table.map(t=>h("div",{},h("span",{style:paint(seatColor({uid:t.uid,...t.p}))},h("span.dot"),t.p.name,t.p.online?"":" (left)",meta.phase==="play"&&s.answers?.[meta.round]?.[t.uid]?" ✓":""),h("b",{},t.pts.toLocaleString("en-US")))));
+  const qs=list(meta.qs),table=standings(s),r=meta.round,mineAt=i=>s.answers?.[i]?.[room.uid];
+  const board=h("div.board",{},table.map(t=>h("div",{},h("span",{style:paint(seatColor({uid:t.uid,...t.p}))},h("span.dot"),t.p.name,t.p.online?"":" (left)",meta.phase==="play"&&s.answers?.[r]?.[t.uid]?" ✓":""),h("b",{},num(t.pts)))));
+  // One dot per song with your own result. The current one stays blank until the reveal.
+  const past=i=>i<r||meta.reveal&&i===r||meta.phase==="done",track=label=>h("div.track",{},qs.map((_,i)=>past(i)?h("i"+(mineAt(i)?.ok?".yes":".no"),{role:"img","aria-label":`Song ${i+1} ${mineAt(i)?.ok?"right":"wrong"}`},mineAt(i)?.ok?"✓":"✗"):h("i"+(i===r?".now":""),{role:"img","aria-label":`Song ${i+1}`})),label&&h("b",{},label));
   if(meta.phase==="done"){
-    hushOnce();const won=wins(s)>=Math.ceil(qs.length*.6),top=table[0];
-    return h("section.wrap.sec.stack",{},stage(s,h("h1",{},won?"Demon defeated!":"The demon wins")),h("h2",{},room.solo?`${top.right} of ${qs.length} right, ${top.pts.toLocaleString("en-US")} points`:`${top.p.name} takes it with ${top.pts.toLocaleString("en-US")} points`),!room.solo&&board,
-      h("h2",{style:"margin-top:20px"},"Every song"),h("div",{},qs.map((q,i)=>{const x=songOf(q),a=s.answers?.[i]?.[room.uid];return h("div.fight",{},h("img",{src:DB.anime[x.id].c,alt:"",loading:"lazy"}),h("div",{},h("h3",{},x.n),h("p.small.mute",{},`${x.by}. ${DB.anime[x.id].t}, ${x.k==="OP"?"opening":"ending"}. `,youtube(x))),h("span.row",{},h("span",{},a?.ok?"✓":"✗"),h("button",{"aria-label":"Play "+x.n,onclick:e=>{const b=e.currentTarget;play(x.dz,30).catch(()=>b.textContent="No clip")}},"Play")))})),
-      h("div.row",{},host&&h("button.go",{onclick:async()=>{const c=await createRoom("songs",{level:meta.level,rounds:meta.rounds},room.solo);if(!room.solo)room.put({"meta/next":c})}},"Play again"),h("a.btn",{href:"#songs"},"Leave")));
+    const top=table[0],you=table.find(t=>t.uid===room.uid),won=room.solo?top.right>=Math.ceil(qs.length*.6):top.uid===room.uid;
+    if(!ui.over){ui.over=true;hush();setTimeout(()=>{won?(sfx.win(),confetti()):sfx.lose()},350)}
+    return[block(won?"yellow":"coral",h("div.stack.center",{},h("h1",{"data-in":"pop"},room.solo?(won?"You got them!":"So close"):`${top.p.name} takes it`),h("div",{},h("div.big",{},h("span",{"data-count":(room.solo?you:top).pts,"data-tick":"","data-wait":300},num((room.solo?you:top).pts))),h("p.kick",{},room.solo?`points, with ${you.right} of ${qs.length} right`:"points"))),
+        h("div",{style:"max-width:640px;margin:28px auto 0;display:grid;gap:16px"},track(),!room.solo&&board,h("div.row.center",{},host&&h("button.go",{onclick:async()=>{const c=await createRoom("songs",{level:meta.level,rounds:meta.rounds},room.solo);if(!room.solo)room.put({"meta/next":c})}},"Play again"),h("a.btn",{href:"#songs"},"Leave")))),
+      block("cream",h("h2.title",{},"Every song"),h("div.g2.wide",{style:"row-gap:0"},qs.map((q,i)=>{const x=songOf(q),a=mineAt(i);return h("div.fight",{"data-in":""},h("img",{src:DB.anime[x.id].c,alt:"",loading:"lazy"}),h("div",{},h("h3",{},x.n),h("p.small.mute",{},`${x.by}. ${DB.anime[x.id].t}, ${x.k==="OP"?"opening":"ending"}. `,youtube(x))),h("span.row",{},h("span",{"aria-label":a?.ok?"Right":"Wrong"},a?.ok?"✓":"✗"),h("button",{"data-quiet":"","aria-label":"Play "+x.n,onclick:e=>{const b=e.currentTarget;play(x.dz,30).catch(()=>b.textContent="No clip")}},"Play")))})))];
   }
-  const r=meta.round,q=qs[r],song=songOf(q),f=fam(song),mine=s.answers?.[r]?.[room.uid],steps=LEVELS[meta.level][2],reveal=meta.reveal;
-  if(ui.round!==r){Object.assign(ui,{round:r,step:0,played:false,msg:"",bad:false,advance:false});hush();cue(song.dz).catch(()=>{ui.bad=true;room.redraw()});if(qs[r+1])link(songOf(qs[r+1]).dz).catch(()=>{})}
+  const q=qs[r],song=songOf(q),show=DB.anime[song.id],f=fam(song),mine=mineAt(r),steps=LEVELS[meta.level][2],reveal=meta.reveal,op=song.k==="OP",run=table.find(x=>x.uid===room.uid)?.run||0;
+  if(ui.round!==r){Object.assign(ui,{round:r,step:0,played:false,msg:"",bad:false,advance:false,beep:0,turned:reveal?1:0});hush();cue(song.dz).catch(()=>{ui.bad=true;room.redraw()});if(qs[r+1])link(songOf(qs[r+1]).dz).catch(()=>{});
+    for(const u of [show.l||show.c,show.b])if(u)new Image().src=u}
+  if(reveal&&!ui.turned){ui.turned=Date.now();hush();sfx.flip();setTimeout(()=>mine?.ok?sfx.right(run):sfx.wrong(),260)}
   const start=()=>play(song.dz,steps[ui.step]).then(()=>{ui.msg="";ui.bad=false},e=>{if(e.name==="AbortError")return;e.name==="NotAllowedError"?ui.msg="tap":ui.bad=true;room.redraw()});
-  const reply=o=>{const t=(room.now()-meta.roundAt)/1000,ok=o===f,run=table.find(x=>x.uid===room.uid).run+1;room.put({[`answers/${r}/${room.uid}`]:{o,ok,pts:ok?pointsFor(ui.step,t,run):0}},[`answers/${r}/${room.uid}`]).catch(()=>{})};
-  const count=h("h1",{style:"min-height:1.2em"}),bar=h("i",{style:"width:100%"}),all=here.length>0&&here.every(p=>s.answers?.[r]?.[p.uid]);
-  const buttons=q.opts.map(o=>h("button"+(reveal?(o===f?".good":mine?.o===o?".bad":""):mine?.o===o?".mine":""),{disabled:!!mine||reveal||room.now()<meta.roundAt,onclick:()=>{unlock();reply(o)}},title(o)));
-  const tick=()=>{const t=(room.now()-meta.roundAt)/1000;
-    if(!reveal){if(t<0)count.textContent=Math.ceil(-t);else{if(!ui.played){ui.played=true;start();if(!mine)buttons.forEach(b=>b.disabled=false)}count.textContent=mine?"Locked in":"Name it!"}
+  const reply=o=>{const t=(room.now()-meta.roundAt)/1000,ok=o===f;room.put({[`answers/${r}/${room.uid}`]:{o,ok,pts:ok?pointsFor(ui.step,t,run+1):0}},[`answers/${r}/${room.uid}`]).catch(()=>{})};
+  const count=h("h1",{"aria-live":"polite"}),bar=h("i",{style:"width:100%"}),all=here.length>0&&here.every(p=>s.answers?.[r]?.[p.uid]);
+  const buttons=q.opts.map(o=>h("button"+(reveal?(o===f?".good":mine?.o===o?".bad":".dim"):mine?.o===o?".mine":""),{disabled:!!mine||reveal||room.now()<meta.roundAt,onclick:()=>{unlock();reply(o)}},title(o),reveal&&(o===f?h("b",{},"✓"):mine?.o===o&&h("b",{},"✗"))));
+  const tick=()=>{const t=(room.now()-meta.roundAt)/1000,n=Math.ceil(-t);
+    if(!reveal){if(t<0){count.textContent=n;if(n<4&&ui.beep!==n){ui.beep=n;sfx.beep()}}else{if(!ui.played){ui.played=true;start();if(!mine)buttons.forEach(b=>b.disabled=false)}const say=mine?"Locked in":"Name it!";if(count.textContent!==say)count.textContent=say}
       bar.style.width=Math.min(100,Math.max(0,100-t/LIMIT*100))+"%";
       if(host&&!ui.advance&&(all||t>LIMIT)){ui.advance=true;setTimeout(()=>room.put({"meta/reveal":true}).catch(()=>ui.advance=false),all?500:0)}}};
-  if(reveal){ui.advance=false;count.textContent=mine?.ok?`+${mine.pts}`:mine?"Not this time":"Too slow"}
+  if(reveal)ui.advance=false;
   tick();if(!reveal)later(setInterval(tick,100));
-  return h("section.wrap.stack",{style:paint(seatColor({uid:room.uid,...me}))+";padding-block:14px 40px"},stage(s,count,reveal&&mine?.ok?".hit":""),h("div.row",{style:"justify-content:space-between"},h("b",{},`Song ${r+1} of ${qs.length}`),h("span.mute",{},table.find(x=>x.uid===room.uid).run>1?`${table.find(x=>x.uid===room.uid).run} in a row`:"")),!reveal&&h("div.time",{},bar),
-    ui.msg==="tap"&&h("button.go",{onclick:()=>{unlocked=true;start().then(()=>room.redraw())}},"Tap to turn on sound"),ui.bad&&!reveal&&h("p.panel",{},`This clip won't play here, so here's a hint: "${song.n}" by ${song.by}.`),
-    h("div.opts",{},buttons),
-    !reveal&&!mine&&h("div.row",{},h("button",{onclick:start},`Replay ${steps[ui.step]}s`),steps[ui.step+1]&&h("button",{onclick:()=>{ui.step++;start();room.redraw()}},`Hear ${steps[ui.step+1]}s for 200 fewer points`)),
-    reveal&&h("div.panel.fight",{style:"border:0"},h("img",{src:DB.anime[song.id].c,alt:""}),h("div",{},h("h3",{},song.n),h("p",{},`${song.by}. ${DB.anime[song.id].t}, ${song.k==="OP"?"opening":"ending"}.`)),h("button",{onclick:()=>play(song.dz,30).catch(()=>{})},"Play it")),
-    reveal&&host&&h("button.go",{onclick:()=>r+1<qs.length?room.put({"meta/round":r+1,"meta/reveal":false,"meta/roundAt":room.now()+LEAD*1000}):room.put({"meta/phase":"done"})},r+1<qs.length?"Next song":"See results"),reveal&&!host&&h("p.mute",{},"The host starts the next song."),
-    !room.solo&&board);
+  const back=reveal&&h("div.face.back",{style:show.col?`--art:${show.col}`:""},show.b&&h("img.banner",{src:show.b,alt:""}),h("img.art",{src:show.l||show.c,alt:show.t}),
+    h("div.info",{},h("div.pts",{role:"status"},mine?.ok?`+${num(mine.pts)}`:mine?"Not this time":"Too slow"),h("h2",{},show.t),h("p.kick",{},song.n),h("p",{},song.by),h("div.row",{},h("span.tag",{},op?"Opening":"Ending"),show.y&&h("b",{},show.y))));
+  const card=h("div.card"+(op?".op":".ed")+(reveal?".turned":"")+(stopAt!=null&&!audio.paused?".live":""),{style:`--late:${reveal?Math.max(-9e5,ui.turned-Date.now()):0}ms`},h("div",{},
+    h("div.face.front",{"aria-hidden":reveal?"true":null},h("div.sky"),h("p.kick",{},"This is an"),h("div.kind",{},op?"Opening":"Ending"),count,h("div.eq",{"aria-hidden":"true"},Array.from({length:22},(_,i)=>h("i",{style:`--n:${i*7%11}`})))),back));
+  return[h("section.block",tone(op?"yellow":"night"),h("div.wrap.play",{},track(run>1?`${run} in a row`:""),card,!reveal&&h("div.time",{},bar),
+      ui.bad&&!reveal&&h("p.panel",{},`This clip won't play here, so here's a hint: "${song.n}" by ${song.by}.`),
+      h("div.opts",{},buttons),
+      h("div.act",{},ui.msg==="tap"&&h("button.go",{onclick:()=>{unlocked=true;start().then(()=>room.redraw())}},"Tap to turn on sound"),
+        !reveal&&!mine&&ui.msg!=="tap"&&[h("button",{"data-quiet":"",onclick:start},`Replay ${steps[ui.step]}s`),steps[ui.step+1]&&h("button",{"data-quiet":"",onclick:()=>{ui.step++;start();room.redraw()}},`Hear ${steps[ui.step+1]}s for 200 fewer points`)],
+        !reveal&&mine&&h("p.kick",{},room.solo?"":"Waiting for the others"),
+        reveal&&h("button",{"data-quiet":"",style:"min-height:54px",onclick:()=>play(song.dz,30).catch(()=>{})},"Play the song"),
+        reveal&&(host?h("button.go",{onclick:()=>r+1<qs.length?room.put({"meta/round":r+1,"meta/reveal":false,"meta/roundAt":room.now()+LEAD*1000}):room.put({"meta/phase":"done"})},r+1<qs.length?"Next song":"See results"):h("p.kick",{},"The host starts the next song."))),
+      !room.solo&&board))];
 }
-function hushOnce(){if(ui.hushed!==ui.room){ui.hushed=ui.room;hush()}}

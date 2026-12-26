@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HEADERS = {"User-Agent": "Mozilla/5.0 (list-stats script)", "Accept": "application/json"}
 FAMILY = {"SEQUEL", "PREQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "ALTERNATIVE", "SUMMARY", "COMPILATION"}
 QUERY = """query($ids:[Int]){Page(perPage:25){media(idMal_in:$ids,type:ANIME){
- idMal isAdult title{english romaji} coverImage{large color} averageScore duration episodes seasonYear genres
+ idMal isAdult title{english romaji} coverImage{extraLarge large color} bannerImage averageScore duration episodes seasonYear genres
  studios(isMain:true){nodes{name}} tags{name rank isAdult isMediaSpoiler isGeneralSpoiler}
  characters(sort:[ROLE,FAVOURITES_DESC],perPage:10){nodes{name{full} image{medium}}}
  relations{edges{relationType node{idMal type}}}}}}"""
@@ -76,7 +76,7 @@ def main():
                 continue
             found += 1
             tags = [t["name"] for t in m["tags"] if t["rank"] >= 60 and not (t["isAdult"] or t["isMediaSpoiler"] or t["isGeneralSpoiler"])]
-            a.update(c=m["coverImage"]["large"], col=m["coverImage"]["color"], a=m["averageScore"], d=m["duration"],
+            a.update(c=m["coverImage"]["large"], l=m["coverImage"]["extraLarge"], b=m["bannerImage"], col=m["coverImage"]["color"], a=m["averageScore"], d=m["duration"],
                      y=m["seasonYear"], s=[s["name"] for s in m["studios"]["nodes"]], tg=tags[:14],
                      ch=[[c["name"]["full"], c["image"]["medium"]] for c in m["characters"]["nodes"] if c["name"]["full"]])
             if m["isAdult"]:

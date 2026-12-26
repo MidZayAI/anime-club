@@ -28,3 +28,10 @@ Without this, rooms only work between tabs of one browser.
 - 15: genres and tags the picks have in common with each other
 
 The final result is 60% of this and 40% share of the vote. With two drafters, only guests' votes count.
+
+Playing alone deals five shows a turn from one list, with one redeal a game, and uses the score without votes. Solo builds and best scores are saved in that browser only.
+
+## Look and sound
+- Every section is a `block(color, ...)` from `js/core.js`; colors are in `TONES`.
+- `js/motion.js` adds scroll effects through `data-in` and `data-count`. Pages show everything without it, and it stays off when someone prefers reduced motion.
+- `js/sound.js` makes the sound effects. They never play over a song clip.

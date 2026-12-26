@@ -1,4 +1,5 @@
-import {DB,DONE,DROPPED,avg,h,cover,paint,num,person} from "./core.js";
+import {DB,DONE,DROPPED,avg,block,cover,favorites,h,num,paint,person,tone} from "./core.js";
+import {count as countUp,recap,versusRecap} from "./recap.js";
 
 const AUDIENCE=new Set(["Shounen","Seinen","Shoujo","Josei","Kids","Award Winning"]);
 const count=(rows,keys)=>{const m=new Map();for(const r of rows)for(const k of keys(r))m.has(k)?m.get(k).push(r):m.set(k,[r]);return m};
@@ -43,49 +44,45 @@ export function awards(all){
     top("Furthest from the crowd",s=>avg(s.takes.map(t=>Math.abs(t.diff))),s=>`${avg(s.takes.map(t=>Math.abs(t.diff))).toFixed(1)} points off MyAnimeList on average`)];
 }
 
-const bars=(rows,max,label)=>rows.map(r=>h("div.bar",{},h("span",{},r.k),h("i",{style:`width:${Math.max(2,r.v/max*100)}%`}),h("span",{},label(r))));
+const bars=(rows,max,label)=>rows.map(r=>h("div.bar",{},h("span",{},r.k),h("i",{"data-in":"growx",style:`width:${Math.max(2,r.v/max*100)}%`}),h("span",{},label(r))));
 const chip=(p,score)=>h("span.chip",{style:paint(p.color),title:p.user},score);
 export const who=p=>h("span",{style:paint(p.color)},h("span.dot"),p.user);
+const evenly=(l,n)=>l.length>n?l.slice(0,l.length-l.length%n):l; // whole rows only
 
 export function homePage(){
   const all=DB.people.map(profile);
-  const side=s=>h("a.side",{href:"#stats-"+s.p.user,style:paint(s.p.color)},h("div",{},h("b",{},s.p.user),h("div.huge",{},num(s.hours)),h("p",{},`hours of anime across ${num(s.eps)} episodes`)),
-    h("div.fan",{},s.rated.filter(r=>r.a.c&&!r.a.x).sort((a,b)=>b.score-a.score||b.a.m-a.a.m).filter((r,i,l)=>l.findIndex(q=>q.a.f===r.a.f)===i).slice(0,4).map(r=>h("img",{src:r.a.c,alt:r.a.t}))));
+  const side=s=>h("a.side",{href:"#stats-"+s.p.user,style:paint(s.p.color)},h("div",{},h("b",{},s.p.user),h("div.huge",{},countUp(s.hours)),h("p.kick",{},`hours of anime across ${num(s.eps)} episodes`)),
+    h("div.fan",{},favorites(s.rated,4).map((r,i)=>h("img",{src:r.a.c,alt:r.a.t,"data-in":i%2?"right":"left"}))));
+  const reel=favorites(DB.people.flatMap(p=>p.rows.filter(r=>r.score)),36),row=l=>h("div",{},l.map(r=>h("img",{src:r.a.c,alt:"",loading:"lazy"})));
   return[h("section.duo",{},all.map(side),all.length===2&&h("a.badge",{href:"#versus"},versus(all[0].p,all[1].p).match+"% taste match")),
-    h("section.wrap.sec",{},h("div.doors",{},[["#draft","Anime draft","Take turns building the perfect anime from shows you've finished. Once a show is gone, it's gone."],["#songs","Song rooms","Hear the clip, name the anime. Only songs from shows your group has finished."],["#gallery","Gallery","Every anime your group has drafted."]]
-      .map(([href,t,d])=>h("a.door",{href},h("h2",{},t),h("p.mute",{},d))))),
-    h("section.wrap.sec",{},h("h2",{},"Club awards"),h("div.cols",{},awards(all).map(a=>h("div.award",{style:paint(a.p.color)},h("p.mute",{},a.t),h("h3",{},a.p.user),h("p",{},a.say)))))];
+    h("section.block.reel",{...tone("cream"),"data-drift":"","aria-hidden":"true"},row(reel.slice(0,18)),row(reel.slice(18))),
+    h("section.doors",{},[["#draft","Anime draft","Build the perfect anime out of shows you've finished. Race your friends for picks, or chase your best score alone.","yellow"],["#songs","Song rooms","Hear the clip, name the anime. Only songs from shows your group has finished.","green"],["#gallery","Gallery","Every anime your group has built.","pink"]]
+      .map(([href,t,d,c])=>h("a.block.door",{href,...tone(c)},h("h2",{"data-in":""},t),h("p",{},d)))),
+    block("cream",h("h2.title",{"data-in":""},"Club awards"),h("div.g3",{},awards(all).map(a=>h("div.award",{style:paint(a.p.color),"data-in":"pop"},h("p",{},a.t),h("h3",{},a.p.user),h("p",{},a.say)))))];
 }
 export function statsPage(user){
-  const p=person(user)||DB.people[0],s=profile(p),gap=s.crowdGap;
-  const maxG=s.genres[0]?.n||1,maxH=Math.max(...s.hist);
-  const take=t=>h("div.fight",{},h("img",{src:t.a.c,alt:"",loading:"lazy"}),h("div",{},h("h3",{},t.a.t),h("p.mute.small",{},`MyAnimeList says ${t.a.m.toFixed(1)}`)),chip(p,t.score));
-  return h("div",{style:paint(p.color)},h("section.band",{},h("div.wrap.sec",{},
-      h("div.row",{style:"margin-bottom:20px"},DB.people.map(q=>h("a.btn",{href:"#stats-"+q.user,"aria-current":q===p?"page":null,style:q===p?"background:var(--on);color:var(--c)":"background:#0002;color:inherit"},q.user))),
-      h("h1",{},p.user),h("div.figs",{},[[num(s.done.length),"finished"],[num(s.hours/24),"days of watching"],[s.mean.toFixed(2),"average score"],[s.tens.length,"perfect 10s"],[Math.round(s.dropRate*100)+"%","dropped"]].map(([b,t])=>h("div",{},h("b",{},b),t))))),
-    h("section.wrap.sec.cols",{},h("div",{},h("h2",{style:"margin-bottom:18px"},"How they score"),h("div.hist",{},s.hist.map((n,i)=>h("div",{},n,h("i",{style:`height:${n/maxH*78}%`}),i+1))),
-        h("p.mute",{style:"margin-top:12px"},`${Math.abs(gap).toFixed(1)} points ${gap<0?"harsher":"kinder"} than MyAnimeList on the same shows.`)),
-      h("div",{},h("h2",{style:"margin-bottom:18px"},"Most watched genres"),bars(s.genres.slice(0,8).map(g=>({...g,v:g.n})),maxG,g=>`${g.n}, avg ${g.avg.toFixed(1)}`))),
-    h("section.wrap.sec.cols",{},
-      s.best&&h("div.panel",{},h("p.mute",{},"Really loves"),h("h2",{},s.best.k),h("p",{},`${s.best.avg.toFixed(1)} average, the highest of their 8 biggest genres.`)),
-      s.guilty&&h("div.panel",{},h("p.mute",{},"Can't quit, won't praise"),h("h2",{},s.guilty.k),h("p",{},`${s.guilty.n} finished, but only a ${s.guilty.avg.toFixed(1)} average.`)),
-      s.decade&&h("div.panel",{},h("p.mute",{},"Best decade"),h("h2",{},s.decade.k),h("p",{},`${s.decade.avg.toFixed(1)} average across ${s.decade.n} entries.`)),
-      s.drops[0]&&h("div.panel",{},h("p.mute",{},"Most likely to be dropped"),h("h2",{},s.drops[0].k),h("p",{},`Gives up on ${Math.round(s.drops[0].rate*100)}% of them.`))),
-    h("section.wrap.sec.cols",{},h("div",{},h("h2",{style:"margin-bottom:12px"},"Liked it more than everyone"),s.takes.slice(0,5).map(take)),h("div",{},h("h2",{style:"margin-bottom:12px"},"Liked it less than everyone"),s.takes.slice(-5).reverse().map(take))),
-    h("section.wrap.sec.cols",{},h("div",{},h("h2",{style:"margin-bottom:12px"},"Favorite studios"),bars(s.studios.slice(0,6).map(g=>({...g,v:g.avg})),10,g=>`${g.avg.toFixed(1)} from ${g.n}`)),
-      h("div",{},h("h2",{style:"margin-bottom:12px"},"By decade"),bars(s.decades.map(g=>({...g,v:g.avg})),10,g=>`${g.avg.toFixed(1)} from ${g.n}`))),
-    s.tens.length>0&&h("section.wrap.sec",{},h("h2",{},"The 10s"),h("div.covers",{},s.tens.map(r=>cover(r.a)))),
-    h("p.wrap.mute.small",{},"Seasons and films count separately, the way MyAnimeList lists them. Studios need at least 4 scored entries, decades at least 5."));
+  const p=person(user)||DB.people[0],s=profile(p),maxG=s.genres[0]?.n||1,other=p.color==="#ff4d5e"?"cobalt":"coral";
+  const take=t=>h("div.fight",{"data-in":""},h("img",{src:t.a.c,alt:"",loading:"lazy"}),h("div",{},h("h3",{},t.a.t),h("p.mute.small",{},`MyAnimeList says ${t.a.m.toFixed(1)}`)),chip(p,t.score));
+  const part=(t,...kids)=>h("div",{},h("h2.title",{"data-in":""},t),...kids);
+  const switcher=h("div.row",{},DB.people.map(q=>h("a.btn",{href:"#stats-"+q.user,"aria-current":q===p?"page":null},q.user)));
+  const first=block("cream",h("h2.title",{"data-in":""},"All the details"),h("div.g4.figs",{},[[num(s.done.length),"finished"],[num(s.eps),"episodes"],[s.mean.toFixed(2),"average score"],[Math.round(s.dropRate*100)+"%","dropped"]].map(([b,t])=>h("div.card-l",{"data-in":"pop"},h("b",{},b),t))));first.id="details";
+  return[recap(s,switcher),first,
+    block("yellow",h("div.g2.wide",{},part("Most watched genres",bars(s.genres.slice(0,8).map(g=>({...g,v:g.n})),maxG,g=>`${g.n}, avg ${g.avg.toFixed(1)}`)),
+      part("Most likely to be dropped",bars(s.drops.slice(0,8).map(g=>({...g,v:g.rate})),Math.max(...s.drops.map(g=>g.rate),.01),g=>Math.round(g.rate*100)+"%")))),
+    block("green",h("div.g2.wide",{},part("Liked it more than everyone",s.takes.slice(0,5).map(take)),part("Liked it less than everyone",s.takes.slice(-5).reverse().map(take)))),
+    block("pink",h("div.g2.wide",{},part("Favorite studios",bars(s.studios.slice(0,6).map(g=>({...g,v:g.avg})),10,g=>`${g.avg.toFixed(1)} from ${g.n}`)),part("By decade",bars(s.decades.slice(-6).map(g=>({...g,v:g.avg})),10,g=>`${g.avg.toFixed(1)} from ${g.n}`)))),
+    s.tens.length>0&&block(other,h("h2.title",{"data-in":""},"The 10s"),h("div.wall",{},s.tens.map(r=>cover(r.a)))),
+    block("cream",h("p",{},"Seasons and films count separately, the way MyAnimeList lists them. Studios need at least 4 scored entries, decades at least 5, and dropped genres at least 3."))];
 }
 export function versusPage(a,b){
   const P=DB.people,p=person(a)||P[0],q=person(b)||P.find(x=>x!==p);
-  if(!q)return h("section.wrap.sec",{},h("h1",{},"Versus needs two people"));
+  if(!q)return block("yellow",h("h1",{},"Versus needs two people"));
   const v=versus(p,q),pick=(cur,other,left)=>h("select",{"aria-label":left?"First person":"Second person",style:"width:auto",onchange:e=>location.hash=left?`versus-${e.target.value}--${other.user}`:`versus-${other.user}--${e.target.value}`},P.filter(x=>x!==other).map(x=>{const o=h("option",{value:x.user},x.user);o.selected=x===cur;return o}));
   const pair=z=>h("span.vs",{},chip(p,z.x.score),chip(q,z.y.score));
-  const recs=(to,l)=>h("div",{},h("h2",{style:"margin-bottom:14px"},`${to.user} should watch`),h("div.covers",{},l.map(r=>cover(r.a,h("span.mute",{},`rated ${r.score}`)))));
-  return[h("section.wrap.sec",{},P.length>2?h("div.row",{style:"margin-bottom:16px"},pick(p,q,true),"and",pick(q,p,false)):h("div.row",{style:"margin-bottom:16px;font-weight:600"},who(p),who(q)),
-      h("h1",{},v.match+"% taste match"),h("p.lead",{},`Based on how closely your scores rise and fall together across ${v.both.length} entries you both rated. You've both finished ${v.done}.`)),
-    v.fights[0]&&h("section.wrap.sec",{},h("h2",{},"Biggest fights"),h("div",{},v.fights.map(z=>h("div.fight",{},h("img",{src:z.a.c,alt:"",loading:"lazy"}),h("h3",{},z.a.t),pair(z))))),
-    v.loves[0]&&h("section.wrap.sec",{},h("h2",{},"You both love"),h("div.covers",{},v.loves.map(z=>cover(z.a,pair(z))))),
-    h("section.wrap.sec.cols",{},recs(p,v.forP),recs(q,v.forQ))];
+  const recs=(to,l)=>h("div",{},h("h2.title",{"data-in":""},`${to.user} should watch`),h("div.covers",{},evenly(l,3).map(r=>cover(r.a,h("span.mute",{},`rated ${r.score}`)))));
+  const first=block("cream",h("h2",{"data-in":""},"All the details"),h("p.lead",{},`The match is based on how closely your scores rise and fall together across ${v.both.length} entries you both rated. You've both finished ${v.done}.`),h("p.row",{style:"margin-top:16px;gap:20px;font-weight:600"},who(p),who(q)));first.id="details";
+  return[versusRecap(v,p,q,P.length>2&&[pick(p,q,true),pick(q,p,false)]),first,
+    v.fights[0]&&block("yellow",h("h2.title",{"data-in":""},"Biggest fights"),h("div.g2.wide",{style:"row-gap:0"},evenly(v.fights,2).map(z=>h("div.fight",{"data-in":""},h("img",{src:z.a.c,alt:"",loading:"lazy"}),h("h3",{},z.a.t),pair(z))))),
+    v.loves[0]&&block("green",h("h2.title",{"data-in":""},"You both love"),h("div.covers.six",{},evenly(v.loves,6).map(z=>cover(z.a,pair(z))))),
+    block("pink",h("div.g2.wide",{},recs(p,v.forP),recs(q,v.forQ)))];
 }

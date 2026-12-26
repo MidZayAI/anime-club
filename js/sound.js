@@ -1,0 +1,35 @@
+// Sound effects, made on the fly. Nothing plays before the first tap, while muted, or over a song clip.
+import {store} from "./core.js";
+let ctx=null,out=null,muted=store.get("club-mute",false),busy=()=>false;
+export const quietWhen=f=>busy=f;
+export const isMuted=()=>muted;
+export function setMuted(v){muted=v;store.set("club-mute",v);if(v)ctx?.suspend();else wake()}
+function wake(){if(muted)return;const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+  if(!ctx){ctx=new A();out=ctx.createGain();out.gain.value=.22;out.connect(ctx.destination)}
+  if(ctx.state!=="running")ctx.resume().catch(()=>{})}
+function note(f,at=0,len=.12,type="triangle",vol=1,to=f){
+  if(!ctx||muted||busy())return;const t=ctx.currentTime+at,o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(to!==f)o.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+  o.connect(g).connect(out);o.start(t);o.stop(t+len+.02)}
+function hiss(len,from,to,vol){
+  if(!ctx||muted||busy())return;const t=ctx.currentTime,b=ctx.createBuffer(1,ctx.sampleRate*len,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=b;f.type="bandpass";f.Q.value=.8;f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(f).connect(g).connect(out);s.start(t)}
+const run=(fs,step,len,type,vol)=>fs.forEach((f,i)=>note(f,i*step,len,type,vol));
+export const sfx={
+  tap:()=>note(520,0,.06,"sine",.55,720),
+  go:()=>run([392,587],.06,.12,"triangle",.8),
+  flip:()=>hiss(.28,500,2600,.7),
+  beep:()=>note(660,0,.09,"square",.3),
+  right:(streak=1)=>{const up=2**(Math.min(streak-1,7)/12);run([523,659,784].map(f=>f*up),.07,.2,"triangle",.9)},
+  wrong:()=>{note(220,0,.22,"sawtooth",.35,150);note(165,.12,.28,"sawtooth",.3,104)},
+  lock:()=>{note(160,0,.14,"sine",1.4,70);note(880,.05,.16,"triangle",.6)},
+  take:()=>note(700,0,.2,"triangle",.6,260),
+  turn:()=>run([659,988],.1,.22,"sine",.8),
+  tick:(x=0)=>note(420+x*500,0,.04,"square",.18),
+  scene:i=>note(330*2**([0,2,4,7,9,12,14,16][i%8]/12),0,.25,"sine",.6),
+  win:()=>{run([523,659,784,1047],.1,.32,"triangle",.9);run([262,392],.2,.5,"sine",.7)},
+  lose:()=>run([392,370,349,330],.14,.26,"triangle",.7)};
+for(const e of ["pointerup","touchend","keydown","click"])addEventListener(e,wake,{capture:true,passive:true});
+addEventListener("click",e=>{const b=e.target.closest?.("button,a,label,select");if(b&&!b.disabled&&!b.dataset.quiet)b.classList.contains("go")?sfx.go():sfx.tap()},{capture:true});

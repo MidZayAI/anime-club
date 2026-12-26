@@ -68,12 +68,12 @@ export function joinForm(room,{guestText}){
   const name=h("input",{id:"guest-name",maxlength:20,placeholder:"Your name",autocomplete:"off",value:store.get("club-name","")});
   const err=h("p.err",{role:"alert"});
   const go=(l,n)=>{store.set("club-list",l);if(!l)store.set("club-name",n);room.join({name:n,list:l}).catch(()=>err.textContent="Couldn't join. Check your connection and try again.")};
-  return h("div.panel.stack",{},h("h2",{},"Who are you?"),
+  return h("div.stack",{},h("h2",{},"Who are you?"),
     h("div.row",{},DB.people.map(p=>h("button",{disabled:taken.has(p.user),style:`background:${p.color};color:${p.on}`,onclick:()=>go(p.user,p.user)},p.user))),
     h("p.mute",{},guestText),
     h("form.row",{onsubmit:e=>{e.preventDefault();const n=name.value.trim();n?go("",n):err.textContent="Type a name first."}},h("div",{style:"flex:1 1 180px"},name),h("button",{},"Join as guest")),err);
 }
 export function invite(room){
   const url=location.href.split("#")[0]+"#room-"+room.code,b=h("button",{onclick:async()=>{try{await navigator.clipboard.writeText(url);b.textContent="Link copied"}catch{b.textContent=url}}},"Copy invite link");
-  return h("div.stack",{},h("p.mute",{},"Room code"),h("div.code",{},room.code),h("div.row",{},b),!online&&h("p.small.mute",{},"Online rooms aren't connected yet, so this code only works in other tabs of this browser."));
+  return h("div.stack",{},h("p.mute",{},"Room code"),h("div.code",{"data-in":"pop"},room.code),h("div.row",{},b),!online&&h("p.small.mute",{},"Online rooms aren't connected yet, so this code only works in other tabs of this browser."));
 }

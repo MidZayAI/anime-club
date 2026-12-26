@@ -14,6 +14,11 @@ export function onColor(hex){const l=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16
   return .2126*l[0]+.7152*l[1]+.0722*l[2]>.2?"#121216":"#ffffff"}
 export const paint=(c)=>`--c:${/^#[0-9a-f]{6}$/i.test(c)?c:"#2347ff"};--on:${onColor(/^#[0-9a-f]{6}$/i.test(c)?c:"#2347ff")}`;
 
+// Section colors. A block sets its own background and text color; everything inside follows.
+export const TONES={cobalt:"#2347ff",coral:"#ff4d5e",yellow:"#ffd60a",green:"#00d68f",pink:"#ff9be0",cream:"#fff3d6",night:"#1d1a8c"};
+export const tone=c=>{const hex=TONES[c]||c;return{style:`--bg:${hex};--ink:${onColor(hex)}`,"data-tone":hex}};
+export const block=(c,...kids)=>h("section.block",tone(c),h("div.wrap",{},...kids));
+
 // h("div.panel",{onclick},child,...) - text always goes in as text, never as markup
 export function h(tag,props,...kids){
   const [name,...cls]=tag.split(".");const e=document.createElement(name||"div");if(cls.length)e.className=cls.join(" ");
@@ -21,6 +26,9 @@ export function h(tag,props,...kids){
     if(k.startsWith("on")||k==="value"||k==="checked"||k==="disabled")e[k]=v;else e.setAttribute(k,v===true?"":v)}
   e.append(...kids.flat(9).filter(k=>k!=null&&k!==false));return e}
 export const cover=(a,extra)=>h("div.cover",{},a.c&&!a.x?h("img",{src:a.c,alt:"",loading:"lazy"}):h("div.ph"),h("span",{},a.t),extra);
+
+// Someone's top entries, one per franchise.
+export const favorites=(rows,n)=>{const used=new Set();return rows.filter(r=>r.a.c&&!r.a.x).sort((a,b)=>b.score-a.score||b.a.m-a.a.m).filter(r=>!used.has(r.a.f)&&used.add(r.a.f)).slice(0,n)};
 
 export function rng(seed){let x=2166136261;for(const c of seed){x^=c.charCodeAt(0);x=Math.imul(x,16777619)}
   return()=>{x=x+0x6D2B79F5|0;let t=Math.imul(x^x>>>15,1|x);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
