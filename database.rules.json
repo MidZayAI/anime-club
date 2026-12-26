@@ -1,0 +1,47 @@
+{
+  "rules": {
+    "rooms": {
+      "$c": {
+        ".read": "auth != null",
+        "meta": {
+          ".write": "auth != null && newData.exists() && (data.exists() ? data.child('host').val() === auth.uid : newData.child('host').val() === auth.uid)",
+          "host": {
+            ".write": "auth != null && newData.val() === auth.uid && root.child('rooms/' + $c + '/players/' + auth.uid).exists() && root.child('rooms/' + $c + '/players/' + data.val() + '/online').val() === false"
+          }
+        },
+        "players": {
+          "$u": {
+            ".write": "auth != null && $u === auth.uid",
+            ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 20"
+          }
+        },
+        "picks": {
+          "$t": {
+            ".write": "auth != null && !data.exists() && newData.exists() && (newData.child('uid').val() === auth.uid || root.child('rooms/' + $c + '/meta/host').val() === auth.uid)"
+          }
+        },
+        "claims": {
+          "$f": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms/' + $c + '/players/' + auth.uid).exists()"
+          }
+        },
+        "answers": {
+          "$r": { "$u": { ".write": "auth != null && $u === auth.uid && !data.exists()" } }
+        },
+        "builds": {
+          "$u": {
+            ".write": "auth != null && $u === auth.uid",
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          }
+        },
+        "votes": {
+          "$u": { ".write": "auth != null && $u === auth.uid && newData.val() !== auth.uid" }
+        }
+      }
+    },
+    "gallery": {
+      ".read": "auth != null",
+      "$id": { ".write": "auth != null && !data.exists() && newData.exists() && $id.endsWith(auth.uid)" }
+    }
+  }
+}

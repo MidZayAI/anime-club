@@ -1,0 +1,30 @@
+// Shared helpers and the loaded data.
+export const DB={anime:{},people:[],songs:[],updated:""};
+export async function load(){
+  const get=f=>fetch("data/"+f).then(r=>{if(!r.ok)throw Error(f);return r.json()});
+  const [people,anime,songs]=await Promise.all([get("people.json"),get("anime.json"),get("songs.json").catch(()=>[])]);
+  for(const id in anime)anime[id].id=+id;
+  DB.anime=anime;DB.songs=songs;DB.updated=people.updated;
+  DB.people=people.people.map(p=>({...p,on:onColor(p.color),rows:p.list.map(([id,status,score,eps])=>({a:anime[id],status,score,eps})).filter(r=>r.a)}));
+}
+export const WATCHING=1,DONE=2,HOLD=3,DROPPED=4,PLAN=6;
+export const person=u=>DB.people.find(p=>p.user===u);
+
+export function onColor(hex){const l=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return .2126*l[0]+.7152*l[1]+.0722*l[2]>.2?"#121216":"#ffffff"}
+export const paint=(c)=>`--c:${/^#[0-9a-f]{6}$/i.test(c)?c:"#2347ff"};--on:${onColor(/^#[0-9a-f]{6}$/i.test(c)?c:"#2347ff")}`;
+
+// h("div.panel",{onclick},child,...) - text always goes in as text, never as markup
+export function h(tag,props,...kids){
+  const [name,...cls]=tag.split(".");const e=document.createElement(name||"div");if(cls.length)e.className=cls.join(" ");
+  for(const [k,v] of Object.entries(props||{})){if(v==null||v===false)continue;
+    if(k.startsWith("on")||k==="value"||k==="checked"||k==="disabled")e[k]=v;else e.setAttribute(k,v===true?"":v)}
+  e.append(...kids.flat(9).filter(k=>k!=null&&k!==false));return e}
+export const cover=(a,extra)=>h("div.cover",{},a.c&&!a.x?h("img",{src:a.c,alt:"",loading:"lazy"}):h("div.ph"),h("span",{},a.t),extra);
+
+export function rng(seed){let x=2166136261;for(const c of seed){x^=c.charCodeAt(0);x=Math.imul(x,16777619)}
+  return()=>{x=x+0x6D2B79F5|0;let t=Math.imul(x^x>>>15,1|x);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+export function shuffle(a,r=Math.random){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+export const avg=l=>l.length?l.reduce((s,x)=>s+x,0)/l.length:0;
+export const num=n=>Math.round(n).toLocaleString("en-US");
+export const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};

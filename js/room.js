@@ -1,0 +1,79 @@
+// Rooms shared by the draft and the song game. State is one tree per room code.
+// Two back ends with the same shape: Firebase (online) and this browser only (solo play, testing in several tabs).
+import {firebaseConfig} from "./config.js";
+import {DB,h,store} from "./core.js";
+export const online=!!firebaseConfig;
+const LETTERS="ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const newCode=()=>Array.from({length:4},()=>LETTERS[Math.floor(Math.random()*LETTERS.length)]).join("");
+
+const dig=(t,path)=>path.split("/").reduce((o,k)=>o?.[k],t);
+function plant(t,path,v){const ks=path.split("/"),last=ks.pop();let o=t;for(const k of ks)o=o[k]??={};if(v===null)delete o[last];else o[last]=v}
+
+function localBackend(){
+  let uid=sessionStorage.getItem("club-uid");if(!uid){uid="t"+Math.random().toString(36).slice(2,10);sessionStorage.setItem("club-uid",uid)}
+  const bus=new BroadcastChannel("anime-club"),key=p=>"club:"+p.split("/").slice(0,p.startsWith("rooms/")?2:1).join("/");
+  const inner=p=>p.split("/").slice(p.startsWith("rooms/")?2:1).join("/");
+  const subs=new Set();const tell=k=>{for(const s of subs)if(s.k===k)s.cb(store.get(k,null))};
+  bus.onmessage=e=>tell(e.data);addEventListener("storage",e=>e.key&&tell(e.key)); // storage can lag behind the message, so listen to both
+  return{uid,now:()=>Date.now(),stamp:()=>Date.now(),
+    watch(path,cb){const s={k:key(path),cb};subs.add(s);cb(store.get(s.k,null));return()=>subs.delete(s)},
+    async put(map,fresh=[]){const k=key(Object.keys(map)[0]);
+      await navigator.locks.request(k,()=>{const t=store.get(k,null)||{};
+        for(const f of fresh)if(dig(t,inner(f))!==undefined)throw Error("taken");
+        for(const p in map)plant(t,inner(p),map[p]);store.set(k,t)});bus.postMessage(k);tell(k)},
+    leave(path){const off=()=>{const k=key(path),t=store.get(k,null);if(t){plant(t,inner(path),false);store.set(k,t);bus.postMessage(k)}};addEventListener("pagehide",off);return()=>{removeEventListener("pagehide",off);off()}}};
+}
+async function fireBackend(){
+  const at="https://www.gstatic.com/firebasejs/11.1.0/firebase-";
+  const [{initializeApp},{getAuth,signInAnonymously},d]=await Promise.all([import(at+"app.js"),import(at+"auth.js"),import(at+"database.js")]);
+  const app=initializeApp(firebaseConfig),{user}=await signInAnonymously(getAuth(app)),db=d.getDatabase(app);
+  let skew=0;d.onValue(d.ref(db,".info/serverTimeOffset"),s=>skew=s.val()||0);
+  return{uid:user.uid,now:()=>Date.now()+skew,stamp:()=>d.serverTimestamp(),
+    watch:(path,cb)=>d.onValue(d.ref(db,path),s=>cb(s.val())),
+    put:map=>d.update(d.ref(db),map), // "fresh" paths are enforced by the database rules
+    leave(path){const r=d.ref(db,path),stop=d.onValue(d.ref(db,".info/connected"),s=>{if(s.val())d.onDisconnect(r).set(false).then(()=>d.set(r,true))});
+      return()=>{stop();d.onDisconnect(r).cancel();d.set(r,false)}}};
+}
+let local,fire;
+export const backend=solo=>online&&!solo?fire??=fireBackend().catch(e=>{fire=null;throw e}):local??=Promise.resolve(localBackend());
+
+export async function createRoom(game,meta={},solo=false){const b=await backend(solo),code=solo?"SOLO":newCode(),at=`rooms/${code}`;
+  const base={[at+"/meta"]:{game,host:b.uid,phase:"lobby",seed:Math.random().toString(36).slice(2),...meta}};
+  if(solo)Object.assign(base,Object.fromEntries(["players","picks","claims","answers","votes","builds"].map(k=>[`${at}/${k}`,null])));
+  await b.put(base,solo?[]:[at+"/meta"]);return code}
+
+// Follow a room. onState gets the whole tree plus helpers; returns a function that leaves it.
+export async function openRoom(code,onState,solo=code==="SOLO"){
+  const b=await backend(solo),at=`rooms/${code}/`;let state=null,quit=null,joining=false;
+  const room={code,solo,uid:b.uid,now:b.now,stamp:b.stamp,get state(){return state},
+    put:(map,fresh=[])=>b.put(Object.fromEntries(Object.entries(map).map(([k,v])=>[at+k,v])),fresh.map(f=>at+f)),
+    gallery:(id,v)=>b.put({["gallery/"+id]:v},["gallery/"+id]).catch(()=>{}),
+    players:()=>Object.entries(state?.players||{}).map(([uid,p])=>({uid,...p})).sort((x,y)=>(x.at||0)-(y.at||0)),
+    me:()=>state?.players?.[b.uid],isHost:()=>state?.meta?.host===b.uid,
+    async join(p){joining=true;await room.put({["players/"+b.uid]:{...p,at:room.me()?.at||b.stamp(),online:true}});quit??=b.leave(at+`players/${b.uid}/online`)}};
+  const stop=b.watch(`rooms/${code}`,s=>{state=s;
+    if(s?.players?.[b.uid]&&!joining){joining=true;quit??=b.leave(at+`players/${b.uid}/online`);if(!s.players[b.uid].online)room.put({[`players/${b.uid}/online`]:true})}
+    if(s?.meta&&s.players?.[s.meta.host]?.online===false&&room.players().find(p=>p.online)?.uid===b.uid)room.put({"meta/host":b.uid}).catch(()=>{});
+    onState(room)});
+  return()=>{stop();quit?.()};
+}
+export async function watchGallery(cb){const b=await backend(false);return b.watch("gallery",cb)}
+
+const PALETTE=["#7a3cff","#00a878","#ff8a00","#d6249f","#0092c8","#8a6a00"];
+export const seatColor=p=>DB.people.find(x=>x.user===p.list)?.color||PALETTE[[...(p.uid||p.name)].reduce((s,c)=>s+c.charCodeAt(0),0)%PALETTE.length];
+
+// Name picker shown to anyone who opened a room but hasn't joined yet.
+export function joinForm(room,{guestText}){
+  const taken=new Set(room.players().filter(p=>p.online).map(p=>p.list));let list=store.get("club-list","");if(taken.has(list))list="";
+  const name=h("input",{id:"guest-name",maxlength:20,placeholder:"Your name",autocomplete:"off",value:store.get("club-name","")});
+  const err=h("p.err",{role:"alert"});
+  const go=(l,n)=>{store.set("club-list",l);if(!l)store.set("club-name",n);room.join({name:n,list:l}).catch(()=>err.textContent="Couldn't join. Check your connection and try again.")};
+  return h("div.panel.stack",{},h("h2",{},"Who are you?"),
+    h("div.row",{},DB.people.map(p=>h("button",{disabled:taken.has(p.user),style:`background:${p.color};color:${p.on}`,onclick:()=>go(p.user,p.user)},p.user))),
+    h("p.mute",{},guestText),
+    h("form.row",{onsubmit:e=>{e.preventDefault();const n=name.value.trim();n?go("",n):err.textContent="Type a name first."}},h("div",{style:"flex:1 1 180px"},name),h("button",{},"Join as guest")),err);
+}
+export function invite(room){
+  const url=location.href.split("#")[0]+"#room-"+room.code,b=h("button",{onclick:async()=>{try{await navigator.clipboard.writeText(url);b.textContent="Link copied"}catch{b.textContent=url}}},"Copy invite link");
+  return h("div.stack",{},h("p.mute",{},"Room code"),h("div.code",{},room.code),h("div.row",{},b),!online&&h("p.small.mute",{},"Online rooms aren't connected yet, so this code only works in other tabs of this browser."));
+}
