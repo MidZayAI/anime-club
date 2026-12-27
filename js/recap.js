@@ -29,15 +29,21 @@ export function recap(s,switcher){
     scene(p.color,"sun",summary(s))]);
 }
 
-export function versusRecap(v,p,q,switcher){
-  const f=v.fights[0],[lo,hi]=f&&f.x.score<f.y.score?[p,q]:[q,p];
-  return wrapUp(`${p.user} and ${q.user}`,[
-    h("section.scene.block",tone(p.color),h("div.halves",{"aria-hidden":"true"},h("div",{style:`background:${p.color}`}),h("div",{style:`background:${q.color}`})),
-      h("div.wrap",{},h("div.split",{style:"text-align:center"},[p,q].map((x,i)=>h("h2",{style:`color:${x.on}`,"data-in":i?"right":"left"},x.user))),
-        h("div.tone.center",{...tone("yellow"),style:tone("yellow").style+";border-radius:36px;padding:clamp(20px,4vw,48px);transform:rotate(-2deg);justify-self:center;box-shadow:0 20px 50px #0004"},h("h1",{style:"font-size:inherit;letter-spacing:0"},h("span.big",{},count(v.match),"%"),h("span.kick",{style:"display:block;margin-top:8px"},"taste match"))),
-        h("div.row.center",{},switcher,h("button.paper",{onclick:jump},"Skip to the details")))),
-    f&&scene("pink","slab",h("p.kick",{},"Biggest fight"),h("div.take",{},img(f.a,"left"),h("div.stack",{},h("h2",{"data-in":""},f.a.t),h("div.duel",{},[[p,f.x.score],[q,f.y.score]].map(([x,n])=>h("div",{},h("b",{},count(n)),x.user))),h("p.kick",{"data-in":""},`${lo.user}, explain yourself. Or was it ${hi.user}?`)))),
-    v.loves[0]&&scene("green","ring",h("p.say",{"data-in":""},"At least you agree on these."),h("div.tens",{style:"grid-template-columns:repeat(4,minmax(0,1fr));max-width:min(100%,86vh);gap:14px"},v.loves.slice(0,v.loves.length>=8&&innerWidth>760?8:4).map(z=>img(z.a))))]);
+// Everyone on a ring, joined by lines that get thicker the better they match. pairs come best first.
+function web({P,pairs}){
+  const W=640,H=P.length>2?470:230,at=P.map((_,i)=>{const a=(P.length===2?Math.PI:-Math.PI/2)+i/P.length*2*Math.PI;return[W/2+Math.cos(a)*225,(P.length===3?300:H/2)+Math.sin(a)*(P.length===3?215:150)]}),pos=p=>at[P.indexOf(p)];
+  const s=(t,x,...k)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",t);for(const a in x)e.setAttribute(a,x[a]);e.append(...k);return e};
+  const line=(x,i)=>{const [a,b]=[pos(x.p),pos(x.q)],k=P.length>3?.36:.5,m=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k],top=!i;return[s("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#121216","stroke-width":4+x.match/7,"stroke-linecap":"round",opacity:top?1:.45}),
+    s("g",{transform:`translate(${m[0]} ${m[1]})`},s("rect",{x:-62,y:-31,width:124,height:62,rx:31,fill:top?"#121216":"#fff",stroke:"#121216","stroke-width":5}),s("text",{y:12,"text-anchor":"middle",fill:top?"#ffd60a":"#121216","font-size":34},`${x.match}%`))]};
+  const L=pairs.map(line);
+  return s("svg",{viewBox:`0 0 ${W} ${H}`,class:"web",role:"img","aria-label":pairs.map(x=>`${x.p.user} and ${x.q.user} match ${x.match}%`).join(", ")},...L.map(l=>l[0]),
+    ...P.map((p,i)=>s("g",{transform:`translate(${at[i][0]} ${at[i][1]})`},s("circle",{r:72,fill:p.color,stroke:"#121216","stroke-width":6}),s("text",{y:9,"text-anchor":"middle",fill:p.on,"font-size":Math.min(26,Math.floor(138/p.user.length))},p.user))),...L.map(l=>l[1]))}
+export function versusRecap(g){
+  const {P,pairs,fights,loves}=g,top=pairs[0],f=fights[0],by=f&&f.by.slice().sort((a,b)=>a.score-b.score),wide=innerWidth>760;
+  return wrapUp("Versus",[
+    scene("yellow","sun",h("div.versus-top",{},h("div.stack",{},h("h1",{"data-in":""},"Versus"),h("p.kick",{style:"font-size:clamp(19px,2.2vw,28px);line-height:1.25"},P.length>2?`${top.p.user} and ${top.q.user} are the closest match`:"How well do you match?"),h("div",{},h("button",{onclick:jump},"Skip to the details"))),web(g))),
+    f&&scene("pink","slab",h("p.kick",{},"Biggest fight"),h("div.take",{},img(f.a,"left"),h("div.stack",{},h("h2",{"data-in":""},f.a.t),h("div.duel"+(by.length>2?".many":""),{},f.by.map(x=>h("div",{},h("b",{},count(x.score)),h("span.dot",{style:`--c:${x.p.color}`}),x.p.user))),h("p.kick",{"data-in":""},`${by[0].p.user}, explain yourself. Or was it ${by.at(-1).p.user}?`)))),
+    loves[0]&&scene("green","ring",h("p.say",{"data-in":""},P.length>2?"At least you all agree on these.":"At least you agree on these."),h("div.tens",{style:"grid-template-columns:repeat(4,minmax(0,1fr));max-width:min(100%,86vh);gap:14px"},loves.slice(0,loves.length>=8&&wide?8:4).map(z=>img(z.a))))]);
 }
 
 // A shareable picture of someone's numbers, drawn on a canvas so it can be saved.

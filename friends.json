@@ -1,5 +1,5 @@
 [
-  {"user": "yMarsss", "color": "#2347ff"},
-  {"user": "sgout", "color": "#ff4d5e"},
-  {"user": "JomDom", "color": "#00d68f"}
+  {"user": "yMarsss", "color": "#2347ff", "style": "ink"},
+  {"user": "sgout", "color": "#ff4d5e", "style": "stage"},
+  {"user": "JomDom", "color": "#00d68f", "style": "crystal"}
 ]

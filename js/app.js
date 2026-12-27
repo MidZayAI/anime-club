@@ -1,4 +1,4 @@
-import {DB,block,h,isOld,load,loadRest,onColor} from "./core.js";
+import {DB,block,h,isOld,load,loadRest,pageColor} from "./core.js";
 import {homePage,statsPage,versusPage} from "./stats.js";
 import {openRoom,warm,watchGallery} from "./room.js";
 import {draftHome,draftRoom,galleryPage} from "./draft.js";
@@ -17,7 +17,8 @@ function show(...nodes){
   for(const e of app.querySelectorAll("[data-keep]"))if(kept[e.dataset.keep])[e.scrollTop,e.scrollLeft]=kept[e.dataset.keep];
   // The header takes the first section's color; the footer picks one that differs from the last.
   const tones=[...app.querySelectorAll("[data-tone]")],first=app.firstElementChild?.matches("[data-tone],.recap")?tones[0]?.dataset.tone:"#ffd60a",last=tones.at(-1)?.dataset.tone;
-  document.body.style.setProperty("--bg",first);document.body.style.setProperty("--ink",onColor(first));// While a full-screen choice is open, the keyboard stays inside it.
+  pageColor(first);
+  // While a full-screen choice is open, the keyboard stays inside it.
   const modal=app.querySelector("[aria-modal]");for(const e of document.querySelectorAll("header,footer,#app>*"))e.inert=!!modal&&e!==modal;
   document.body.style.setProperty("--fbg",last==="#ff9be0"?"#ffd60a":"#ff9be0");
   const b=id&&document.getElementById(id);if(b){if(typed!=null)b.value=typed;b.focus({preventScroll:true});if(sel)try{b.setSelectionRange(...sel)}catch{}}
@@ -41,7 +42,7 @@ async function route(){
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   scrollTo({top:0,behavior:"instant"});
   if(page==="stats")return open(statsPage(arg));
-  if(page==="versus")return open(versusPage(...arg.split("--")));
+  if(page==="versus")return open(versusPage());
   if(page==="draft"){const d=draftHome(goRoom),w=watchBoard(()=>my===visit&&d.fill(true));open(d.nodes);leave=w.stop;
     w.first.then(ok=>my===visit&&d.fill(ok));loadRest().then(()=>my===visit&&d.fill()).catch(()=>{});return}
   const wait=()=>show(block("yellow",h("p",{},"Connecting…"))),fail=()=>my===visit&&show(block("yellow",h("h1",{},"Couldn't connect"),h("p.lead",{},"Check your connection, then try again."),h("div",{style:"margin-top:24px"},h("button.go",{onclick:route},"Try again"))));

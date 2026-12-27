@@ -2,6 +2,8 @@
 //   data-in="up|left|right|pop|growx|growy"  slides or grows in when scrolled to
 //   data-count="2851"                        counts up to the number already in the text
 //   data-wait="600"                          extra delay in ms
+//   data-roll                                a glitched card's multiplier spins before it lands on the one already in the text
+//   data-chime                               plays the combo sound when it slides in
 //   data-sync                                counts data-wait from when the page opened, not from when it scrolls into view
 //   .scene                                   its contents wait until the whole scene is on screen
 import {sfx} from "./sound.js";
@@ -16,19 +18,25 @@ function countUp(el){
   const step=t=>{if(my!==run||!el.isConnected)return;const x=clamp((t-t0)/len);if(x>=1){el.textContent=text;return}
     if(t>=t0){show(end*(1-(1-x)**3));if("tick" in el.dataset&&t-last>75){last=t;sfx.tick(x)}}requestAnimationFrame(step)};
   requestAnimationFrame(step)}
+function roll(el){
+  const text=finals.get(el)??el.textContent,my=run,t0=performance.now()+hold(el),all=["x0","x0.5","x1","x1.5","x2","x3"];let shown=-1;
+  const step=t=>{if(my!==run||!el.isConnected)return;const x=clamp((t-t0)/620);if(x>=1){el.textContent=text;el.classList.add("landed");sfx.rolled(+text.slice(1));return}
+    const n=Math.floor(11*(1-(1-x)**1.7));if(t>=t0&&n!==shown){shown=n;el.textContent=all[n*5%6]}requestAnimationFrame(step)};requestAnimationFrame(step)}
 function reveal(el){
+  if("roll" in el.dataset)roll(el);if("chime" in el.dataset){const my=run;setTimeout(()=>my===run&&el.isConnected&&sfx.combo(),hold(el))}
   if(el.dataset.count!=null)countUp(el);
   if(el.dataset.in!=null){const wait=hold(el);if("sync" in el.dataset)el.style.setProperty("--wait",wait+"ms");el.classList.remove("pre");setTimeout(()=>el.removeAttribute("data-in"),1900+wait)}}
 export function still(){run++;watcher?.disconnect();scenes?.disconnect();watcher=scenes=null;if(onScroll){removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);onScroll=null}}
 
 export function animate(root){
   still();if(calm()||!("IntersectionObserver" in window))return;
-  opened=performance.now();const parts=[...root.querySelectorAll("[data-in],[data-count]")],nth=new Map();
+  opened=performance.now();const parts=[...root.querySelectorAll("[data-in],[data-count],[data-roll]")],nth=new Map();
   for(const el of parts){
     if(el.dataset.in!=null){const n=nth.get(el.parentNode)||0;nth.set(el.parentNode,n+1);el.style.setProperty("--i",Math.min(n,14));if(el.dataset.wait)el.style.setProperty("--wait",el.dataset.wait+"ms");el.classList.add("pre")}
-    if(el.dataset.count!=null){finals.set(el,el.textContent);el.textContent=el.textContent.replace(/[1-9]/g,"0")}}
+    if(el.dataset.count!=null){finals.set(el,el.textContent);el.textContent=el.textContent.replace(/[1-9]/g,"0")}
+    if("roll" in el.dataset){finals.set(el,el.textContent);el.textContent="x?"}}
   watcher=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){watcher?.unobserve(e.target);reveal(e.target)}}),{rootMargin:"0px 0px -7% 0px"});
-  scenes=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){scenes?.unobserve(e.target);e.target.querySelectorAll("[data-in],[data-count]").forEach(reveal);if(scrollY>40)sfx.scene(+e.target.dataset.n||0)}}),{threshold:.4});
+  scenes=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){scenes?.unobserve(e.target);e.target.querySelectorAll("[data-in],[data-count],[data-roll]").forEach(reveal);if(scrollY>40)sfx.scene(+e.target.dataset.n||0)}}),{threshold:.4});
   root.querySelectorAll(".scene").forEach(s=>scenes.observe(s));
   parts.filter(p=>!p.closest(".scene")).forEach(p=>watcher.observe(p));
 

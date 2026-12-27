@@ -46,6 +46,10 @@ export const sfx={
   heart:()=>{[0,.34].forEach((at,i)=>{play("thud",{v:.75,at});[[0,4],[7,12]][i].forEach(n=>note(n,{v:.5,at:at+.02,wet:.4}))});note(16,{on:"bell",v:.3,at:.7,wet:.5})},
   drum:()=>{play("boom",{v:.8});play("punch",{v:.5});[-12,-5,0,7].forEach((n,i)=>note(n,{on:"bell",v:.36,at:.02*i,wet:.5}))},
   gross:()=>{play("punch",{v:.8,rate:.72});play("crack",{v:.5,rate:.8,at:.05});[4,3,2].forEach((n,i)=>note(n-12,{v:.5,at:.42+i*.2}));note(1-12,{v:.55,at:1.02});note(-5-12,{v:.4,at:1.02});play("knock",{v:.35,at:1.3,rate:.7})},
+  shine:(i=0)=>{tune([[7,12],[4,9,16],[0,4,9,14,19]][i],.075,{v:.36+i*.06,wet:.4});if(i)play("shimmer",{v:.12+i*.1,at:.12})},
+  glitch:()=>{[0,.07,.11,.2,.24,.33].forEach((at,i)=>{play("crack",{v:.28,at,len:.05,rate:1.5+i%3*.5,pan:i%2?.4:-.4});note([12,3,15,1,10,6][i],{v:.3,at,len:.06,wet:0})});play("punch",{v:.35,at:.4,rate:.8})},
+  rolled:n=>n>1?(tune(n>2?[7,12,16,19]:[7,12],.07,{v:.5}),n>2&&play("shimmer",{v:.3,at:.1})):n<1?(note(-6,{v:.45}),play("punch",{v:.3,rate:.8})):note(4,{v:.35}),
+  combo:()=>{[0,7].forEach((n,i)=>note(n,{v:.42,at:i*.07,wet:.3}));note(12,{on:"bell",v:.26,at:.14,wet:.4})},
   lucky:()=>{tune([0,4,7,12,16,19],.07,{v:.5,wet:.4});play("shimmer",{v:.45,at:.2})},
   galaxy:()=>{play("swell",{v:1,wet:.4});for(let i=0;i<14;i++)play("thud",{v:.18+i*.045,at:.2+1.45*(1-(1-i/14)**1.7),rate:.8+i*.03});tune([0,2,4,7,9,12,14,16,19,21],.13,{v:.2,at:.35,wet:.6});
     play("boom",{v:1.2,at:1.7});play("crack",{v:.45,at:1.7,rate:.7});[-12,-5,0,4,7,12,16].forEach((n,i)=>note(n,{on:"bell",v:.42,at:1.72+i*.035,wet:.7}));play("shimmer",{v:.7,at:1.85,wet:.5});tune([19,24,28,31],.16,{v:.22,at:2.3,wet:.7})},

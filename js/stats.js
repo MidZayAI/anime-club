@@ -45,8 +45,6 @@ export function awards(all){
 }
 
 const bars=(rows,max,label)=>rows.map(r=>h("div.bar",{},h("span",{},r.k),h("i",{"data-in":"growx",style:`width:${Math.max(2,r.v/max*100)}%`}),h("span",{},label(r))));
-// Two scores side by side: the higher one stands out. Names sit above the column, or under each number when named.
-const duel=(x,y,names)=>h("span.vs"+(names?".named":""),{},[[x,y],[y,x]].map(([a,b],i)=>h("span"+(a<b?".low":""),{},h("b",{},a),names&&h("small",{},names[i].user))));
 export const who=p=>h("span",{style:paint(p.color)},h("span.dot"),p.user);
 const evenly=(l,n)=>l.length>n?l.slice(0,l.length-l.length%n):l; // whole rows only
 
@@ -56,7 +54,7 @@ export function homePage(){
     h("div.fan",{},favorites(s.rated,4).map((r,i)=>h("span.pic",{"data-in":i%2?"right":"left"},h("img",{src:r.a.c,alt:""})))));
   const reel=favorites(DB.people.flatMap(p=>p.rows.filter(r=>r.score)),36),row=l=>h("div",{},l.map(r=>h("img",{src:r.a.c,alt:"",loading:"lazy"})));
   const pairs=DB.people.flatMap((p,i)=>DB.people.slice(i+1).map(q=>({p,q,n:versus(p,q).match}))).sort((a,b)=>b.n-a.n),top=pairs[0];
-  return[h("section.duo",{style:`--n:${all.length}`},all.map(side),top&&h("a.badge",{href:`#versus-${top.p.user}--${top.q.user}`},all.length===2?`${top.n}% taste match`:`Closest match: ${top.p.user} and ${top.q.user}, ${top.n}%`)),
+  return[h("section.duo",{style:`--n:${all.length}`},all.map(side),top&&h("a.badge",{href:"#versus"},all.length===2?`${top.n}% taste match`:`Closest match: ${top.p.user} and ${top.q.user}, ${top.n}%`)),
     h("section.block.reel",{...tone("cream"),"data-drift":"","aria-hidden":"true"},row(reel.slice(0,18)),row(reel.slice(18))),
     h("section.doors",{},[["#draft","Anime draft","Build the perfect anime out of shows you've finished. Play the daily draft for a spot in the ranking, or bid against your friends.","yellow"],["#songs","Song rooms","Hear the clip, name the anime. Only songs from shows your group has finished.","green"],["#gallery","Gallery","Every anime your group has built.","pink"]]
       .map(([href,t,d,c])=>h("a.block.door",{href,...tone(c)},h("h2",{"data-in":""},t),h("p",{},d)))),
@@ -76,14 +74,30 @@ export function statsPage(user){
     s.tens.length>0&&block(other,h("h2.title",{"data-in":""},"The 10s"),h("div.wall",{},s.tens.map(r=>cover(r.a)))),
     block("cream",h("p",{},"Seasons and films count separately, the way MyAnimeList lists them. Studios need at least 4 scored entries, decades at least 5, and dropped genres at least 3."))];
 }
-export function versusPage(a,b){
-  const P=DB.people,p=person(a)||P[0],q=person(b)||P.find(x=>x!==p);
-  if(!q)return block("yellow",h("h1",{},"Versus needs two people"));
-  const v=versus(p,q),pick=(cur,other,left)=>h("select",{"aria-label":left?"First person":"Second person",style:"width:auto",onchange:e=>location.hash=left?`versus-${e.target.value}--${other.user}`:`versus-${other.user}--${e.target.value}`},P.filter(x=>x!==other).map(x=>{const o=h("option",{value:x.user},x.user);o.selected=x===cur;return o}));
-  const recs=(to,l)=>h("div",{},h("h2.title",{"data-in":""},`${to.user} should watch`),h("div.covers",{},evenly(l,3).map(r=>cover(r.a,h("span.mute",{},`rated ${r.score}`)))));
-  const first=block("cream",h("h2",{"data-in":""},"All the details"),h("p.lead",{},`The match is based on how closely your scores rise and fall together across ${v.both.length} entries you both rated. You've both finished ${v.done}.`),h("p.row",{style:"margin-top:16px;gap:20px;font-weight:600"},who(p),who(q)));first.id="details";
-  return[versusRecap(v,p,q,P.length>2&&[pick(p,q,true),pick(q,p,false)]),first,
-    v.fights[0]&&block("yellow",h("h2.title",{"data-in":""},"Biggest fights"),h("div.g2.wide.fights",{},[0,1].map(i=>{const l=evenly(v.fights,2),n=l.length/2;return h("div",{},h("div.names",{"aria-hidden":"true"},h("span",{},p.user),h("span",{},q.user)),l.slice(i*n,i*n+n).map(z=>h("div.fight",{"data-in":""},pic(z.a),h("h3",{},z.a.t),duel(z.x.score,z.y.score))))}))),
-    v.loves[0]&&block("green",h("h2.title",{"data-in":""},"You both love"),h("div.covers.six",{},evenly(v.loves,6).map(z=>cover(z.a,duel(z.x.score,z.y.score,[p,q]))))),
-    block("pink",h("div.g2.wide",{},recs(p,v.forP),recs(q,v.forQ)))];
+// Everyone at once: each pair's match, and the shows that bring people together or split them. Works for two people or more.
+export function group(P){
+  const pairs=P.flatMap((p,i)=>P.slice(i+1).map(q=>({p,q,...versus(p,q)}))).sort((a,b)=>b.match-a.match),m=new Map();
+  for(const p of P)for(const r of p.rows)if(r.score&&!r.a.x)(m.get(r.a.id)||m.set(r.a.id,{a:r.a,by:[]}).get(r.a.id)).by.push({p,score:r.score});
+  const shows=[...m.values()].filter(z=>z.by.length>1).map(z=>{const l=z.by.map(x=>x.score);return{...z,gap:Math.max(...l)-Math.min(...l),sum:l.reduce((x,y)=>x+y,0),low:Math.min(...l)}}),all=shows.filter(z=>z.by.length===P.length);
+  const oncePer=l=>{const used=new Set();return l.filter(z=>!used.has(z.a.f)&&used.add(z.a.f))};
+  // The odd one out: the others agree with each other, one person doesn't.
+  const odd=P.length<3?[]:P.map(p=>({p,l:oncePer(all.map(z=>{const mine=z.by.find(x=>x.p===p).score,rest=z.by.filter(x=>x.p!==p).map(x=>x.score),spread=Math.max(...rest)-Math.min(...rest);return{...z,off:mine-avg(rest),spread}}).filter(z=>z.spread<=1&&Math.abs(z.off)>=2).sort((a,b)=>Math.abs(b.off)-Math.abs(a.off)||b.a.p-a.a.p)).slice(0,3)}));
+  // What to watch: what the others rated highest, and whoever has the closest taste counts most.
+  const recs=P.map(p=>{const seen=new Set(p.rows.filter(r=>r.status===DONE||r.status===DROPPED).map(r=>r.a.f)),l=new Map();
+    for(const q of P)if(q!==p){const w=.3+pairs.find(x=>(x.p===p&&x.q===q)||(x.p===q&&x.q===p)).match/100;for(const r of q.rows)if(r.score>=7&&!r.a.x&&!seen.has(r.a.f)){const o=l.get(r.a.id)||l.set(r.a.id,{a:r.a,by:[],w:0}).get(r.a.id);o.by.push({p:q,score:r.score});o.w+=w*(r.score-6)}}
+    return{p,l:oncePer([...l.values()].sort((a,b)=>b.w-a.w||b.a.m-a.a.m)).slice(0,6)}});
+  return{P,pairs,all,odd,recs,fights:oncePer(shows.slice().sort((a,b)=>b.gap-a.gap||b.by.length-a.by.length||b.a.p-a.a.p)).slice(0,8),loves:oncePer(all.filter(z=>z.low>=8).sort((a,b)=>b.sum-a.sum||b.a.m-a.a.m)).slice(0,12)}}
+// Ratings on one line from 1 to 10. People with the same rating sit next to each other.
+const scale=by=>h("div.scale",{style:`--tie:${Math.max(...by.map(x=>by.filter(y=>y.score===x.score).length))}`,role:"img","aria-label":by.map(x=>`${x.p.user} ${x.score}`).join(", ")},[...new Set(by.map(x=>x.score))].map(n=>h("span.at",{style:`left:${(n-1)/9*100}%`},by.filter(x=>x.score===n).map(x=>h("span",{style:paint(x.p.color)},h("b",{},n),h("small",{},x.p.user[0]))))));
+export function versusPage(){
+  const P=DB.people;if(P.length<2)return block("yellow",h("h1",{},"Versus needs two people"));
+  const g=group(P),key=()=>h("p.row.key",{},P.map(who)),part=l=>h("div",{},l.map(z=>h("div.fight.all",{"data-in":""},pic(z.a),h("h3",{},z.a.t),scale(z.by)))),half=l=>{const e=evenly(l,2);return[part(e.slice(0,e.length/2)),part(e.slice(e.length/2))]};
+  const rated=l=>l.map(x=>`${x.p.user} ${x.score}`).join(", ");
+  const first=block("cream",h("h2",{"data-in":""},"All the details"),h("p.lead",{},"A match is based on how closely two people's scores rise and fall together across everything they both rated."),
+    h("div.g3",{style:"margin-top:24px"},g.pairs.map(x=>h("div.card-l",{"data-in":"pop"},h("div.score",{style:"font-size:44px"},`${x.match}%`),h("h3",{},`${x.p.user} and ${x.q.user}`),h("p",{},`${x.both.length} shows both rated, ${x.done} both finished.`)))));first.id="details";
+  return[versusRecap(g),first,
+    g.fights[0]&&block("yellow",h("h2.title",{"data-in":""},"Biggest fights"),key(),h("div.g2.wide.fights",{},half(g.fights))),
+    g.loves[0]&&block("green",h("h2.title",{"data-in":""},P.length>2?"You all love":"You both love"),h("div.covers.six",{},evenly(g.loves,6).map(z=>cover(z.a,h("span.mute",{},rated(z.by)))))),
+    g.odd.some(o=>o.l.length)&&block("cobalt",h("h2.title",{"data-in":""},"The odd one out"),h("div.g3",{},g.odd.filter(o=>o.l.length).map(o=>h("div.card-l.paper",{"data-in":"pop"},h("h3",{},who(o.p)),o.l.map(z=>h("div.odd-row",{},pic(z.a),h("div",{},h("b",{},z.a.t),h("p.small",{},`${o.p.user} gave it ${z.by.find(x=>x.p===o.p).score}. ${rated(z.by.filter(x=>x.p!==o.p))}.`)))))))),
+    block("pink",h("h2.title",{"data-in":""},"What to watch next"),h("div.g"+Math.min(3,P.length)+".wide",{},g.recs.map(r=>h("div",{},h("h3",{style:"margin-bottom:14px"},who(r.p)),r.l.length?h("div.covers",{},evenly(r.l,3).map(z=>cover(z.a,h("span.mute",{},rated(z.by))))):h("p",{},"Nothing left. You've seen it all.")))))].filter(Boolean);
 }

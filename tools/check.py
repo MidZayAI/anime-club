@@ -143,13 +143,14 @@ class Run:
 
 
 ROOM = "const k=Object.keys(localStorage).find(k=>k.startsWith('club:rooms/')),s=JSON.parse(localStorage[k]);"
-def auction(r, seats, on=None, leaver=None, fixed=False, results=True):
+def auction(r, seats, on=None, leaver=None, fixed=False, results=True, house=None):
     """seats: [(id, list, mode, size)]"""
     tabs = []
     for i, (seat, who, mode, size) in enumerate(seats):
         t = Tab(r, seat, size, fixed=fixed); tabs.append(t); t.go("draft" if not i else "room-" + code)
         if not i: t.js("await T.tap('Draft with friends');await T.until(()=>/^#room-/.test(location.hash))"); code = t.js("return location.hash.slice(6)")
         t.js(f"await T.tap('{who}');T.mode='{mode}'"); t.shot("lobby")
+    if house: tabs[0].js(f"const e=T.$('#house');e.value='{house}';e.dispatchEvent(new Event('change'));await T.W(300)"); tabs[1].js("await T.until(()=>/%s/.test(T.$('.house').innerText))" % {"none": "Off", "savers": "Savers"}.get(house, "."))
     tabs[0].js("await T.tap('Start the auction')")
     r.watch(tabs, ("vote",), (lambda s: on(tabs, s)) if on else lambda s: None)
     tabs = [t for t in tabs if t is not leaver]
@@ -161,30 +162,38 @@ def auction(r, seats, on=None, leaver=None, fixed=False, results=True):
         for b in t.js("const L=" + json.dumps(out["log"]) + ".map(x=>x.split(',')),out=[];for(const [id,c] of JSON.parse(sessionStorage.t_paid||'[]')){const l=L.find(l=>l[0]===sessionStorage['club-uid']&&+l[1]===id);if(l&&+l[2]!==c)out.push('button said $'+c+' but '+l[2]+' was paid')}return out"): r.errors.append((t.seat, b))
     for b in out["bad"]: r.errors.append(("", "result: " + b))
     r.info = f"{out['rule']}, {out['bids']} bids, {out['mystery']} mystery picks, {out['low']} under price, left {' '.join(out['money'])}"
+    if house and out["rule"] != house: r.errors.append(("", f"the host chose the house rule {house}, but the game used {out['rule']}"))
     if results:
         host = next((t for t in tabs if t.js("return !!T.B('Reveal')")), None)
         if not host: raise RuntimeError("nobody can reveal the winner")
         for t in tabs: t.shot("vote")
         host.js("await T.tap('Reveal')"); r.watch(tabs, ("results",)); tabs[0].js("await testReal(1300)")
         for t in tabs: t.seen.discard("results"); t.shot("results")
+        if house:  # the next draft keeps the setting
+            kept = host.js("T.mode='off';const at=location.hash;await T.tap('Draft again');await T.until(()=>location.hash!==at&&T.$('#house,.house'),9000);return T.$('#house')?.value||T.$('.house').innerText")
+            if kept != house: r.errors.append(("", f"Draft again changed the house rule setting to {kept}"))
         t = tabs[0]; t.js("T.mode='off'"); t.go("gallery"); t.shot("gallery")
         if t.js("return document.querySelectorAll('#app img').length") < 8: r.errors.append(("", "gallery is missing the builds"))
     return out
 
 
 def bids(r):  # two normal players; one refreshes twice mid-game
-    done = set()
+    done, tones = set(), {}
     def on(tabs, s):
+        for t in tabs:  # one color per round, the same everywhere on the page
+            k, tone, same = t.js("const e=T.$('.shift'),b=e&&getComputedStyle(e).backgroundColor;return[T.$('.route .now')?.innerText||'',e?.dataset.tone,!e||b===getComputedStyle(document.body).backgroundColor]")
+            if not same: r.errors.append((t.seat, "the header and the page have different colors"))
+            if k and tones.setdefault((t.seat, k), tone) != tone: r.errors.append((t.seat, f"the color changed during a round: {k.split()[0]}"))
         for i, at in enumerate((12, 30)):
             if s * r.speed / 8 > at and i not in done: done.add(i); tabs[1].reload()
     auction(r, [("a", "yMarsss", "normal", DESK), ("b", "sgout", "normal", PHONE)], on)
-def nobids(r): auction(r, [("a", "JomDom", "low", PHONE), ("b", "yMarsss", "low", DESK)])  # every round a tie at nothing
+def nobids(r): auction(r, [("a", "JomDom", "low", PHONE), ("b", "yMarsss", "low", DESK)], house="none")  # every round a tie at nothing, without a house rule
 def odd(r): auction(r, [("a", "sgout", "rich", PHONE), ("b", "JomDom", "sleep", DESK), ("c", "yMarsss", "mystery", PHONE)])  # broke, asleep, gambler
 def leaves(r):  # the host closes the page mid-game
     gone = []
     def on(tabs, s):
         if s * r.speed / 8 > 20 and not gone: gone.append(tabs.pop(0)); gone[0].do("Page.navigate", url="about:blank")
-    auction(r, [("a", "yMarsss", "normal", DESK), ("b", "sgout", "normal", PHONE), ("c", "JomDom", "normal", DESK)], on)
+    auction(r, [("a", "yMarsss", "normal", DESK), ("b", "sgout", "normal", PHONE), ("c", "JomDom", "normal", DESK)], on, house="savers")
 def solo(r):  # the daily draft on two devices, practice in the middle of it, then the ranking and records
     err = lambda seat, ok, what: ok or r.errors.append((seat, what))
     state = lambda t, who, page="DAILY": t.js(f"return JSON.parse(localStorage['club:rooms/{page}-{who}']||'null')")
@@ -233,6 +242,9 @@ def pages(r):
                     picks:A.SLOTS.map(([slot],i)=>({slot,id:+ids[i],c:i+1,...(slot==='lead'?{ch:[0,1]}:{}),...(i===1?{sp:{kind:'flop',owner:'sgout',score:1}}:i===2?{sp:{kind:'signature',owner:'sgout'}}:{})}))}})""")
             t.go(p); t.js("await testReal(150)"); t.shot("page-" + p)
             if p == "gallery" and not calm and t.js("return T.$$('#app .poster').length") != 3: r.errors.append((seat, "an old build is missing from the Gallery"))
+            if p.startswith("versus"):
+                n = t.js("const S=await import('/js/stats.js'),{DB}=await import('/js/core.js'),n=[T.$$('.web circle').length,T.$$('.web rect').length,DB.people.length],all=DB.people;let bad='';for(const l of [all.slice(0,2),[...all,{...all[0],user:'Fourth',rows:all[1].rows}]]){DB.people=l;const g=S.group(l);if(S.versusPage().length<4||g.pairs.length!==l.length*(l.length-1)/2)bad=l.length+' people'}DB.people=all;return[...n,bad]")
+                if n[0] != n[2] or n[1] != n[2] * (n[2] - 1) / 2 or n[3]: r.errors.append((seat, f"versus is wrong: {n}"))
             if len(t.js("return T.$('#app').innerText")) < 40: r.errors.append((seat, "empty page: " + p))
         if calm:  # reduced motion: nothing may move, and no full-screen reveal
             n = t.js("location.hash='#draft';await T.W(300);const m=await import('/js/stage.js');m.takeover({ten:'x'},Object.keys((await import('/js/core.js')).DB.anime)[0]);return document.getAnimations().length+(T.$('.nova')?100:0)")
@@ -252,7 +264,7 @@ def cards(r):  # every special card, side by side
     for seat, size in (("a", DESK), ("b", PHONE)):
         t = Tab(r, seat, size, speed=1); t.go("draft")
         t.js("""const {DB}=await import('/js/core.js'),{face}=await import('/js/stage.js'),find=t=>+Object.keys(DB.anime).find(i=>DB.anime[i].t===t),d=document.createElement('section');d.className='round';d.style='padding:44px 20px;background:#ffd60a;--ink:#121216';
-          const K=[['86 Eighty-Six',{kind:'signature',owner:'JomDom',ten:'JomDom'}],['AHO-GIRL',{kind:'flop',owner:'JomDom',score:2}],['Princess Mononoke',{kind:'big'}],['Horimiya',{kind:'signature',owner:'JomDom'}],['Spy x Family',{kind:'shared',by:['yMarsss','sgout']}],['Hyouka',{kind:''}]],w=document.createElement('div');w.className='lots small-lots';w.style='--k:6';
+          const K=[['86 Eighty-Six',{kind:'signature',owner:'JomDom',ten:'JomDom'}],['AHO-GIRL',{kind:'flop',owner:'JomDom',score:2}],['Princess Mononoke',{kind:'big'}],['Horimiya',{kind:'signature',owner:'JomDom'}],['Spy x Family',{kind:'shared',by:['yMarsss','sgout']}],['Hyouka',{kind:'silver'}],['A Silent Voice',{kind:'signature',owner:'yMarsss'}],['Dan Da Dan',{kind:'signature',owner:'yMarsss',ten:'yMarsss'}],['Tsukigakirei',{kind:'signature',owner:'sgout'}],['[Oshi No Ko]',{kind:'signature',owner:'sgout',ten:'sgout'}],['Spirited Away',{kind:'glitch'}],['Your Name.',{kind:'gold'}],['Erased',{kind:'prism'}],['Horimiya',{kind:'signature',owner:'someone new'}]].filter(([t])=>find(t)),w=document.createElement('div');w.className='lots small-lots';w.style='--k:6';
           const G={rule:'none',lists:['yMarsss','sgout','JomDom']},add=(...a)=>{const x=document.createElement('div');x.append(face(G,...a));w.append(x)};K.forEach(([t,s],i)=>add(find(t),s,'sgout',{tag:['$10','$1','Pay $12'][i%3],dear:i%3===0}));add(0,null,'sgout',{back:true,tag:'Pay $4'});add(0,null,'sgout',{back:true,tag:'$4',dear:true});for(const x of w.querySelectorAll('.tag')){const a=x.getBoundingClientRect(),b=x.closest('.lot').getBoundingClientRect();if(a.left<b.left-12||a.right>b.right+12||x.scrollWidth>x.clientWidth+1)console.error('price tag is cut off: '+x.innerText)}d.append(w);T.$('#app').replaceChildren(d);scrollTo(0,0);await testReal(1500)"""); t.shot("all")
 def balance(part):
     def f(r):
@@ -279,7 +291,17 @@ def balance_solo(r):
     if o["bad"]: r.errors.append(("", o["bad"]))
     if o["planning_wins"] < 50: r.errors.append(("", "planning your money doesn't pay off"))
 
-ALL = {"odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
+def variety(r):  # the same shows can't keep coming back, scores have to end up far apart, and a card's combo has to come true
+    t = Tab(r, "", speed=1); t.go("draft")
+    v, s = t.js("const S=await import('/tools/test/sim.js');return[[1,2,3].map(n=>S.variety(400,n)),S.spread(120)]", 170)
+    for n, x in enumerate(v, 1):
+        if x["top"][0][0] > 20: r.errors.append(("", f"{x['top'][0][2]} is in {x['top'][0][0]}% of games with {n}"))
+    if s["bad"]: r.errors.append(("", s["bad"]))
+    lo, mid, hi = map(int, s["total"].split(" ")[0].split("/")[1:4])
+    if hi - lo < 50 or not 90 <= mid <= 118: r.errors.append(("", f"scores are off target: {s['total']}"))
+    r.info = f"most repeated {', '.join(str(x['top'][0][0]) + '%' for x in v)}, same slot within 5 games {', '.join(str(x['same']) + '%' for x in v)}; scores {s['total']}, gaps {s['gap']}, luck decides {s['luck']}%"
+
+ALL = {"variety": variety, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):

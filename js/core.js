@@ -20,6 +20,8 @@ export const paint=(c)=>`--c:${/^#[0-9a-f]{6}$/i.test(c)?c:"#2347ff"};--on:${onC
 // Section colors. A block sets its own background and text color; everything inside follows.
 export const TONES={cobalt:"#2347ff",coral:"#ff4d5e",yellow:"#ffd60a",green:"#00d68f",pink:"#ff9be0",cream:"#fff3d6",night:"#1d1a8c"};
 export const tone=c=>{const hex=TONES[c]||c;return{style:`--bg:${hex};--ink:${onColor(hex)}`,"data-tone":hex}};
+// The page's own color. Sections with .shift follow it, so a change fades everywhere at once.
+export const pageColor=hex=>{const s=document.documentElement.style;s.setProperty("--page",hex);s.setProperty("--page-ink",onColor(hex))};
 export const block=(c,...kids)=>h("section.block",tone(c),h("div.wrap",{},...kids));
 
 // h("div.panel",{onclick},child,...) - text always goes in as text, never as markup

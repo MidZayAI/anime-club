@@ -14,7 +14,7 @@ Plain HTML, CSS and JavaScript.
 
 ## Update lists or add a friend
 1. Ask them first: their scores and drops become public here.
-2. Add their username and a color to `friends.json`.
+2. Add their username and a color to `friends.json`. `style` is the look of their signature cards, drawn in `style.css` (`ink`, `stage`, `crystal`). Without one they get a plain foil.
 3. Run `python tools/update.py` (about 2 minutes), then `python -X utf8 tools/reviews.py` (about 6 minutes the first time).
 4. For songs, add openings and endings to `tools/extra_songs.json` and run `python -X utf8 tools/songs.py extra`. Each one is kept only if Wikipedia and Deezer agree with it.
 5. Publish as above.
@@ -33,7 +33,7 @@ To move to another project:
 
 - Eight slots in two halves. `SLOTS` sets their order and worth: Animation and Story x1.5, Main character/s, Ending and the genre slot x1.25, the rest x1.
 - Each round shows two more shows than there are bidders; Animation, Story and the genre round show three more.
-- Rounds lean toward their slot: all but one of the shows are known for it, meaning it scores well there compared with the show's other slots (`themed`). The genre round deals shows that fit someone's genre. The mystery show can be anything.
+- Rounds lean toward their slot: all but one of the shows are known for it, meaning it scores a bit better there than in the show's other slots (`themed`, `tune.known`). Shows from the host's last three games (`meta.past`, kept in the browser as `club-recent`) only come back when nothing else fits. The daily draft doesn't look back. The genre round deals shows that fit someone's genre. The mystery show can be anything.
 - Animation and Story are stacked (`STACKED`): they always include three well-known shows that score 8 or more there (`tune.great`), and shows that good are kept for them. The screens mark them from the start, so people save money.
 - Each round has one auction, for first pick, starting at $1. The winner takes any show and the others pick in order of their last bid. Every show has a price: half its value (`tune.tag`), or $4 for the face-down one (`tagOf`). The winner pays their bid or the price, whichever is higher; the others pay half their last bid (`tune.share`) or the price. People can only take shows they can afford while keeping $1 for each slot they have left. If that's none of them, they get the cheapest for what they have (`choices`, `owes`). Ties go to whoever has more money, then to an order that rotates.
 - The last show is face down. Anyone can pick it, but it only turns over once it's taken. If nobody picks it, it stays secret. Anyone who runs out of time gets the face-up show they rated highest (`autoPick`).
@@ -41,17 +41,20 @@ To move to another project:
 - Any show a player in the game rated 10 gets the galaxy card and the full-screen reveal. Shows someone rated 1 or 2 look dirty and broken. `special` decides, and `look` in `js/stage.js` draws them.
 - Ratings are compared with how that person usually rates (`fairly`), so someone who rates harder gets the same chances.
 - Halfway, each player picks a genre (`GENRES`), which sets their genre slot and a bonus of up to 20 points.
-- One house rule per game (`RULES`). "Draft again" doesn't repeat one until all have been seen.
-- Signature shows are listed in `data/signatures.json`, by exact title. The owner gets +1, and a rival who wins it gets +2.
+- Plain cards can be a variant (`VARIANTS`): silver, gold, prismatic or glitched. A glitched card's score is multiplied by one of `GLITCH`. Both come from the room's seed, so everyone sees the same.
+- Shows from one studio, year or genre form combos (`COMBOS`) that multiply their points. Each show uses only its best one. Cards say what they would start or grow (`comboWith`).
+- During a round the page keeps one color (`SCENE`). Everything follows `--page` in `style.css`.
+- One house rule per game (`RULES`), unless the host turned them off or picked one (`meta.house`). "Draft again" doesn't repeat one until all have been seen.
+- Signature shows are listed in `data/signatures.json`, by exact title. The owner gets +4, and a rival who wins it gets +5. A shared favorite is +4.
 - Clocks are in `T`, in milliseconds. Cards are dealt and turned over by the room's clock, so everyone sees the same thing. The page is rebuilt on every change, so animations work out how far along they are instead of starting again.
 - The host's screen closes each sale and picks for anyone who runs out of time. If the host is asleep or gone, the next person's screen does it.
 
-A slot scores its hidden score, plus or minus the rating (`POWER` in `js/market.js`), plus perks, times its bonuses and worth. There is no upper limit. If anyone votes, the result is 60% of the points plus a 40-point share of the vote. With two bidders, only guests' votes count. When a change makes older auctions unplayable, raise `VERSION` in `js/stage.js`.
+A slot scores its hidden score, plus or minus the rating (`POWER` in `js/market.js`), plus perks. That sum goes through a curve (`tune.curve`, `tune.level`) so great picks count for more and weak ones for less. Then come the glitch, the combo, and the slot's worth. There is no upper limit. If anyone votes, the result is 60% of the points plus a 40-point share of the vote. With two bidders, only guests' votes count. When a change makes older auctions unplayable, raise `VERSION` in `js/stage.js`.
 
 Money limits are checked by each screen, not by the database, so a technical friend could get around them.
 
 ## The daily draft
-`js/solo.js`. The game is the auction's, with `meta.solo` set: same cards, slots, house rules and scoring, but no bidding. You pay each show's price from $100. Prices are 2.5 times the auction's (`tune.solo`), and the face-down show costs $4 (`tune.soloMystery`).
+`js/solo.js`. The game is the auction's, with `meta.solo` set: same cards, slots, house rules and scoring, but no bidding. You pay each show's price from $100. Prices are 3 times the auction's (`tune.solo`), and the face-down show costs $4 (`tune.soloMystery`).
 
 - Everyone gets the same cards, drawn from everyone's lists. The seed is the date, and each house rule comes up once every 13 days (`ruleOf`).
 - One try a day. The game is kept in the browser under the person's name, so closing the page loses nothing. If someone already has a score today, they see their result instead.
