@@ -229,9 +229,10 @@ def pages(r):
         for p in ("home", "stats", "stats-yMarsss", "versus", "versus-yMarsss--sgout", "draft", "songs", "gallery", "room-ZZZZ"):
             if p == "gallery" and not calm:  # a build saved by the version before galaxy cards
                 t.js("""const A=await import('/js/auction.js'),{DB}=await import('/js/core.js'),ids=Object.keys(DB.anime).filter(i=>DB.anime[i].ch?.length>1).slice(0,8);
-                  localStorage['club:gallery']=JSON.stringify({OLD1:{name:"yMarsss's anime",by:'yMarsss',color:'#2347ff',theme:'auction',genre:Object.keys(A.GENRES)[0],title:'A test build',final:90.1,won:true,at:1,
+                  const old={name:'Old one',by:'sgout',color:'#ff4d5e',theme:'best',final:57.3,at:1,picks:[{slot:'story',id:+ids[0],c:3}]};localStorage['club-solo']=JSON.stringify([{...old,id:'x'}]);localStorage['club:gallery']=JSON.stringify({OLD0:old,OLD1:{name:"yMarsss's anime",by:'yMarsss',color:'#2347ff',theme:'auction',genre:Object.keys(A.GENRES)[0],title:'A test build',final:90.1,won:true,at:1,
                     picks:A.SLOTS.map(([slot],i)=>({slot,id:+ids[i],c:i+1,...(slot==='lead'?{ch:[0,1]}:{}),...(i===1?{sp:{kind:'flop',owner:'sgout',score:1}}:i===2?{sp:{kind:'signature',owner:'sgout'}}:{})}))}})""")
             t.go(p); t.js("await testReal(150)"); t.shot("page-" + p)
+            if p == "gallery" and not calm and t.js("return T.$$('#app .poster').length") != 3: r.errors.append((seat, "an old build is missing from the Gallery"))
             if len(t.js("return T.$('#app').innerText")) < 40: r.errors.append((seat, "empty page: " + p))
         if calm:  # reduced motion: nothing may move, and no full-screen reveal
             n = t.js("location.hash='#draft';await T.W(300);const m=await import('/js/stage.js');m.takeover({ten:'x'},Object.keys((await import('/js/core.js')).DB.anime)[0]);return document.getAnimations().length+(T.$('.nova')?100:0)")

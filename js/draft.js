@@ -20,14 +20,14 @@ export function draftHome(go){
 
 export const draftRoom=(room,later)=>room.state.meta.solo?soloRoom(room,later):room.solo?outdated():auctionRoom(room,later);
 
-// Solo builds from before the daily draft had themes and other slots. They only live in the browser that made them.
+// The first drafts had themes and other slots. The ones made with friends are online, the solo ones only in the browser that made them.
 const THEMES={best:"The greatest anime of all time",romance:"The best romance",sad:"The saddest anime ever",hype:"The most hype battle anime",comfy:"The comfiest anime",funny:"The funniest anime",dark:"The darkest anime",fantasy:"The ultimate fantasy epic",scifi:"The best sci-fi",school:"The best school anime",weird:"The weirdest anime"};
 const poster=(name,color,picks,meta,extra)=>h("div.poster",{style:paint(color)},h("h3",{style:"font-size:24px;font-weight:800"},name),h("div.grid"+(meta.quick?".quick":""),{},slotsFor(meta).map(([k,label])=>{const p=picks.find(x=>x.slot===k),a=p&&DB.anime[p.id],c=a&&p.ch!=null&&a.ch?.[p.ch];
   return h("figure",{},a?pic(a,{src:c?c[1]:a.c}):h("div.ph"),h("div",{style:"opacity:.85"},label,p?.c!=null&&` $${p.c}`),h("div",{},a?(c?`${c[0]} (${a.t})`:a.t):"Empty"))})),extra);
 
 export function galleryPage(all){
-  const newest=l=>l.sort((a,b)=>b.at-a.at),rooms=newest(list(all).filter(g=>g.theme==="auction")).slice(0,60),daily=dailyWall(),old=newest(store.get("club-solo",[]).filter(g=>THEMES[g.theme]));
+  const newest=l=>l.sort((a,b)=>b.at-a.at),rooms=newest(list(all).filter(g=>g.theme==="auction")).slice(0,60),daily=dailyWall(),old=newest([...list(all),...store.get("club-solo",[]).map(g=>({...g,alone:true}))].filter(g=>THEMES[g.theme]));
   if(!rooms.length&&!old.length&&!daily.length)return block("pink",h("div.stack.center",{},h("h1",{},"Gallery"),h("p.lead",{},"No builds yet. Finish a draft and your anime lands here."),h("a.btn.go",{href:"#draft"},"Start a draft")));
   const parts=[[daily,"Daily drafts","",x=>x],[rooms,"Drafts with friends","",g=>board({name:String(g.name),color:g.color,picks:list(g.picks),genre:g.genre},h("p",{},`${g.title}, by ${g.by}. ${g.final} points${g.won?", winner":""}`))],
-    [old,"Old solo builds","Saved in this browser only.",g=>poster(String(g.name),g.color,list(g.picks),{quick:g.quick},h("p",{},`${THEMES[g.theme]}, built from the list of ${g.by}. ${g.final} points`))]].filter(p=>p[0].length);
+    [old,"Older builds","From before the auction and the daily draft.",g=>poster(String(g.name),g.color,list(g.picks),{quick:g.quick},h("p",{},`${THEMES[g.theme]}, ${g.alone?"drafted alone":"by "+g.by}. ${g.final} points${g.won?", winner":""}`))]].filter(p=>p[0].length);
   return parts.map(([l,t,note,show],i)=>block(["pink","cream","green"][i],!i&&h("h1.title",{},"Gallery"),h("h2.title",{},t),note&&h("p.lead",{style:"margin-bottom:24px"},note),h("div.g2.odd",{},l.map(show))))}
