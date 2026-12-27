@@ -25,7 +25,7 @@ app.addEventListener("animationend",e=>e.target===app&&app.classList.remove("ent
 // Never swap a button out from under a finger: hold redraws until it lifts.
 let held=false,owed=null;const lift=()=>setTimeout(()=>{held=false;const f=owed;owed=null;f?.()});
 app.addEventListener("pointerdown",e=>held=!!e.target.closest("button"));for(const e of["pointerup","pointercancel"])addEventListener(e,lift);
-// Move to a new version on its own when someone changes page or comes back to the tab, but never during a game or while typing.
+// Versions are written by tools/publish.py. Move to a new one when someone changes page or comes back to the tab, but never during a game or while typing.
 const inRoom=()=>location.hash.startsWith("#room-");let asked=Date.now();
 async function refresh(){if(inRoom()||Date.now()-asked<2e4)return;asked=Date.now();const at=location.hash;
   if(await isOld()){if(location.hash===at&&!inRoom()&&!document.activeElement?.matches("input,select"))location.reload();else{sessionStorage.removeItem("club-build");asked=0}}}
