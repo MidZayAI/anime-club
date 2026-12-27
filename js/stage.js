@@ -20,12 +20,17 @@ function flash(kind,colors,text,ms=1500){
 // A perfect 10 stops everything: lights out, stars rush in, one flash, and the card lands.
 const LAND=T.slam;
 export function takeover(sp,card){
-  const own=sp.kind==="signature"?styleOf(sp.owner):"";sfx.galaxy();if(calm())return;document.querySelector(".fx")?.remove();
-  const sky=h("canvas");const src=DB.anime[card].l||DB.anime[card].c,e=h("div.fx.nova"+(own?"."+own:""),{"aria-hidden":"true"},h("i.void"),h("i.swirl"),sky,h("i.flash"),h("i.ring"),h("i.ring"),h("span.hero10"+galaxyClass,{},h("img",{src,alt:""}),cosmos(true)),h("b",{},`${sp.ten}'s 10/10`));
-  document.body.append(e);stars(sky,own);document.body.classList.add("quake");setTimeout(()=>document.body.classList.remove("quake"),LAND+650);setTimeout(()=>e.remove(),4000)}
+  sfx.galaxy();if(calm())return;document.querySelector(".fx")?.remove();
+  const sky=h("canvas"),a=DB.anime[card],full=isFull(sp),src=a.l||a.c,e=h("div.fx.nova"+(full?".themed."+design(card):""),{"aria-hidden":"true"},h("i.void"),h("i.swirl"),full&&a.b&&h("i.scene",{style:`background-image:url("${a.b}")`}),sky,h("i.flash"),h("i.ring"),h("i.ring"),
+    full?h("span.hero10"+look(sp,card),{style:paint(listColor(sp.owner))},h("img",{src,alt:""}),layers(sp)):h("span.hero10"+galaxyClass,{},h("img",{src,alt:""}),cosmos(true)),full?h("b",{},a.t,h("small",{},`${sp.ten}'s 10/10 signature`)):h("b",{},`${sp.ten}'s 10/10`));
+  document.body.append(e);stars(sky,full&&design(card));document.body.classList.add("quake");setTimeout(()=>document.body.classList.remove("quake"),LAND+650);setTimeout(()=>e.remove(),4000)}
+// A signature that isn't a 10/10: its wide picture sweeps across the screen.
+export function unveil(sp,card){
+  if(calm())return;document.querySelector(".fx")?.remove();const a=DB.anime[card],src=a.b||a.l||a.c;
+  const e=h("div.fx.banner."+design(card),{"aria-hidden":"true",style:paint(listColor(sp.owner))},h("div.strip-art",{},h("i.scene",{style:`background-image:url("${src}")`}),h("i.etch"),h("i.foil")),h("b",{},a.t,h("small",{},`${sp.owner}'s signature`)));document.body.append(e);setTimeout(()=>e.remove(),1700)}
 const galaxyClass=".galaxy";
 // A spiral galaxy that spins faster as it falls in on itself, then bursts when the card lands.
-const SKY={ink:["#ffffff","#d6f3ff","#7fd8ff","#39a0ff","#2347ff","#5b7bff","#a8ecff"],stage:["#ffffff","#fff2c0","#ffd35a","#ff9a3d","#ff4d5e","#d9142b","#ffc0a0"],crystal:["#ffffff","#e2fff4","#9dffd8","#35f0ac","#00d68f","#7dffea","#d3ffb0"]};
+const SKY={water:["#ffffff","#e3f7ff","#a9e2ff","#5dbbe4","#8fe3d0","#ffd3e2","#d9f4ff"],moon:["#ffffff","#fff6d8","#f3e3ae","#9db9d6","#4f7fa3","#dfe9f2","#ffd9c2"],steel:["#ffffff","#e8f0fa","#bbd6f1","#8aa3bd","#e0352f","#ff5a4d","#5f7187"],petals:["#ffffff","#ffe3ef","#ffb7d2","#ff8ab5","#ffe9a8","#9fdcf7","#ffd0e0"],glass:["#ffffff","#ffd9a0","#ff9a3d","#b06bff","#5d43e4","#3f7dff","#e3b8ff"]};
 function stars(cv,own){
   const W=cv.width=innerWidth,H=cv.height=innerHeight,c=cv.getContext("2d"),R=Math.hypot(W,H)*.62,t0=performance.now(),tint=SKY[own]||["#ffffff","#ffb3e8","#ff5fcf","#a78bff","#6fb4ff","#7df3ff","#ffd08a"];
   const all=Array.from({length:Math.min(1500,Math.round(W*H/520)+350)},(_,i)=>{const d=Math.random()**.7,arm=i%4*Math.PI/2;return{d,a:arm+d*5.2+(Math.random()-.5)*(.95-d*.35),s:.8+Math.random()**3*3.4,v:.35+Math.random()*1.5,k:tint[Math.floor(d*4+Math.random()*3)]}});
@@ -37,10 +42,12 @@ function stars(cv,own){
     for(const p of all){const rr=t<LAND?R*p.d*pull+4:R*p.v*grow*1.25+4,a=p.a+(t<LAND?spin*(1.35-p.d*.6):spin*(1.35-p.d*.6)+out*.25),px=W/2+Math.cos(a)*rr,py=H/2+Math.sin(a)*rr*(t<LAND?.62+.38*x:1);
       c.fillStyle=p.k;if(t>LAND&&out<.7){const l=26+90*p.v*(1-out/.7);c.save();c.translate(px,py);c.rotate(a);c.fillRect(-l,-p.s/2,l,p.s);c.restore()}else c.fillRect(px-p.s/2,py-p.s/2,p.s,p.s)}})()}
 const listColor=u=>member(u)?.color||"#2347ff",styleOf=u=>member(u)?.style||"";
+// The pictures an entrance needs start loading while its card is still face down.
+const warm=(s,id)=>{if(isFull(s)&&!calm())for(const u of [DB.anime[id].b,design(id)!=="plain"&&`img/foil/${design(id)}.webp`])if(u)new Image().src=u};
 function entrance(sp,quiet,card){
   if(sp.ten)return quiet?sfx.lucky():takeover(sp,card);
   if(quiet)return({signature:()=>sfx.sign(DB.people.findIndex(p=>p.user===sp.owner)),shared:sfx.heart,big:sfx.drum,flop:sfx.gross,silver:()=>sfx.shine(0),gold:()=>sfx.shine(1),prism:()=>sfx.shine(2),glitch:sfx.glitch}[sp.kind]||(()=>{}))();
-  if(sp.kind==="signature"){sfx.sign(DB.people.findIndex(p=>p.user===sp.owner));flash("flood"+(styleOf(sp.owner)?".sigfx."+styleOf(sp.owner):""),[listColor(sp.owner)],`${sp.owner}'s signature`)}
+  if(sp.kind==="signature"){sfx.sign(DB.people.findIndex(p=>p.user===sp.owner));unveil(sp,card)}
   else if(sp.kind==="shared"){sfx.heart();flash("clash",sp.by.slice(0,2).map(listColor),"Shared favorite")}
   else entrance(sp,true)}
 const RIBBON={...Object.fromEntries(Object.entries(VARIANTS).map(([k,[t,,n]])=>[k,()=>n?`${t} +${n}`:`${t} x?`])),signature:s=>`${s.owner}'s signature`,shared:()=>"Shared favorite",big:()=>"Big name",flop:s=>`${s.owner} gave it ${s.score}/10`};
@@ -48,13 +55,16 @@ const ribbonStyle=sp=>sp.kind==="signature"?paint(listColor(sp.owner)):sp.kind==
 const label=s=>s.ten?`${s.ten}'s 10/10${s.kind==="signature"?s.owner===s.ten?" signature":`, ${s.owner}'s signature`:s.kind==="shared"?", shared favorite":""}`:RIBBON[s.kind](s);
 // How a special card looks: galaxy for a perfect 10, moving foil for the good ones, grime for the bad ones. Every redraw picks it up where it was.
 const own=s=>s?.kind==="signature"?styleOf(s.owner):"";
-const look=s=>(s?.ten?galaxyClass:s?.kind==="flop"?".gross":s?.kind==="glitch"?".glitch":VARIANTS[s?.kind]?".metal."+s.kind:own(s)?".signature":s?.kind?".shiny."+{signature:"signature",shared:"shared",big:"famous"}[s.kind]:"")+(own(s)?".sig."+own(s):""),beat=()=>`--t:-${Date.now()%240000}ms`;
+// Signature cards are full art, designed around their show: a foil pattern (tools/foils.py), a font and colors (style.css), and what drifts past when it's also a 10/10. A signature without a design gets plain foil.
+const DESIGN={"A Silent Voice":"water","Dan Da Dan":"spiral","Bleach: Thousand-Year Blood War":"slash","Tsukigakirei":"moon","[Oshi No Ko]":"stars","Look Back":"hatch","86 Eighty-Six":"steel","Horimiya":"petals","Blast of Tempest":"glass"};
+const design=id=>DESIGN[DB.anime[id]?.t]||"plain",isFull=s=>s?.kind==="signature";
+const look=(s,id)=>(isFull(s)?`.full.signature.${design(id)}${own(s)?"."+own(s):""}${s.ten?".ten":""}`:s?.ten?galaxyClass:s?.kind==="flop"?".gross":s?.kind==="glitch"?".glitch":VARIANTS[s?.kind]?".metal."+s.kind:s?.kind?".shiny."+{shared:"shared",big:"famous"}[s.kind]:""),beat=()=>`--t:-${Date.now()%240000}ms`;
 export const cosmos=big=>h("span.cosmos",{"aria-hidden":"true"},h("i"),h("i"),h("i"),big&&Array.from({length:12},(_,i)=>h("i.star",{style:`--s:${i};--x:${(i*61+7)%97}%;--y:${(i*37+11)%93}%`})));
 const grime=big=>h("span.grime",{"aria-hidden":"true"},h("i.stain"),h("i.cracks"),big&&[h("i.drip",{style:"--s:0"}),h("i.drip",{style:"--s:1"}),h("i.drip",{style:"--s:2"}),h("i.tape"),h("i.fly")]);
-// What a signature card is made of: its border, its material and three moving parts. Everyone has their own (style in friends.json, drawn in style.css).
-const skin=()=>h("span.skin",{"aria-hidden":"true"},h("i.edge"),h("i.mat"),h("i.live"),h("i.live"),h("i.live"));
+// etch: the pattern, always faintly there. foil: light moving across it. drift: petals and sparks, 10/10s only. seal: whose card it is.
+const layers=s=>[h("i.etch",{"aria-hidden":"true"}),h("i.foil",{"aria-hidden":"true"}),s.ten&&h("span.drift",{"aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("i",{style:`--s:${i}`}))),h("i.seal",{"aria-hidden":"true"})];
 const static_=src=>h("span.static",{"aria-hidden":"true"},h("i",{style:`background-image:url("${src}")`}),h("i",{style:`background-image:url("${src}")`}),h("i"));
-const shine=(s,big,src)=>s?.ten?[cosmos(big),own(s)&&h("i.crest",{"aria-hidden":"true"})]:own(s)?h("i.crest",{"aria-hidden":"true"}):s?.kind==="glitch"?static_(src):VARIANTS[s?.kind]?h("span.foil",{"aria-hidden":"true"}):s?.kind==="flop"?grime(big):s?.kind&&[h("span.foil",{"aria-hidden":"true"}),big&&["signature","shared"].includes(s.kind)&&[0,1,2,3,4,5].map(i=>h("i.spark",{"aria-hidden":"true",style:`--s:${i}`}))];
+const shine=(s,big,src)=>isFull(s)?layers(s):s?.ten?cosmos(big):s?.kind==="glitch"?static_(src):VARIANTS[s?.kind]?h("span.foil",{"aria-hidden":"true"}):s?.kind==="flop"?grime(big):s?.kind&&[h("span.foil",{"aria-hidden":"true"}),big&&s.kind==="shared"&&[0,1,2,3,4,5].map(i=>h("i.spark",{"aria-hidden":"true",style:`--s:${i}`}))];
 // In Blind faith, anything that comes from a rating stays secret until the show is sold.
 const visible=(g,sp,sold)=>g.rule==="blind"&&!sold?{kind:sp.kind==="big"||VARIANTS[sp.kind]?sp.kind:""}:sp;
 
@@ -65,8 +75,11 @@ const fits=id=>h("span.fits",{},Object.keys(GENRES).filter(k=>belongs(id,k)).map
 export function face(g,id,sp,user,{sold,since=9e9,age=9e9,big,back,tag,dear,hints}={}){
   const a=DB.anime[id],s=visible(g,sp,sold),blind=g.rule==="blind"&&!sold,price=tag&&!sold&&h("span.tag"+(dear?".dear":""),{},tag,dear&&h("small",{},"too much"));
   if(back)return h("div.lot.down",{},h("span.art",{},h("span",{},"?"),price));
-  return h("div.lot"+look(s)+(big?".hero":"")+(age<1400?".in":""),{style:`${ribbonStyle(s)||""};${beat()};--late:${-Math.max(0,Math.round(age))}ms`},
-    own(s)&&skin(),h("span.art",{},h("img",{src:a.l||a.c,alt:""}),shine(s,true,a.l||a.c),s.kind&&h("span.ribbon",{},label(s)),price,sold&&h("span.sold",{style:`--late:${-Math.max(0,Math.round(since))}ms`},sold)),
+  if(isFull(s))return h("div.lot"+look(s,id)+(big?".hero":"")+(age<1400?".in":""),{style:`${paint(listColor(s.owner))};${beat()};--late:${-Math.max(0,Math.round(age))}ms`},
+    h("span.art",{},h("img",{src:a.l||a.c,alt:""}),big&&a.b&&h("img.wide",{src:a.b,alt:""}),layers(s)),price,sold&&h("span.sold",{style:`--late:${-Math.max(0,Math.round(since))}ms`},sold),
+    h("span.plate",{},h("span.whose",{},label(s)),h("b",{},a.t),blind?h("span.rate",{},"Ratings are hidden"):rates(g,id,user),hints));
+  return h("div.lot"+look(s,id)+(big?".hero":"")+(age<1400?".in":""),{style:`${ribbonStyle(s)||""};${beat()};--late:${-Math.max(0,Math.round(age))}ms`},
+    h("span.art",{},h("img",{src:a.l||a.c,alt:""}),shine(s,true,a.l||a.c),s.kind&&h("span.ribbon",{},label(s)),price,sold&&h("span.sold",{style:`--late:${-Math.max(0,Math.round(since))}ms`},sold)),
     h("b",{},a.t),h("span.small",{},[a.y,a.ty].filter(Boolean).join(", ")),fits(id),blind?h("span.rate",{},"Ratings are hidden"):rates(g,id,user),hints)}
 // What a show would do for combos if it were taken now, for this player and for anyone who could still take it instead.
 const nth=n=>n+(["th","st","nd","rd"][n%100>10&&n%100<14?0:n%10]||"th"),say=c=>`${nth(c.ids.length)} ${c.kind==="year"?`show ${comboName(c)}`:`${comboName(c)} show`}, x${c.n}`;
@@ -80,7 +93,7 @@ const sum=r=>Math.max(0,r.base+r.notes.reduce((x,[n])=>x+n,0));
 export function board({name,color:c,picks,genre,combos},extra,rows,step=520){
   return h("div.poster"+(rows?".scored.tallied":""),{style:paint(c)},h("h3",{style:"font-size:24px;font-weight:800"},name),h("div.grid.eight",{},SLOTS.map(([k,,w],i)=>{
     const p=picks.find(x=>x.slot===k),a=p&&DB.anime[p.id],who=a?chars(a,p.ch):[],sp=a&&(p.special||p.sp),r=rows?.find(x=>x.p.slot===k),wait=i*step;
-    return h("figure",{},a?h("span.duo-pic"+look(sp),{style:sp?.kind?`${ribbonStyle(sp)||""};${beat()}`:null},(who.length?who:[null]).map(x=>pic(a,{src:x?x[1]:a.c})),shine(sp,false,a.c)):h("div.ph"),h("div",{style:"opacity:.85"},slotName(k,genre),a?` $${p.c}`:h("span.worth",{},times(w))),h("div",{},a?(who.length?`${who.map(x=>x[0]).join(" and ")} (${a.t})`:a.t):"Empty"),
+    return h("figure",{},a?h("span.duo-pic"+look(sp,p.id),{style:sp?.kind?`${ribbonStyle(sp)||""};${beat()}`:null},(who.length?who:[null]).map(x=>pic(a,{src:x?x[1]:a.c})),shine(sp,false,a.c)):h("div.ph"),h("div",{style:"opacity:.85"},slotName(k,genre),a?` $${p.c}`:h("span.worth",{},times(w))),h("div",{},a?(who.length?`${who.map(x=>x[0]).join(" and ")} (${a.t})`:a.t):"Empty"),
       r&&h("div.got",{"data-in":"pop","data-sync":"","data-wait":wait},h("b",{"data-count":r.points.toFixed(1),"data-sync":"","data-wait":wait,"data-len":380,"data-tick":""},r.points.toFixed(1)),
         h("span",{},[r.base.toFixed(1),...r.notes.map(([n,why])=>`${n>0?"+":"-"}${Math.abs(n)} ${why}`)].join(", ")),r.times[0]&&h("span.mult",{},`${sum(r).toFixed(1)} counts as `,h("b",{},(sum(r)*r.times[0][0]).toFixed(1))),r.times.slice(1).filter(([n,why])=>n!==1||why==="glitch").map(([n,why])=>h("span.mult",{},h("b",why==="glitch"?{"data-roll":"","data-wait":wait,"data-sync":""}:{},times(n)),` ${why}`)),r.worth!==1&&h("span.mult",{},h("b",{},times(r.worth))," slot")))})),comboList(combos,rows?SLOTS.length*step:null),extra)}
 
@@ -114,9 +127,9 @@ function cues(room,g){
   const now=room.now(),fresh=t=>now-t<1300;
   if(g.phase==="reveal"){
     if(STACKED.includes(g.catKey))once(g.key+"stacked",()=>{if(!fresh(g.since))return;sfx.stacked();flash("stack",[],[h("small",{},"★ Stacked round ★"),slotName(g.catKey)],T.big+250)});
-    g.ids.forEach((_,i)=>{const t=g.dealt+dealAt(i);if(now>=t)once(`${g.key}deal${i}`,()=>now-t<250&&sfx.deal(i))});
+    once(g.key+"warm",()=>g.ids.forEach((id,i)=>warm(g.cards[i],id)));g.ids.forEach((_,i)=>{const t=g.dealt+dealAt(i);if(now>=t)once(`${g.key}deal${i}`,()=>now-t<250&&sfx.deal(i))});
     g.flips.forEach((f,i)=>{const t=f.star?f.at:f.up;if(f.hold&&now>=f.at)once(`${g.key}hold${i}`,()=>fresh(f.at)&&sfx.hold());if(now>=t)once(`${g.key}flip${i}`,()=>{if(fresh(t)){sfx.flip(i);entrance(visible(g,g.cards[i]),false,g.ids[i])}})})}
-  if(g.phase==="mystery"){once(g.key+"roll"+g.k,()=>fresh(g.since)&&sfx.roll());if(now>=g.turn)once(g.key+"turn"+g.k,()=>fresh(g.turn)&&entrance(visible(g,g.special,true),false,g.id))}
+  if(g.phase==="mystery"){once(g.key+"warm"+g.k,()=>warm(g.special,g.id));once(g.key+"roll"+g.k,()=>fresh(g.since)&&sfx.roll());if(now>=g.turn)once(g.key+"turn"+g.k,()=>fresh(g.turn)&&entrance(visible(g,g.special,true),false,g.id))}
   if(g.phase==="bid"){if(g.top)once(g.key+"bid"+g.bids.length,()=>fresh(g.top.at||now)&&sfx.bid(g.bids.length));
     const n=Math.ceil((g.until-now)/1000);if(n>0&&n<4&&!g.settled)once(`${g.key}t${g.bids.length}_${n}`,sfx.beep)}
   if(g.line&&!g.solo)once(g.key+"sold",()=>fresh(g.soldAt)&&sfx.gavel());
@@ -291,3 +304,7 @@ export function auctionRoom(room,later){
     h("div.row.center",{},host&&h("button.go",{onclick:async()=>{const seen=[...new Set([...list(meta.seen),meta.rule])].filter(k=>RULES[k]),c=await createRoom("draft",{v:VERSION,house:meta.house||"random",seen:seen.length>=Object.keys(RULES).length?seen.slice(-1):seen});room.put({"meta/next":c})}},"Draft again"),h("a.btn",{href:"#gallery"},"Gallery")))),
     block("cream",h("h2.title",{},"Moments"),h("div.g2",{},moments(s,g,res).map(([k,v])=>h("div.card-l",{},h("h3",{},k),h("p",{},v)))))];
 }
+
+// Full art cards tilt toward the pointer, and the foil catches the light where it is.
+if(matchMedia("(hover:hover)").matches){let on=null;addEventListener("pointermove",e=>{const c=e.target.closest?.(".lot.full");if(on&&on!==c){on.classList.remove("lit")}on=c;if(!c||calm())return;
+  const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;c.classList.add("lit");for(const [k,v] of [["--mx",x],["--my",y]])c.style.setProperty(k,Math.max(0,Math.min(1,v)).toFixed(3))},{passive:true})}

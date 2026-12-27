@@ -14,7 +14,7 @@ Plain HTML, CSS and JavaScript.
 
 ## Update lists or add a friend
 1. Ask them first: their scores and drops become public here.
-2. Add their username and a color to `friends.json`. `style` is the look of their signature cards, drawn in `style.css` (`ink`, `stage`, `crystal`). Without one they get a plain foil.
+2. Add their username and a color to `friends.json`. `style` is the seal on their signature cards, drawn in `style.css`: `ink` is a flame, `stage` a star, `crystal` a gem. Without one there is only the frame in their color.
 3. Run `python tools/update.py` (about 2 minutes), then `python -X utf8 tools/reviews.py` (about 6 minutes the first time).
 4. For songs, add openings and endings to `tools/extra_songs.json` and run `python -X utf8 tools/songs.py extra`. Each one is kept only if Wikipedia and Deezer agree with it.
 5. Publish as above.
@@ -43,6 +43,7 @@ To move to another project:
 - Halfway, each player picks a genre (`GENRES`), which sets their genre slot and a bonus of up to 20 points.
 - Plain cards can be a variant (`VARIANTS`): silver, gold, prismatic or glitched. A glitched card's score is multiplied by one of `GLITCH`. Both come from the room's seed, so everyone sees the same.
 - Shows from one studio, year or genre form combos (`COMBOS`) that multiply their points. Each show uses only its best one. Cards say what they would start or grow (`comboWith`).
+- Signature cards are full art, designed around their show: `DESIGN` in `js/stage.js` links a title to a pattern, and `style.css` gives that pattern its colors and font. The patterns are drawn by `python tools/foils.py [names]` into `img/foil`. A signature without a design still gets full art, just no pattern. A new title in one of the special fonts also needs its letters in the `text=` part of the font link in `index.html`.
 - During a round the page keeps one color (`SCENE`). Everything follows `--page` in `style.css`.
 - One house rule per game (`RULES`), unless the host turned them off or picked one (`meta.house`). "Draft again" doesn't repeat one until all have been seen.
 - Signature shows are listed in `data/signatures.json`, by exact title. The owner gets +4, and a rival who wins it gets +5. A shared favorite is +4.
