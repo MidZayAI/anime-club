@@ -22,8 +22,8 @@ const caps=[9,14,3,20,7,11,18,5],round=()=>Number($$(".purses>*")[0]?.innerText.
 async function step(){const mode=T.mode;if(mode==="off"||mode==="sleep")return;const fixed=mode==="script";
   const put=B("Put it in");if(put){put.click();T.note("place");return W(700)}
   if($(".genre:not(:disabled)")&&!$(".genre[aria-pressed=true]")){const a=$$(".genre");a[fixed?0:R(a.length)].click();T.note("genre");return W(800)}
-  const p=$$(".pickable");if(p.length){const last=p.find(x=>x.getAttribute("aria-label")==="The mystery show");(mode==="mystery"&&last||p[fixed?0:R(p.length)]).click();await W(150);
-    if(!fixed&&Math.random()<.3){const s=$$(".slots button");s[R(s.length)]?.click();await W(100)}$("#take")?.click();T.note("pick");return W(800)}
+  const p=$$(".pickable");if(p.length){const last=p.find(x=>x.getAttribute("aria-label").startsWith("The mystery show"));(mode==="mystery"&&last||p[fixed?0:R(p.length)]).click();await W(150);
+    if(!fixed&&Math.random()<.3){const s=$$(".slots button");s[R(s.length)]?.click();await W(100)}const go=$("#take"),card=$(".pickable[aria-pressed=true]");if(go&&!go.disabled){const pay=go.innerText.match(/\$(\d+)$/)?.[1],on=card?.querySelector(".tag")?.innerText;if(on!=="Pay $"+pay)once(`price on the card is ${on}, on the button $${pay}`);sessionStorage.t_paid=JSON.stringify([...JSON.parse(sessionStorage.t_paid||"[]"),[+card.dataset.pick,+pay]]);go.click()}T.note("pick");return W(800)}
   const b=$("#bid0"),out=$("#pass");if(b&&(!b.disabled||!out.disabled)){const k=$(".route .now")?.innerText;if(k!==key){key=k;rnd=T.log.filter(x=>x==="pick").length;cap=mode==="rich"?60:mode==="low"?0:fixed?(caps[rnd%8]+(sessionStorage["club-uid"]==="a"?0:rnd%2?4:-2)):Math.random()<.15?0:R(27)}
     const now=+$(".now-bid").innerText.slice(1),open=!$(".now-bid.hit");
     if(fixed&&open&&(rnd%2?"b":"a")!==sessionStorage["club-uid"])return;

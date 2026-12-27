@@ -33,7 +33,7 @@ To move to another project:
 
 - Eight slots in two halves. `SLOTS` sets their order and worth: Animation and Story x1.5, Main character/s, Ending and the genre slot x1.25, the rest x1.
 - Each round shows two more shows than there are bidders; Animation, Story and the genre round show three more. Animation and Story always include two well-known shows that score 8 or more there.
-- Each round has one auction, for first pick, starting at $1. The winner pays their bid and takes any show. The others pick in order of their last bid and pay half of it (`tune.share`), or $1 if they never bid. Ties go to whoever has more money, then to an order that rotates.
+- Each round has one auction, for first pick, starting at $1. The winner takes any show and the others pick in order of their last bid. Every show has a price: half its value (`tune.tag`), or $4 for the face-down one (`tagOf`). The winner pays their bid or the price, whichever is higher; the others pay half their last bid (`tune.share`) or the price. People can only take shows they can afford while keeping $1 for each slot they have left. If that's none of them, they get the cheapest for what they have (`choices`, `owes`). Ties go to whoever has more money, then to an order that rotates.
 - The last show is face down. Anyone can pick it, but it only turns over once it's taken. If nobody picks it, it stays secret. Anyone who runs out of time gets the face-up show they rated highest (`autoPick`).
 - A show goes in any empty slot, and filling the current category multiplies it by 1.25 (`tune.home`).
 - Any show a player in the game rated 10 gets the galaxy card and the full-screen reveal. Shows someone rated 1 or 2 look dirty and broken. `special` decides, and `look` in `js/stage.js` draws them.

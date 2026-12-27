@@ -17,7 +17,7 @@ export const RULES={
   throwback:["Throwback night","Shows from before 2010 score +2."],movies:["Movie night","Movies score +2, and every category has one."],
   gems:["Hidden gems","Lesser-known shows score +2."],bargains:["Bargain hunters","Any show that cost $5 or less scores +2."],
   gobig:["Go big","Your most expensive show counts double."],savers:["Savers","Every $5 you have left at the end is worth 1 point."],
-  opposite:["Opposite day","Ratings flip: a 1/10 from you counts like a 10/10. Shows anyone here rated 4 or lower score +4."],studio:["Studio loyalty","+2 points for each pair of shows from the same studio."],
+  opposite:["Opposite day","Ratings flip: a 1/10 from you counts like a 10/10. Shows anyone here rated 4 or lower score +4 and cost $10 or more."],studio:["Studio loyalty","+2 points for each pair of shows from the same studio."],
   thieves:["Thieves' night","+2 for taking a show a rival gave 9 or 10."],blind:["Blind faith","Ratings stay hidden until a show is picked."],
   speed:["Speed round","The clock is 5 seconds, and raises start at $3."],broke:["Broke","Everyone starts with $60 instead of $100."],
   home:["Home advantage","Filling the current category is worth x1.5 instead of x1.25."],mainfirst:["Main event first","Ending, genre, Animation and Story come first, so pick your genre now."]};
@@ -28,12 +28,19 @@ export const T={rule:7500,flip:1500,settle:1200,star:4200,slam:1700,first:14000,
 export const clock=(rule,bids)=>rule==="speed"?5000:bids?T.raise:T.first;
 export const steps=rule=>rule==="speed"?[3,8]:[1,5];
 export const budget=rule=>rule==="broke"?60:100;
-export const tune={home:1.25,fit:12,tie:8,share:.5};
+export const tune={home:1.25,fit:12,tie:8,share:.5,tag:.5,mystery:8,hated:20};
 export const homeBonus=rule=>rule==="home"?1.5:tune.home;
 export const catsFor=rule=>{const k=SLOTS.map(s=>s[0]);return rule==="mainfirst"?[...k.slice(4),...k.slice(0,4)]:k};
 const genreAt=rule=>rule==="mainfirst"?0:4;
 
 export const priceOf=id=>Math.max(1,Math.round(cost(fame(id))));
+// Every show has a price, a share of its value, so two good ones can't both go for nothing. The mystery show's never changes, so it gives nothing away.
+// On Opposite day the hated shows are the prize, so they aren't cheap.
+export const tagOf=(g,id,ids=g.ids)=>Math.max(1,Math.ceil((id===ids.at(-1)?tune.mystery:g.rule==="opposite"&&hated(id,g.lists)?Math.max(tune.hated,priceOf(id)):priceOf(id))*tune.tag*budget(g.rule)/100));
+// What someone pays for a show: what their bid costs them or the show's price, whichever is higher, but never more than they can spare.
+export const owes=(g,u,c,id,ids=g.ids)=>Math.max(c,Math.min(g.max(u),tagOf(g,id,ids)));
+// The shows someone can take: the ones they can afford, or the cheapest left if that's none, so nobody gets stuck. Without this, spending everything early would still get you big shows late.
+export const choices=(g,u,free=g.free||g.ids)=>{const p=id=>tagOf(g,id),ok=free.filter(id=>p(id)<=g.max(u)),low=Math.min(...free.map(p));return ok.length?ok:free.filter(id=>p(id)===low)};
 // Losing the bid still costs a share of your last one.
 export const lostPrice=c=>Math.max(1,Math.ceil(c*tune.share));
 export const genreScore=(id,g)=>DB.scores.genres[id]?.[g]??2;
@@ -49,7 +56,8 @@ export const fairly=(user,r)=>r&&((scale??=fairScale())[user]?.[r]??r);
 export const fairRating=(user,id)=>fairly(user,ratingOf(user,id));
 const RARE=a=>(a.p||0)<200000;
 // Shows a house rule rewards. Every category gets one, so there's always something worth bidding for.
-const HOUSE={opposite:(a,lists)=>lists.some(u=>{const r=ratingOf(u,a.id);return r>0&&r<=4}),throwback:a=>a.y&&a.y<2010,movies:a=>a.ty==="Movie",gems:RARE};
+const hated=(id,lists)=>lists.some(u=>{const r=ratingOf(u,id);return r>0&&r<=4});
+const HOUSE={opposite:(a,lists)=>hated(a.id,lists),throwback:a=>a.y&&a.y<2010,movies:a=>a.ty==="Movie",gems:RARE};
 
 // What makes a card special, from prices and ratings everyone can see.
 export function special(id,lists){
@@ -102,9 +110,9 @@ export function read(state,now){
     const final=bids.slice(0,+rec.sold.n||0),last=u=>Math.max(0,...final.filter(b=>b.uid===u).map(b=>b.c)),line=[...ties].sort((x,y)=>last(y)-last(x)||g.money[y]-g.money[x]).map((uid,k)=>({uid,c:k?lostPrice(last(uid)):Math.max(1,last(uid))}));
     t=rec.sold.at||now;const sold={...round,line,soldAt:t};
     for(let k=0;k<line.length;k++){
-      const {uid,c}=line[k],pick=state.left?.[`${key}_${k}`],spot=state.left?.[`${key}_${k}p`],free=ids.filter(id=>![...got.values()].some(x=>x.id===id)),from=t+(k?0:T.sold);
-      if(!pick)return{...g,...sold,phase:"pick",uid,c,k,free,since:t,until:from+T.pick};
-      const i=ids.indexOf(pick.id),hidden=i===ids.length-1,turn=(pick.at||now)+T.turn,up=turn+(star(i)?T.slam:0),x={uid,c,k,free,id:pick.id,special:cards[i],hidden,turn,up,star:star(i)};t=pick.at||now;
+      const {uid,c:least}=line[k],pick=state.left?.[`${key}_${k}`],spot=state.left?.[`${key}_${k}p`],free=ids.filter(id=>![...got.values()].some(x=>x.id===id)),from=t+(k?0:T.sold);
+      if(!pick)return{...g,...sold,phase:"pick",uid,c:least,k,free,since:t,until:from+T.pick};
+      const c=owes(g,uid,least,pick.id,ids),i=ids.indexOf(pick.id),hidden=i===ids.length-1,turn=(pick.at||now)+T.turn,up=turn+(star(i)?T.slam:0),x={uid,c,k,free,id:pick.id,special:cards[i],hidden,turn,up,star:star(i)};t=pick.at||now;
       if(hidden){const done=turn+(star(i)?T.star:T.mystery-T.turn);if(now<done&&!spot)return{...g,...sold,...x,phase:"mystery",since:t,until:done};if(!spot)t=done}
       if(!spot)return{...g,...sold,...x,phase:"place",since:t,until:t+T.place};
       got.set(uid,x);g.log.push({...x,key:key+"_"+k,cat:ci,catKey:cat,bids:k?[]:final,at:spot.at||now});
@@ -121,7 +129,7 @@ export function suggest(g,u){
   const stocked=k=>g.spare.filter(id=>genreScore(id,k)>=6).length>=g.order.length;
   return Object.keys(GENRES).filter(stocked).map(k=>[k,sum(k)+taste(k)*.02,mine.filter(id=>belongs(id,k)).length]).sort((x,y)=>y[1]-x[1]).slice(0,3)}
 // What someone gets if they don't choose in time: the face-up show they rated highest.
-export const autoPick=(g,u)=>{const user=g.listOf(u),v=id=>(flip(g.rule,fairRating(user,id))||4.5)*100+priceOf(id);return g.free.filter(id=>id!==g.ids.at(-1)).sort((a,b)=>v(b)-v(a))[0]??g.free[0]};
+export const autoPick=(g,u)=>{const user=g.listOf(u),v=id=>(flip(g.rule,fairRating(user,id))||4.5)*100+priceOf(id);const can=choices(g,u);return can.filter(id=>id!==g.ids.at(-1)).sort((a,b)=>v(b)-v(a))[0]??can[0]};
 export const autoSlot=(g,u,catKey)=>{const o=g.open(u);return o.includes(catKey)?catKey:o[0]};
 
 const flip=(rule,r)=>r&&(rule==="opposite"?11-r:r);

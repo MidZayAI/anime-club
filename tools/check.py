@@ -154,11 +154,13 @@ def auction(r, seats, on=None, leaver=None, fixed=False, results=True):
     r.watch(tabs, ("vote",), (lambda s: on(tabs, s)) if on else lambda s: None)
     tabs = [t for t in tabs if t is not leaver]
     # The finished game has to add up, whatever anyone clicked
-    out = tabs[0].js(ROOM + """const A=await import('/js/auction.js'),g=A.read(s,Date.now()),bad=[];if(g.phase!=='over')bad.push('not over: '+g.phase);
+    out = tabs[0].js(ROOM + """const A=await import('/js/auction.js'),g=A.read(s,Date.now()),bad=[];let low=0;if(g.phase!=='over')bad.push('not over: '+g.phase);for(const l of g.log)if(l.c<A.tagOf(g,l.id,A.deal(s.meta,s.genres)[l.catKey]))low++;
       for(const u of g.order){const b=g.builds[u];if(b.length!==8||new Set(b.map(p=>p.slot)).size!==8)bad.push(u+' has '+b.length+' shows');if(g.money[u]<0)bad.push(u+' overspent');for(let c=0;c<8;c++)if(g.log.filter(l=>l.cat===c&&l.uid===u).length!==1)bad.push(u+' round '+c)}
-      return{bad,rule:g.rule,money:g.order.map(u=>u+' $'+g.money[u]),log:g.log.map(l=>[l.uid,l.id,l.c,g.builds[l.uid].find(p=>p.id===l.id).slot].join()),scores:g.order.map(u=>+A.scoreBuild(g,u).total.toFixed(2)),bids:g.log.reduce((n,l)=>n+l.bids.length,0),mystery:g.log.filter(l=>l.hidden).length}""")
+      return{bad,low,rule:g.rule,money:g.order.map(u=>u+' $'+g.money[u]),log:g.log.map(l=>[l.uid,l.id,l.c,g.builds[l.uid].find(p=>p.id===l.id).slot].join()),scores:g.order.map(u=>+A.scoreBuild(g,u).total.toFixed(2)),bids:g.log.reduce((n,l)=>n+l.bids.length,0),mystery:g.log.filter(l=>l.hidden).length}""")
+    for t in tabs:  # what each button said has to be what was paid
+        for b in t.js("const L=" + json.dumps(out["log"]) + ".map(x=>x.split(',')),out=[];for(const [id,c] of JSON.parse(sessionStorage.t_paid||'[]')){const l=L.find(l=>l[0]===sessionStorage['club-uid']&&+l[1]===id);if(l&&+l[2]!==c)out.push('button said $'+c+' but '+l[2]+' was paid')}return out"): r.errors.append((t.seat, b))
     for b in out["bad"]: r.errors.append(("", "result: " + b))
-    r.info = f"{out['rule']}, {out['bids']} bids, {out['mystery']} mystery picks, left {' '.join(out['money'])}"
+    r.info = f"{out['rule']}, {out['bids']} bids, {out['mystery']} mystery picks, {out['low']} under price, left {' '.join(out['money'])}"
     if results:
         host = next((t for t in tabs if t.js("return !!T.B('Reveal')")), None)
         if not host: raise RuntimeError("nobody can reveal the winner")
@@ -228,19 +230,24 @@ def cards(r):  # every special card, side by side
         t = Tab(r, seat, size, speed=1); t.go("draft")
         t.js("""const {DB}=await import('/js/core.js'),{face}=await import('/js/stage.js'),find=t=>+Object.keys(DB.anime).find(i=>DB.anime[i].t===t),d=document.createElement('section');d.className='round';d.style='padding:44px 20px;background:#ffd60a;--ink:#121216';
           const K=[['86 Eighty-Six',{kind:'signature',owner:'JomDom',ten:'JomDom'}],['AHO-GIRL',{kind:'flop',owner:'JomDom',score:2}],['Princess Mononoke',{kind:'big'}],['Horimiya',{kind:'signature',owner:'JomDom'}],['Spy x Family',{kind:'shared',by:['yMarsss','sgout']}],['Hyouka',{kind:''}]],w=document.createElement('div');w.className='lots small-lots';w.style='--k:6';
-          for(const [t,s] of K){const x=document.createElement('div');x.append(face({rule:'none',lists:['yMarsss','sgout','JomDom']},find(t),s,'sgout'));w.append(x)}d.append(w);T.$('#app').replaceChildren(d);scrollTo(0,0);await testReal(1500)"""); t.shot("all")
+          const G={rule:'none',lists:['yMarsss','sgout','JomDom']},add=(...a)=>{const x=document.createElement('div');x.append(face(G,...a));w.append(x)};K.forEach(([t,s],i)=>add(find(t),s,'sgout',{tag:['$10','$1','Pay $12'][i%3],dear:i%3===0}));add(0,null,'sgout',{back:true,tag:'Pay $4'});add(0,null,'sgout',{back:true,tag:'$4',dear:true});for(const x of w.querySelectorAll('.tag')){const a=x.getBoundingClientRect(),b=x.closest('.lot').getBoundingClientRect();if(a.left<b.left-12||a.right>b.right+12||x.scrollWidth>x.clientWidth+1)console.error('price tag is cut off: '+x.innerText)}d.append(w);T.$('#app').replaceChildren(d);scrollTo(0,0);await testReal(1500)"""); t.shot("all")
 def balance(part):
     def f(r):
         t = Tab(r, "", speed=1); t.go("draft")
         if part < 3:
-            o = t.js(f"const S=await import('/tools/test/sim.js'),A=await import('/js/auction.js'),o={{}};for(const k of ['none',...Object.keys(A.RULES)].filter((_,i)=>i%3==={part})){{let d=S.duel('never','naive',60,k);if(d>=45)d=S.duel('never','naive',400,k);o[k]=[S.run(60,k,['even','naive','fighter']),d]}}return o", 170)
-            for k, (x, never) in o.items():
+            o = t.js(f"const S=await import('/tools/test/sim.js'),A=await import('/js/auction.js'),o={{}};for(const k of ['none',...Object.keys(A.RULES)].filter((_,i)=>i%3==={part})){{let d=S.duel('never','naive',60,k);if(d>=45)d=S.duel('never','naive',400,k);let e=S.duel('spender','smart',60,k);if(e>=50)e=S.duel('spender','smart',300,k);o[k]=[S.run(60,k,['even','naive','fighter']),d,e]}}return o", 170)
+            for k, (x, never, early) in o.items():
                 if x["badN"]: r.errors.append((k, "broken guarantee: " + x["bad"]))
+                if early >= 57: r.errors.append((k, f"spending it all early wins {early}%"))
                 if never >= 55: r.errors.append((k, f"never bidding wins {never}%"))
-            r.info = "; ".join(f"{k} {x['p']}" for k, (x, _) in o.items())
+            r.info = "; ".join(f"{k} {x['p']}" for k, (x, *_) in o.items())
         else:
-            o = t.js("const S=await import('/tools/test/sim.js');return[S.fair(150),S.duel('pusher','even',100),S.duel('never','even',100)]", 170)
-            r.info = ", ".join(f"{k} {v}%" for k, v in o[0].items()) + f"; pushing the price up wins {o[1]}%, never bidding {o[2]}%"
+            o = t.js("const S=await import('/tools/test/sim.js');return[S.fair(150),S.duel('pusher','even',100),S.duel('never','smart',150),S.duel('spender','smart',150),S.prices(80)]", 170)
+            r.info = ", ".join(f"{k} {v}%" for k, v in o[0].items()) + f"; pushing the price up wins {o[1]}%, never bidding {o[2]}%, spending it all early {o[3]}%; two good shows go for ${o[4]['two'][0]} and ${o[4]['two'][1]}, one for ${o[4]['one'][0]}, {o[4]['none']}% of rounds without bids"
+            for n, what in ((o[2], "never bidding"), (o[3], "spending it all early")):
+                if n >= 50: r.errors.append(("", f"{what} wins {n}%"))
+            if o[4]["two"][0] < 6 or o[4]["two"][1] < 3: r.errors.append(("", f"two good shows go for only {o[4]['two']}"))
+            if o[4]["none"] > 10: r.errors.append(("", f"nobody bids in {o[4]['none']}% of rounds"))
             if o[1] > 65: r.errors.append(("", f"pushing the price up wins {o[1]}%"))
     return f
 
