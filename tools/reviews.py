@@ -11,6 +11,9 @@ Five sources are blended (see WEIGHTS):
   fans     how many people favorited its characters on AniList (main character and side cast only)
   crowd    its overall AniList score
 Only the numbers are published, never the review text.
+
+The auction's genre slots come from tools/genres.txt, Claude's score for each show in the genres it belongs to, blended with
+its overall AniList score. A show without a line uses another season's.
 """
 import csv, io, json, math, re, statistics, sys, time, zipfile
 from update import ROOT, fetch
@@ -108,6 +111,19 @@ def collect(file, query, ids, size, pick):
     return cache
 
 
+GENRES = {"r": "romance", "b": "battle", "m": "mystery", "c": "comedy", "v": "comfy", "w": "weird", "f": "fantasy", "i": "scifi", "d": "drama", "s": "school", "k": "dark", "p": "stage"}
+
+
+def genre_scores(ids, rows, crowd):
+    """{show: {genre: score}} for the genres each show belongs to, spread like the slot scores."""
+    lines = [x.split() for x in (ROOT / "tools/genres.txt").read_text("utf-8").splitlines() if x and x[0] != "#"]
+    mine = {int(i): {GENRES[c[0]]: int(c[1], 16) for c in codes} for i, *codes in lines}
+    m, s = statistics.mean(crowd.values()), statistics.pstdev(crowd.values())
+    raw = {i: {g: .85 * v + .15 * (6 + 1.6 * (crowd[i] - m) / s) for g, v in (mine.get(i) or next((mine[j] for j in rows[i] if j in mine), {})).items()} for i in ids}
+    flat = [v for d in raw.values() for v in d.values()]; m, s = statistics.mean(flat), statistics.pstdev(flat)
+    return {i: {g: round(max(1, min(10, 6 + 1.9 * (v - m) / s)), 1) for g, v in d.items()} for i, d in raw.items()}
+
+
 def main():
     anime = json.loads((ROOT / "data/anime.json").read_text("utf-8"))
     people = json.loads((ROOT / "data/people.json").read_text("utf-8"))["people"]
@@ -161,7 +177,8 @@ def main():
         col = [out[i][x] for i in ids]; m, s = statistics.mean(col), statistics.pstdev(col)
         for i in ids:
             out[i][x] = round(max(1, min(10, 5.5 + 2 * (out[i][x] - m) / s)), 1)
-    (ROOT / "data/scores.json").write_text('{"slots":' + json.dumps(list(SLOTS)) + ',"shows":{\n' + ",\n".join(f'"{i}":{json.dumps(v, separators=(",", ":"))}' for i, v in out.items()) + "\n}}\n", "utf-8")
+    genres = genre_scores(ids, rows, crowd)
+    (ROOT / "data/scores.json").write_text('{"slots":' + json.dumps(list(SLOTS)) + ',"shows":{\n' + ",\n".join(f'"{i}":{json.dumps(v, separators=(",", ":"))}' for i, v in out.items()) + '\n},"genres":{\n' + ",\n".join(f'"{i}":{json.dumps(v, separators=(",", ":"))}' for i, v in genres.items()) + "\n}}\n", "utf-8")
     print(len(out), "shows scored;", len([i for i in ids if len(critic.get(str(i), {})) < 2]), "without a critic score")
 
 

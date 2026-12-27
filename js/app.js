@@ -22,6 +22,9 @@ function show(...nodes){
 // First look at a page: slide it in and start its scroll effects.
 function open(...nodes){show(...nodes);app.classList.remove("enter");void app.offsetWidth;app.classList.add("enter");animate(app)}
 app.addEventListener("animationend",e=>e.target===app&&app.classList.remove("enter"));
+// Never swap a button out from under a finger: hold redraws until it lifts.
+let held=false,owed=null;const lift=()=>setTimeout(()=>{held=false;const f=owed;owed=null;f?.()});
+app.addEventListener("pointerdown",e=>held=!!e.target.closest("button"));for(const e of["pointerup","pointercancel"])addEventListener(e,lift);
 const goRoom=code=>{const to="#room-"+code;location.hash===to?route():location.hash=to};
 async function route(){
   const my=++visit,[page,...rest]=(location.hash.slice(1)||"home").split("-"),arg=rest.join("-");
@@ -37,7 +40,7 @@ async function route(){
   if(page==="gallery"){wait();try{const stop=await watchGallery(g=>my===visit&&(scene?show(galleryPage(g)):(scene="g",open(galleryPage(g)))));my===visit?leave=stop:stop()}catch{fail()}return}
   if(page==="room"&&/^([A-Z]{4})$/.test(arg.toUpperCase())){
     wait();
-    const draw=room=>{if(my!==visit)return;const s=room.state;
+    const draw=room=>{if(my!==visit)return;if(held){owed=()=>draw(room);return}const s=room.state;
       if(!s?.meta)return show(block("yellow",h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{style:"margin-top:24px"},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Song rooms"))));
       const me=room.me();
       if(s.meta.next){if(me)follow={list:me.list||"",name:me.name,knows:me.knows||""};return goRoom(s.meta.next)}

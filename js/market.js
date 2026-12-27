@@ -1,4 +1,4 @@
-// The draft's shared table, prices and budgets. Everything is worked out from the room's seed and picks, so every screen agrees.
+// The solo draft's table, prices and budgets. Everything is worked out from the room's seed and picks, so every screen agrees.
 import {DB,DONE,person,rng,shuffle} from "./core.js";
 
 export const SLOTS=[["story","Story"],["lead","Main character",1],["rival","Villain or rival",1],["cast","Side cast"],["anim","Animation"],["art","Art style"],["world","World"],["music","Soundtrack"],["fight","Big moments"],["end","Ending"]];
@@ -20,19 +20,17 @@ export function ratingOf(user,id){const f=DB.anime[id]?.f,done=poolFor(user).fin
 // What each rating adds: nothing in the middle, a lot at the edges.
 export const POWER=[0,-4,-2.5,-1,-.25,0,.25,.5,1.25,2.5,4];
 export const nudge=(user,id)=>POWER[ratingOf(user,id)||0];
-export const scoreFor=(user,id,slot)=>Math.max(1,Math.min(10,slotScore(id,slot)+nudge(user,id)));
+export const scoreFor=(user,id,slot)=>Math.max(0,slotScore(id,slot)+nudge(user,id));
 
 export function twist(meta){const [sale,up]=shuffle(slotsFor(meta).map(s=>s[0]),rng(meta.seed+"prices"));return{sale,up}}
 // Prices follow overall reputation: where the show's AniList score ranks among everyone's shows. The slot doesn't matter, apart from the sale and markup.
 const crowd=a=>a.a||a.m*10||65;let ranks=null;
-const fame=id=>{ranks||=Object.keys(DB.scores.shows).map(i=>crowd(DB.anime[i]||{})).sort((x,y)=>x-y);const v=crowd(DB.anime[id]);return(ranks.filter(x=>x<v).length+ranks.filter(x=>x===v).length/2)/ranks.length};
-const cost=x=>1+24*x**2.5;
+export const fame=id=>{ranks||=Object.keys(DB.scores.shows).map(i=>crowd(DB.anime[i]||{})).sort((x,y)=>x-y);const v=crowd(DB.anime[id]);return(ranks.filter(x=>x<v).length+ranks.filter(x=>x===v).length/2)/ranks.length};
+export const cost=x=>1+24*x**2.5;
 export function priceOf(meta,id,slot){const t=twist(meta);return Math.max(1,Math.round(cost(fame(id))*(slot===t.sale?.6:slot===t.up?1.4:1)))}
 // The score you'd expect for that money, to name the best bargain and the worst buy.
 export const worth=c=>1+9*Math.min(1,((c-1)/24)**.4);
 
-// First pick moves along one seat every slot.
-export const seatAt=(order,turn)=>{const n=order.length;return order[(Math.floor(turn/n)+turn%n)%n]};
 export const spent=(state,uid)=>list(state.picks).filter(p=>p.uid===uid).reduce((s,p)=>s+(p.c||0),0);
 export const purse=(state,uid)=>budgetOf(state.meta)-spent(state,uid);
 // The most someone can pay now while keeping $1 for every slot after this one.
@@ -50,7 +48,5 @@ export function table(state){
   const cards=dealt.slice(skip).map(o=>({...o,price:priceOf(meta,o.a.id,slot[0]),ten:o.by.find(b=>b.score===10)?.user,taken:gone.has(o.a.f)?list(state.picks)[gone.get(o.a.f)]?.uid||"?":null}));
   cards.sort((x,y)=>!!x.ten-!!y.ten);
   const left=cards.filter(c=>!c.taken).sort((x,y)=>x.price-y.price||x.a.id-y.a.id);if(left[0])left[0].price=1
-  return{i,slot,cards,uid:seatAt(order,turn),turn};
+  return{i,slot,cards,turn};
 }
-export function autoPick(state){const t=table(state),c=t.cards.filter(c=>!c.taken).sort((x,y)=>x.price-y.price)[0];
-  return{uid:t.uid,slot:t.slot[0],id:c?.a.id||0,c:c?1:0,...(c&&t.slot[2]&&c.a.ch?.length?{ch:0}:{})}}

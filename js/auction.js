@@ -1,0 +1,145 @@
+// The rules of the auction draft. Everything is worked out from the room's seed and its log of bids, so every screen agrees.
+import {DB,rng,shuffle} from "./core.js";
+import {POWER,cost,fame,list,poolFor,ratingOf,slotScore} from "./market.js";
+
+// key, name, how much it counts. The first four are drafted first.
+export const SLOTS=[["cast","Supporting cast",1],["world","Setting",1],["music","Soundtrack",1],["lead","Main character/s",1.25],["end","Ending",1.25],["genre","Genre slot",1.25],["anim","Animation",1.5],["story","Story",1.5]];
+const WORTH=Object.fromEntries(SLOTS.map(([k,,w])=>[k,w]));
+// key: name, special slot, what the build is called, what it's like as a second flavor
+export const GENRES={
+  romance:["Romance","Chemistry","romance","tender"],battle:["Battle","Fights","battle epic","explosive"],mystery:["Mystery","The twist","mystery","twisty"],
+  comedy:["Comedy","Funniest moments","comedy","goofy"],comfy:["Comfy","The vibe","comfort show","cozy"],weird:["Weird","Strangest moment","fever dream","unhinged"],
+  fantasy:["Fantasy","Magic and lore","fantasy","magical"],scifi:["Sci-fi","The big idea","sci-fi story","futuristic"],drama:["Drama","The tearjerker","tearjerker","bittersweet"],
+  school:["School","The friend group","school story","youthful"],dark:["Dark","The dread","dark thriller","grim"],stage:["Sports and music","The big performance","story about giving it everything","high-energy"]};
+export const slotName=(k,genre)=>k==="genre"&&GENRES[genre]?GENRES[genre][1]:SLOTS.find(s=>s[0]===k)?.[1];
+
+export const RULES={
+  throwback:["Throwback night","Shows from before 2010 score +2."],movies:["Movie night","Movies score +2, and every category has one."],
+  gems:["Hidden gems","Lesser-known shows score +2."],bargains:["Bargain hunters","Anything won for $5 or less scores +2."],
+  gobig:["Go big","Your most expensive show counts double."],savers:["Savers","Every $5 you have left at the end is worth 1 point."],
+  opposite:["Opposite day","Ratings flip: a 1/10 from you counts like a 10/10."],studio:["Studio loyalty","+2 points for each pair of shows from the same studio."],
+  thieves:["Thieves' night","+2 for winning a show a rival gave 9 or 10."],blind:["Blind faith","Ratings stay hidden until a show is sold."],
+  speed:["Speed round","The clock is 5 seconds, and raises start at $3."],broke:["Broke","Everyone starts with $60 instead of $100."],
+  home:["Home advantage","Filling the current category is worth x1.5 instead of x1.25."],mainfirst:["Main event first","Ending, genre, Animation and Story come first, so pick your genre now."]};
+export const drawRule=(seen=[])=>{const left=Object.keys(RULES).filter(k=>!seen.includes(k));return shuffle(left.length?left:Object.keys(RULES))[0]};
+
+// Times in ms.
+export const T={rule:7500,flip:1500,settle:1200,gap:1400,first:12000,raise:8000,sold:1800,place:15000,genre:20000,named:3000,left:20000};
+export const clock=(rule,bids)=>rule==="speed"?5000:bids?T.raise:T.first;
+export const steps=rule=>rule==="speed"?[3,8]:[1,5];
+export const budget=rule=>rule==="broke"?60:100;
+export const tune={home:1.25,fit:12,tie:8};
+export const homeBonus=rule=>rule==="home"?1.5:tune.home;
+export const catsFor=rule=>{const k=SLOTS.map(s=>s[0]);return rule==="mainfirst"?[...k.slice(4),...k.slice(0,4)]:k};
+const genreAt=rule=>rule==="mainfirst"?0:4;
+
+export const priceOf=id=>Math.max(1,Math.round(cost(fame(id))));
+export const startBid=id=>Math.max(1,Math.round(priceOf(id)*.6));
+export const genreScore=(id,g)=>DB.scores.genres[id]?.[g]??2;
+export const belongs=(id,g)=>DB.scores.genres[id]?.[g]!=null;
+export const baseScore=(id,slot,genre)=>slot==="genre"?genreScore(id,genre):slot==="anim"?.65*slotScore(id,"anim")+.35*slotScore(id,"art"):slotScore(id,slot);
+const RARE=a=>(a.p||0)<200000;
+const HOUSE={throwback:a=>a.y&&a.y<2010,movies:a=>a.ty==="Movie",gems:RARE};
+
+// What makes a card special, from prices and ratings everyone can see.
+export function special(id,lists){
+  const f=DB.anime[id].f,owner=lists.find(u=>(DB.signatures[u]||[]).some(t=>DB.byTitle[t]?.f===f));if(owner)return{kind:"signature",owner};
+  const r=lists.map(u=>[u,ratingOf(u,id)||0]),love=r.filter(x=>x[1]>=8);if(love.length>1)return{kind:"shared",by:love.map(x=>x[0])};
+  const ten=r.find(x=>x[1]===10);if(ten)return{kind:"ten",owner:ten[0]};if(priceOf(id)>=20)return{kind:"big"};
+  const bad=r.find(x=>x[1]&&x[1]<=2);return bad?{kind:"flop",owner:bad[0],score:bad[1]}:{kind:""}}
+
+// Every show for the whole game, one per franchise. The genre category is dealt once genres are known.
+const deals=new Map(),spare=new Map(),spareKey=meta=>meta.seed+meta.rule+list(meta.lists);
+export function deal(meta,genres){
+  const lists=list(meta.lists),ready=lists.length&&list(meta.order).every(u=>genres?.[u]),key=meta.seed+meta.rule+lists+(ready?list(meta.order).map(u=>genres[u].g):"");if(deals.has(key))return deals.get(key);
+  const n=lists.length,r=rng(meta.seed+"auction"),pool=new Map();
+  for(const u of new Set(lists))for(const x of poolFor(u)){const o=pool.get(x.a.f)||{a:x.a,best:-1,by:new Set()};if(x.score>o.best){o.a=x.a;o.best=x.score}o.by.add(u);pool.set(x.a.f,o)}
+  const deck=shuffle([...pool.values()].sort((x,y)=>x.a.f-y.a.f),r),out={},cats=SLOTS.map(s=>s[0]).filter(k=>k!=="genre"),size=k=>n+1+(k==="anim"||k==="story"||k==="genre");
+  for(const k of cats)out[k]=[];
+  const put=(k,test)=>{if(out[k].length>=size(k))return false;const i=deck.findIndex(test);if(i<0)return false;out[k].push(deck.splice(i,1)[0].a.id);return true};
+  for(const k of["anim","story"])for(let i=0;i<2;i++)put(k,o=>baseScore(o.a.id,k)>=8&&priceOf(o.a.id)>=12)||put(k,o=>baseScore(o.a.id,k)>=7.5);
+  const spots=shuffle(cats,r);let s=0;const spot=test=>{for(let i=0;i<cats.length;i++)if(put(spots[s++%cats.length],test))return};
+  for(const u of new Set(lists)){const t=shuffle(DB.signatures[u]||[],r).map(t=>DB.byTitle[t]?.f).find(f=>deck.some(o=>o.a.f===f));if(t)spot(o=>o.a.f===t)}
+  spot(o=>special(o.a.id,lists).kind==="shared");
+  const house=meta.rule==="gems"?null:HOUSE[meta.rule];if(house)for(const k of cats)if(!out[k].some(id=>house(DB.anime[id])))put(k,o=>house(o.a));
+  const fill=k=>{for(let i=0;out[k].length<size(k)&&deck.length;i++){const u=lists[(i+s)%n];put(k,o=>o.by.has(u))||put(k,()=>true)}s++;out[k]=shuffle(out[k],r)};
+  cats.forEach(fill);
+  spare.set(spareKey(meta),deck.map(o=>o.a.id));
+  if(ready){out.genre=[];const q=rng(meta.seed+"genre");for(const u of list(meta.order)){const g=genres[u].g,top=deck.filter(o=>belongs(o.a.id,g)).sort((x,y)=>genreScore(y.a.id,g)-genreScore(x.a.id,g)||x.a.id-y.a.id).slice(0,8),strong=top.filter(o=>genreScore(o.a.id,g)>=6),pick=shuffle(strong.length?strong:top,q)[0];if(pick)put("genre",o=>o===pick)}fill("genre")}
+  deals.set(key,out);return out}
+
+// Where the game stands right now. phase: rule, genre, reveal, next, bid, place, left or over.
+export function read(state,now){
+  const {meta}=state,order=list(meta.order),lists=list(meta.lists),rule=meta.rule,cats=catsFor(rule),genres=state.genres||{},dealt=deal(meta,genres),listOf=u=>lists[order.indexOf(u)];
+  const g={order,lists,rule,cats,genres,listOf,spare:spare.get(spareKey(meta))||[],builds:{},money:{},log:[],passed:[],cat:-1};
+  for(const u of order){g.builds[u]=[];g.money[u]=budget(rule)}
+  g.open=u=>SLOTS.map(s=>s[0]).filter(k=>!g.builds[u].some(p=>p.slot===k)&&(k!=="genre"||genres[u]));
+  g.max=u=>g.money[u]-(SLOTS.length-g.builds[u].length-1);
+  const take=(u,id,c,slot,cat,x={})=>{g.money[u]-=c;g.builds[u].push({uid:u,id,c,slot,home:slot===cat,...x})};
+  let t=(meta.startedAt||now)+T.rule;if(now<t)return{...g,phase:"rule",since:t-T.rule,until:t};
+  for(let ci=0;ci<cats.length;ci++){
+    const cat=cats[ci];
+    if(ci===genreAt(rule)){if(!order.every(u=>genres[u]))return{...g,phase:"genre",since:t,until:t+T.genre,cat:ci};t=Math.max(t,...order.map(u=>genres[u].at||0))+T.named;if(now<t)return{...g,phase:"named",since:t-T.named,until:t,cat:ci}}
+    const ids=dealt[cat]||[];
+    for(let j=0;j<ids.length;j++){
+      if(order.every(u=>!g.open(u).length))break;
+      const key=`c${ci}_${j}`,rec=state.lots?.[key]||{},bids=list(rec.bids),top=bids.at(-1),id=ids[j],start=startBid(id),opens=t+(j?T.gap:ids.length*T.flip+T.settle);
+      const lot={key,id,start,bids,top,opens,j,ids,cat:ci,catKey:cat,special:special(id,lists)},able=u=>g.open(u).length>0&&g.max(u)>=(top?top.c+steps(rule)[0]:start),out=u=>!!rec.out?.[u]||!able(u);
+      if(!rec.sold){const rivals=order.filter(u=>u!==top?.uid&&!out(u));
+        return{...g,...lot,able,out,gaveUp:rec.out||{},rivals,phase:now<opens?(j?"next":"reveal"):"bid",since:j?t:opens-ids.length*T.flip-T.settle,until:(top?Math.max(top.at||now,opens):opens)+clock(rule,bids.length),settled:!rivals.length}}
+      const won=bids[(+rec.sold.n||0)-1],entry={...lot,uid:won?.uid,c:won?.c,at:rec.sold.at};g.log.push(entry);g.lastSold=entry;
+      if(!won){g.passed.push(id);t=(rec.sold.at||now)+300;continue}
+      if(!rec.place)return{...g,...lot,phase:"place",uid:won.uid,c:won.c,since:rec.sold.at||now,until:(rec.sold.at||now)+T.sold+T.place};
+      take(won.uid,id,won.c,rec.place.slot,cat,{ch:rec.place.ch,special:lot.special,bids:bids.length});t=(rec.place.at||now)+200}
+  }
+  const left=list(state.left),used=new Set();let turn=0;
+  const next=()=>{for(let i=0;i<order.length;i++){const u=order[(turn+i)%order.length];if(g.open(u).length){turn+=i+1;return u}}};
+  for(const p of left){if(!p.id)continue;take(p.uid,p.id,1,p.slot,null,{ch:p.ch,special:special(p.id,lists),scrap:true});used.add(p.id);next();t=Math.max(t,p.at||0)}
+  turn=0;const need=order.filter(u=>g.open(u).length);if(!need.length)return{...g,phase:"over"};
+  // Whoever has the most empty slots picks next.
+  const uid=need.reduce((a,b)=>g.open(b).length>g.open(a).length?b:a);
+  return{...g,phase:"left",uid,n:left.length,since:t,until:t+T.left,stock:g.passed.filter(id=>!used.has(id))}}
+
+// The three genres that suit what someone has so far. With nothing placed yet, their list decides.
+export function suggest(g,u){
+  const mine=g.builds[u].map(p=>p.id),user=g.listOf(u),sum=k=>mine.reduce((s,id)=>s+(belongs(id,k)?genreScore(id,k):0),0);
+  const taste=k=>poolFor(user).filter(r=>r.score>=8&&belongs(r.a.id,k)).length;
+  // Only offer genres with a strong show left for everyone who might choose it.
+  const stocked=k=>g.spare.filter(id=>genreScore(id,k)>=6).length>=g.order.length;
+  return Object.keys(GENRES).filter(stocked).map(k=>[k,sum(k)+taste(k)*.02,mine.filter(id=>belongs(id,k)).length]).sort((x,y)=>y[1]-x[1]).slice(0,3)}
+export const autoSlot=(g,u,catKey)=>{const o=g.open(u);return o.includes(catKey)?catKey:o[0]};
+
+const flip=(rule,r)=>r&&(rule==="opposite"?11-r:r);
+// What one pick is worth, with every step kept so the reveal can show it.
+export function scorePick(g,u,p){
+  const user=g.listOf(u),a=DB.anime[p.id],r=ratingOf(user,p.id)||0,base=baseScore(p.id,p.slot,g.genres[u]?.g),rate=POWER[flip(g.rule,r)],s=p.special||{},notes=[];
+  let v=base+rate;if(rate)notes.push([rate,`${r}/10`]);
+  const add=(n,why)=>{v+=n;notes.push([n,why])};
+  if(s.kind==="signature")s.owner===user?add(1,"signature"):add(2,"stolen");else if(s.kind==="shared")add(1,"shared favorite");
+  if(HOUSE[g.rule]?.(a))add(2,RULES[g.rule][0].toLowerCase());
+  if(g.rule==="bargains"&&p.c<=5&&!p.scrap)add(2,"bargain");
+  if(g.rule==="thieves"&&g.lists.some(x=>x!==user&&ratingOf(x,p.id)>=9))add(2,"stolen from a rival");
+  v=Math.max(0,v);const times=[];if(p.home)times.push(homeBonus(g.rule));
+  if(g.rule==="gobig"&&p===g.builds[u].reduce((m,x)=>x.c>m.c?x:m,p))times.push(2);
+  const final=times.reduce((x,y)=>x*y,v);return{p,base,notes,times,final,worth:WORTH[p.slot],points:final*WORTH[p.slot]}}
+
+const PLAIN=new Set(["Male Protagonist","Female Protagonist","Heterosexual","Shounen","Seinen","Shoujo","Josei","Award Winning","Ecchi","Nudity","CGI","Primarily Teen Cast","Primarily Adult Cast","Primarily Female Cast","Primarily Male Cast","Ensemble Cast"]);
+const PLACES={School:"high school","School Club":"high school",College:"college",Rural:"small-town",Urban:"big-city",Work:"workplace",Office:"workplace",Medieval:"medieval",Dungeon:"dungeon",Isekai:"another-world","Urban Fantasy":"modern-magic",Space:"outer-space",Dystopian:"dystopian","Post-Apocalyptic":"end-of-the-world",Military:"wartime",War:"wartime","Virtual World":"virtual-world","Video Games":"video-game",Historical:"historical",Coastal:"seaside","Family Life":"family",Travel:"on-the-road",Steampunk:"steampunk",Cyberpunk:"cyberpunk"};
+// What kind of anime this turned out to be, and how well it holds together. Up to 20 points.
+export function identity(g,u){
+  const picks=g.builds[u],aim=g.genres[u]?.g,weigh=p=>p.slot==="world"?2.5:["genre","lead","story"].includes(p.slot)?1.5:1;if(!picks.length||!aim)return{bonus:0,title:"An empty page",line:"",share:0};
+  const mix=Object.keys(GENRES).map(k=>[k,picks.reduce((s,p)=>s+weigh(p)*(belongs(p.id,k)?genreScore(p.id,k):0),0)]).sort((x,y)=>y[1]-x[1]),flavor=mix.find(m=>m[0]!==aim&&!(aim==="school"&&m[0]==="comfy"))[0];
+  const spots={};for(const p of picks)for(const tag of DB.anime[p.id].tg||[])if(PLACES[tag])spots[PLACES[tag]]=(spots[PLACES[tag]]||0)+weigh(p);
+  const place=Object.entries(spots).filter(([k])=>!(aim==="school"&&/school/.test(k))&&!(k==="modern-magic"&&[aim,flavor].includes("fantasy"))).sort((x,y)=>y[1]-x[1])[0]?.[0];
+  const bags=picks.map(p=>[...new Set([...DB.anime[p.id].g,...(DB.anime[p.id].tg||[])])].filter(x=>!PLAIN.has(x))),link=(i,j)=>Math.min(1,bags[i].filter(x=>bags[j].includes(x)).length/4);
+  let sum=0,n=0;const ties=picks.map(()=>0);for(let i=0;i<bags.length;i++)for(let j=i+1;j<bags.length;j++){const l=link(i,j);sum+=l;n++;ties[i]+=l;ties[j]+=l}
+  const fit=picks.filter(p=>belongs(p.id,aim)),share=fit.length/SLOTS.length,rank=picks.map((p,i)=>[p,(belongs(p.id,aim)?genreScore(p.id,aim):0)+ties[i]]).sort((x,y)=>y[1]-x[1]);
+  const words=[GENRES[flavor][3],place,GENRES[aim][2]].filter(Boolean).join(" "),title=(/^[aeiou]/.test(words)?"An ":"A ")+words;
+  const line=share>=.85?"Pure. Every part knows what it wants to be.":share>=.6?"It knows exactly what it is, with a few detours.":mix[0][0]!==aim&&mix[0][1]>(mix.find(m=>m[0]===aim)[1])*1.25?`You aimed for ${GENRES[aim][0].toLowerCase()}, but ${GENRES[mix[0][0]][0].toLowerCase()} took over.`:"It's still working out what it wants to be.";
+  return{bonus:tune.fit*share+tune.tie*(n?sum/n:0),share,fits:fit.length,title,line,best:rank[0][0],odd:belongs(rank.at(-1)[0].id,aim)?null:rank.at(-1)[0]}}
+
+export function scoreBuild(g,u){
+  const rows=SLOTS.map(([k])=>g.builds[u].find(p=>p.slot===k)).filter(Boolean).map(p=>scorePick(g,u,p)),slots=rows.reduce((s,r)=>s+r.points,0),id=identity(g,u),extra=[];
+  if(g.rule==="savers")extra.push(["Money left",Math.floor(g.money[u]/5)]);
+  if(g.rule==="studio"){const c={};for(const p of g.builds[u])for(const s of DB.anime[p.id].s||[])c[s]=(c[s]||0)+1;extra.push(["Studio pairs",2*Object.values(c).reduce((s,n)=>s+n*(n-1)/2,0)])}
+  return{rows,slots,id,extra,total:slots+id.bonus+extra.reduce((s,x)=>s+x[1],0)}}

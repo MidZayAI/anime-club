@@ -1,10 +1,10 @@
 // Shared helpers and the loaded data.
-export const DB={anime:{},people:[],songs:[],scores:{},updated:""};
+export const DB={anime:{},people:[],songs:[],scores:{},signatures:{},byTitle:{},updated:""};
 export async function load(){
   const get=f=>fetch("data/"+f,{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error(f);if(f==="people.json")DB.stamp=r.headers.get("last-modified");return r.json()});
-  const [people,anime,songs,scores]=await Promise.all([get("people.json"),get("anime.json"),get("songs.json").catch(()=>[]),get("scores.json")]);
+  const [people,anime,songs,scores,signatures]=await Promise.all([get("people.json"),get("anime.json"),get("songs.json").catch(()=>[]),get("scores.json"),get("signatures.json").catch(()=>({}))]);
   for(const id in anime)anime[id].id=+id;
-  DB.anime=anime;DB.songs=songs;DB.scores=scores;DB.updated=people.updated;
+  DB.anime=anime;DB.songs=songs;DB.scores=scores;DB.signatures=signatures;DB.byTitle={};for(const id in anime)DB.byTitle[anime[id].t]??=anime[id];DB.updated=people.updated;
   DB.people=people.people.map(p=>({...p,on:onColor(p.color),rows:p.list.map(([id,status,score,eps])=>({a:anime[id],status,score,eps})).filter(r=>r.a)}));
 }
 export const WATCHING=1,DONE=2,HOLD=3,DROPPED=4,PLAN=6;

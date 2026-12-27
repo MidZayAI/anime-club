@@ -25,6 +25,30 @@
             ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms/' + $c + '/players/' + auth.uid).exists()"
           }
         },
+        "lots": {
+          "$l": {
+            "bids": {
+              "$n": {
+                ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('at').val() === now && newData.child('c').isNumber() && root.child('rooms/' + $c + '/players/' + auth.uid).exists() && !root.child('rooms/' + $c + '/lots/' + $l + '/sold').exists() && !root.child('rooms/' + $c + '/lots/' + $l + '/out/' + auth.uid).exists() && ($n === '0' || (newData.child('p').isString() && data.parent().child(newData.child('p').val()).exists() && data.parent().child(newData.child('p').val() + '/uid').val() !== auth.uid && newData.child('c').val() > data.parent().child(newData.child('p').val() + '/c').val()))"
+              }
+            },
+            "out": {
+              "$u": { ".write": "auth != null && $u === auth.uid && newData.val() === true" }
+            },
+            "sold": {
+              ".write": "auth != null && !data.exists() && newData.child('at').val() === now && newData.child('n').isString() && root.child('rooms/' + $c + '/players/' + auth.uid).exists() && !root.child('rooms/' + $c + '/lots/' + $l + '/bids/' + newData.child('n').val()).exists()"
+            },
+            "place": {
+              ".write": "auth != null && !data.exists() && newData.child('at').val() === now && newData.child('slot').isString() && root.child('rooms/' + $c + '/players/' + auth.uid).exists() && root.child('rooms/' + $c + '/lots/' + $l + '/sold').exists()"
+            }
+          }
+        },
+        "genres": {
+          "$u": { ".write": "auth != null && !data.exists() && newData.child('g').isString() && root.child('rooms/' + $c + '/players/' + auth.uid).exists()" }
+        },
+        "left": {
+          "$n": { ".write": "auth != null && !data.exists() && newData.child('id').isNumber() && root.child('rooms/' + $c + '/players/' + auth.uid).exists()" }
+        },
         "answers": {
           "$r": { "$u": { ".write": "auth != null && $u === auth.uid && !data.exists()" } }
         },
