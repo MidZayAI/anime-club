@@ -22,7 +22,7 @@ function flash(kind,colors,text,ms=1500){
 const LAND=T.slam;
 export function takeover(sp,card){
   const twin=sp.by?.length>1,bad=isDoom(sp);bad?sfx.doom(twin):sfx.galaxy();if(sp.tens)sfx.heart();if(calm())return;document.querySelector(".fx")?.remove();
-  const sky=h("canvas"),a=DB.anime[card],full=isFull(sp),src=a.l||a.c,small=sp.kind==="signature"?`${sp.ten}'s 10/10 signature`:`${label(sp)}${twin?`: ${names(sp.tens>1?sp.by.slice(0,sp.tens):sp.by)}`:""}`,shake=bad?"sucked":"quake";
+  const sky=h("canvas"),a=DB.anime[card],full=isArt(sp),src=a.l||a.c,small=sp.kind==="signature"?`${sp.ten}'s 10/10 signature`:`${label(sp)}${twin?`: ${names(sp.tens>1?sp.by.slice(0,sp.tens):sp.by)}`:""}`,shake=bad?"sucked":"quake";
   const e=h("div.fx.nova"+(full?".themed."+pack(sp,card):"")+(bad&&twin?".twin":""),{"aria-hidden":"true"},h("i.void"),bad?h("span.maw",{},(twin?sp.by.slice(0,2):[0]).map(()=>h("span",{},h("i.disk"),h("i.core")))):h("i.swirl"),full&&a.b&&h("i.scene",{style:`background-image:url("${a.b}")`}),sky,
     sp.tens&&beams(sp),h("i.flash"),h("i.ring"),h("i.ring"),bad&&h("i.shatter"),
     full?h("span.hero10"+look(sp,card),{style:frame(sp)},h("img",{src,alt:""}),layers(sp,src)):h("span.hero10"+galaxyClass,{},h("img",{src,alt:""}),cosmos(true)),full?h("b",fitted(a.t),a.t,h("small",{},small)):h("b",{},`${sp.ten}'s 10/10`));
@@ -53,7 +53,7 @@ function stars(cv,own){
       c.fillStyle=p.k;if(t>LAND&&out<.7){const l=26+90*p.v*(1-out/.7);c.save();c.translate(px,py);c.rotate(a);c.fillRect(-l,-p.s/2,l,p.s);c.restore()}else c.fillRect(px-p.s/2,py-p.s/2,p.s,p.s)}})()}
 const listColor=u=>member(u)?.color||"#2347ff",styleOf=u=>member(u)?.style||"";
 // The pictures an entrance needs start loading while its card is still face down.
-const warm=(s,id)=>{if(isFull(s)&&!calm())for(const u of [s.kind==="flop"&&s.score===2?0:DB.anime[id].b,...({love:["hearts"],doom:["hole","cracks"],barrel:["scorch"],plain:[]}[pack(s,id)]||[pack(s,id)]).map(k=>`img/foil/${k}.webp`)])if(u)new Image().src=u};
+const warm=(s,id)=>{if(isArt(s)&&!calm())for(const u of [s.kind==="flop"&&s.score===2?0:DB.anime[id].b,...({love:["hearts"],doom:["hole","cracks"],barrel:["scorch"],plain:[]}[pack(s,id)]||[pack(s,id)]).map(k=>`img/foil/${k}.webp`)])if(u)new Image().src=u};
 function entrance(sp,quiet,card){
   if(isStar(sp)&&!quiet)return takeover(sp,card);if(sp.ten)return sfx.lucky();
   if(quiet)return({signature:()=>sfx.sign(DB.people.findIndex(p=>p.user===sp.owner)),shared:sfx.heart,big:sfx.drum,flop:sfx.gross,silver:()=>sfx.shine(0),gold:()=>sfx.shine(1),prism:()=>sfx.shine(2),glitch:sfx.glitch}[sp.kind]||(()=>{}))();
@@ -63,20 +63,20 @@ function entrance(sp,quiet,card){
   else if(sp.kind==="shared"){sfx.heart();flash("clash",sp.by.slice(0,2).map(listColor),"Shared favorite")}
   else entrance(sp,true)}
 const RIBBON={...Object.fromEntries(Object.entries(VARIANTS).map(([k,[t,,n]])=>[k,()=>n?`${t} +${n}`:`${t} x-1 to x3`])),signature:s=>`${s.owner}'s signature`,shared:()=>"Shared favorite",big:()=>"Big name",flop:s=>s.score===2?"Bottom of the barrel":s.by?.length>1?"Everyone hates it":`${s.owner}'s 1/10`};
-const ribbonStyle=sp=>isFull(sp)?frame(sp):sp.kind==="shared"?`--c:${listColor(sp.by[0])};--d:${listColor(sp.by[1])}`:null;
+const ribbonStyle=sp=>isArt(sp)?frame(sp):sp.kind==="shared"?`--c:${listColor(sp.by[0])};--d:${listColor(sp.by[1])}`:null;
 const label=s=>s.tens?(s.tens>1?`${["Double","Triple"][s.tens-2]||s.tens+"x"} 10/10`:"Everyone loves it"):s.ten?`${s.ten}'s 10/10${s.kind==="signature"?s.owner===s.ten?" signature":`, ${s.owner}'s signature`:s.kind==="shared"?", shared favorite":""}`:RIBBON[s.kind](s);
 // How a special card looks: galaxy for a perfect 10, moving foil for the good ones, grime for the bad ones. Every redraw picks it up where it was.
 const own=s=>s?.kind==="signature"?styleOf(s.owner):"";
 // Signature cards are full art, designed around their show: a foil pattern (tools/foils.py), a font and colors (style.css), and what drifts past when it's also a 10/10. A signature without a design gets plain foil.
 const DESIGN={"A Silent Voice":"water","Dan Da Dan":"spiral","Bleach: Thousand-Year Blood War":"slash","Tsukigakirei":"moon","[Oshi No Ko]":"stars","Look Back":"hatch","86 Eighty-Six":"steel","Horimiya":"petals","Blast of Tempest":"glass"};
 const design=id=>DESIGN[DB.anime[id]?.t]||"plain";
-// Shows everyone loves and shows someone hates are full art too, with a design of their own.
-const isDoom=s=>s?.kind==="flop"&&s.score===1,isFull=s=>s?.kind==="signature"||s?.kind==="flop"||!!s?.tens,pack=(s,id)=>s.kind==="signature"?design(id):s.tens?"love":isDoom(s)?"doom":"barrel";
+// Shows everyone loves are full art too. Shows someone hates have a design of their own, but only inside the picture (.hated): full art is a reward.
+const isDoom=s=>s?.kind==="flop"&&s.score===1,isFull=s=>s?.kind==="signature"||!!s?.tens,isArt=s=>isFull(s)||s?.kind==="flop",pack=(s,id)=>s.kind==="signature"?design(id):s.tens?"love":isDoom(s)?"doom":"barrel";
 const frame=s=>{if(s.kind==="signature")return paint(listColor(s.owner));const c=(s.by||[s.owner]).map(listColor);
   return s.tens?`--c:#ff7fae;--on:#fff;--frame:linear-gradient(135deg,${[...c,c[0]].join(",#fff,")})`:isDoom(s)?`--c:#ff3b1f;--on:#fff;--frame:linear-gradient(135deg,${c.length>1?`${c[0]},#14020a 38% 62%,${c[1]}`:"#ff4a24,#3a0400 30%,#120002 55%,#a01405"})`:"--c:#5a4632;--on:#fff"};
 // Long titles get smaller letters.
 const fitted=t=>({style:`--fit:${t.length>46?.62:t.length>28?.78:1}`});
-const look=(s,id)=>(isFull(s)?`.full.${s.kind}.${pack(s,id)}${own(s)?"."+own(s):""}${s.ten||s.tens>1?".ten":""}${isDoom(s)&&s.by?.length>1?".twin":""}`:s?.ten?galaxyClass:s?.kind==="glitch"?".glitch":VARIANTS[s?.kind]?".metal."+s.kind:s?.kind?".shiny."+{shared:"shared",big:"famous"}[s.kind]:""),beat=()=>`--t:-${Date.now()%240000}ms`;
+const look=(s,id)=>(isArt(s)?`.${isFull(s)?"full":"hated"}.${s.kind}.${pack(s,id)}${own(s)?"."+own(s):""}${s.ten||s.tens>1?".ten":""}${isDoom(s)&&s.by?.length>1?".twin":""}`:s?.ten?galaxyClass:s?.kind==="glitch"?".glitch":VARIANTS[s?.kind]?".metal."+s.kind:s?.kind?".shiny."+{shared:"shared",big:"famous"}[s.kind]:""),beat=()=>`--t:-${Date.now()%240000}ms`;
 export const cosmos=big=>h("span.cosmos",{"aria-hidden":"true"},h("i"),h("i"),h("i"),big&&Array.from({length:12},(_,i)=>h("i.star",{style:`--s:${i};--x:${(i*61+7)%97}%;--y:${(i*37+11)%93}%`})));
 // etch: the pattern, always faintly there. foil: light moving across it. drift: petals and sparks, 10/10s only. seal: whose card it is.
 const layers=(s,src)=>s.kind==="flop"?(isDoom(s)?[
@@ -85,7 +85,7 @@ const layers=(s,src)=>s.kind==="flop"?(isDoom(s)?[
   :[h("i.etch",{"aria-hidden":"true"}),h("i.hazard",{"aria-hidden":"true"}),h("span.stamp",{"aria-hidden":"true"},"2/10",h("small",{},s.owner))])
   :[h("i.etch",{"aria-hidden":"true"}),h("i.foil",{"aria-hidden":"true"}),(s.ten||s.tens>1)&&h("span.drift",{"aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("i",{style:`--s:${i}`}))),h("i.seal",{"aria-hidden":"true"})];
 const static_=src=>h("span.static",{"aria-hidden":"true"},h("i",{style:`background-image:url("${src}")`}),h("i",{style:`background-image:url("${src}")`}),h("i"));
-const shine=(s,big,src)=>isFull(s)?layers(s,src):s?.ten?cosmos(big):s?.kind==="glitch"?static_(src):VARIANTS[s?.kind]?h("span.foil",{"aria-hidden":"true"}):s?.kind&&[h("span.foil",{"aria-hidden":"true"}),big&&s.kind==="shared"&&[0,1,2,3,4,5].map(i=>h("i.spark",{"aria-hidden":"true",style:`--s:${i}`}))];
+const shine=(s,big,src)=>isArt(s)?layers(s,src):s?.ten?cosmos(big):s?.kind==="glitch"?static_(src):VARIANTS[s?.kind]?h("span.foil",{"aria-hidden":"true"}):s?.kind&&[h("span.foil",{"aria-hidden":"true"}),big&&s.kind==="shared"&&[0,1,2,3,4,5].map(i=>h("i.spark",{"aria-hidden":"true",style:`--s:${i}`}))];
 // In Blind faith, anything that comes from a rating stays secret until the show is sold.
 const visible=(g,sp,sold)=>g.rule==="blind"&&!sold?{kind:sp.kind==="big"||VARIANTS[sp.kind]?sp.kind:""}:sp;
 
