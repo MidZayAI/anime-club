@@ -1,0 +1,301 @@
+"""Plays the whole site by itself and reports anything broken:  python tools/check.py  [--only bids,solo] [--speed 8]
+Uses the installed Chrome, out of sight, with a temporary profile. Rooms stay on this computer, so nothing reaches the online database.
+Screenshots go to tools/.cache/shots, with all of them on one page in sheet.png."""
+import argparse, base64, concurrent.futures as cf, functools, http.server, json, os, pathlib, queue, shutil, socket, struct, subprocess, sys, tempfile, threading, time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SHOTS = ROOT / "tools/.cache/shots"
+CHROME = [p for p in (os.environ.get("CHROME", ""), r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+          r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium") if p and os.path.exists(p)]
+
+
+class Site(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.split("?")[0] == "/js/config.js":  # rooms on this computer only
+            body = b"export const firebaseConfig=null;"
+            self.send_response(200); self.send_header("Content-Type", "text/javascript"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+        else:
+            super().do_GET()
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store"); super().end_headers()
+    def log_message(self, *a): pass
+
+
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128  # many tabs open at once
+    daemon_threads = True
+    def handle_error(self, *a): pass
+
+
+class Chrome:
+    """Just enough of the DevTools protocol, over a hand-made websocket."""
+    def __init__(self):
+        self.dir = tempfile.mkdtemp(prefix="club-check-")
+        self.p = subprocess.Popen([CHROME[0], "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.dir}", "--no-first-run", "--mute-audio", "--autoplay-policy=no-user-gesture-required",
+            "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--hide-scrollbars", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        f = pathlib.Path(self.dir, "DevToolsActivePort")
+        for _ in range(200):
+            try: port, path = f.read_text().split(); break
+            except (OSError, ValueError): time.sleep(.1)
+        else: self.p.kill(); raise RuntimeError("Chrome didn't start")
+        s = self.s = socket.create_connection(("127.0.0.1", int(port)))
+        s.sendall(f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
+        self.r = s.makefile("rb")
+        while self.r.readline().strip(): pass
+        self.n, self.lock, self.wait, self.on = 0, threading.Lock(), {}, {}
+        threading.Thread(target=self.read, daemon=True).start()
+    def read(self):
+        buf = b""
+        try:
+            while True:
+                a, b = self.r.read(2); n = b & 127
+                if n == 126: n = struct.unpack(">H", self.r.read(2))[0]
+                elif n == 127: n = struct.unpack(">Q", self.r.read(8))[0]
+                buf += self.r.read(n)
+                if not a & 128: continue
+                m, buf = json.loads(buf) if a & 15 in (0, 1) else {}, b""
+                if "id" in m: self.wait.pop(m["id"]).put(m)
+                elif m.get("sessionId") in self.on: self.on[m["sessionId"]](m["method"], m["params"])
+        except (ValueError, OSError):
+            pass
+    def send(self, method, session=None, timeout=60, **params):
+        q = queue.Queue()
+        with self.lock:
+            self.n += 1; self.wait[self.n] = q
+            d = json.dumps({"id": self.n, "method": method, "params": params, **({"sessionId": session} if session else {})}).encode()
+            mask, n = os.urandom(4), len(d)
+            head = bytes([129]) + (bytes([128 | n]) if n < 126 else bytes([254]) + struct.pack(">H", n) if n < 65536 else bytes([255]) + struct.pack(">Q", n)) + mask
+            self.s.sendall(head + bytes(c ^ mask[i & 3] for i, c in enumerate(d)))
+        try: m = q.get(timeout=timeout)
+        except queue.Empty: raise TimeoutError(method)
+        if "error" in m: raise RuntimeError(method + ": " + m["error"]["message"])
+        return m["result"]
+    def close(self):
+        try: self.send("Browser.close", timeout=5)
+        except Exception: pass
+        try: self.p.wait(8)
+        except subprocess.TimeoutExpired: self.p.kill()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+PHONE, DESK = (375, 812), (1300, 850)
+class Tab:
+    def __init__(self, run, seat="", size=DESK, calm=False, block=(), fixed=False, speed=None):
+        self.run, self.seat, self.size, self.errors, self.seen = run, seat, size, run.errors, set()
+        c = self.c = run.c
+        self.id = c.send("Target.createTarget", url="about:blank", browserContextId=run.ctx, newWindow=True)["targetId"]
+        self.s = c.send("Target.attachToTarget", targetId=self.id, flatten=True)["sessionId"]
+        c.on[self.s] = self.event
+        for m in ("Runtime", "Page", "Log", "Network"): self.do(m + ".enable")
+        self.do("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=size[0] < 768)
+        self.do("Emulation.setFocusEmulationEnabled", enabled=True)
+        if calm: self.do("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
+        self.do("Animation.enable"); self.do("Animation.setPlaybackRate", playbackRate=speed or run.speed)
+        if block: self.do("Network.setBlockedURLs", urls=list(block))
+        cfg = json.dumps({"speed": speed or run.speed, "start": run.start, "seat": seat, "fixed": fixed, "width": size[0]})
+        self.do("Page.addScriptToEvaluateOnNewDocument", source=(ROOT / "tools/test/clock.js").read_text("utf-8").replace("__TEST__", "(" + cfg + ")"))
+    def do(self, m, **k): return self.c.send(m, self.s, **k)
+    def event(self, m, p):
+        t = ""
+        if m == "Runtime.exceptionThrown": d = p["exceptionDetails"]; t = "error: " + (d.get("exception", {}).get("description") or d["text"]).split("\n    at")[0]
+        elif m == "Runtime.consoleAPICalled" and p["type"] == "error": t = " ".join(str(a.get("value", a.get("description", ""))) for a in p["args"]).replace("CHECK ", "")
+        elif m == "Log.entryAdded" and p["entry"]["level"] == "error" and self.run.base in p["entry"].get("url", ""): t = "file: " + p["entry"]["text"] + " " + p["entry"]["url"]
+        if t and (self.seat, t) not in self.errors: self.errors.append((self.seat, t))
+    def js(self, code, timeout=90):
+        r = self.c.send("Runtime.evaluate", self.s, timeout, expression=f"(async()=>{{{code}}})()", awaitPromise=True, returnByValue=True, userGesture=True)
+        if "exceptionDetails" in r: raise RuntimeError(r["exceptionDetails"].get("exception", {}).get("description", "script failed").split("\n")[0])
+        return r["result"].get("value")
+    def go(self, hash):
+        self.do("Page.navigate", url=self.run.base + "/?" + str(time.time_ns()) + "#" + hash); self.ready()
+    def ready(self):
+        for _ in range(200):
+            try:
+                if self.js("return !!window.T&&!!document.querySelector('#app')&&!/^(Loading|Connecting)/.test(document.querySelector('#app').innerText)", 20): return
+            except RuntimeError: pass
+            time.sleep(.05)
+        try: at = self.js("return location.href+' player:'+!!window.T+' '+document.readyState+' '+document.querySelector('#app')?.innerText.slice(0,80)+' waiting for: '+[...document.querySelectorAll('link[href],script[src]')].map(e=>e.href||e.src).filter(u=>!performance.getEntriesByName(u).length).slice(0,4)", 5)
+        except Exception as e: at = str(e)
+        raise RuntimeError("page never loaded: " + at)
+    def reload(self): self.do("Page.reload"); time.sleep(.3); self.ready()
+    def shot(self, name):
+        if name in self.seen: return
+        self.seen.add(name)
+        data = self.do("Page.captureScreenshot", format="jpeg", quality=70)["data"]
+        (SHOTS / f"{self.run.name}-{self.seat or 'page'}-{name}.jpg").write_bytes(base64.b64decode(data))
+
+
+class Run:
+    """One game or page tour, with its own storage so games can't mix."""
+    def __init__(self, name, c, base, speed): self.name, self.c, self.base, self.speed, self.start, self.errors, self.info, self.ctx = name, c, base, speed, int(time.time() * 1000), [], "", c.send("Target.createBrowserContext")["browserContextId"]
+    def watch(self, tabs, done, on=lambda t: None, limit=150, stuck=9):
+        """Follow a game until every tab reaches one of the done screens. A screen that stops changing is a problem."""
+        last, end, begin = {}, time.time() + limit, time.time()
+        while time.time() < end:
+            on(time.time() - begin); states = {}
+            for t in tabs:
+                st = t.js("return T.state()"); ph = st.split("|")[0]; states[t] = ph
+                if ph not in t.seen: t.shot(ph)
+                if last.get(t, ("",))[0] != st: last[t] = (st, time.time())
+                elif ph not in done and time.time() - last[t][1] > stuck: t.shot("stuck"); raise RuntimeError(f"{t.seat} stuck on '{ph}'")
+            if all(p in done for p in states.values()): return
+            time.sleep(.12)
+        raise RuntimeError("game took too long: " + ", ".join(states.values()))
+
+
+ROOM = "const k=Object.keys(localStorage).find(k=>k.startsWith('club:rooms/')),s=JSON.parse(localStorage[k]);"
+def auction(r, seats, on=None, leaver=None, fixed=False, results=True):
+    """seats: [(id, list, mode, size)]"""
+    tabs = []
+    for i, (seat, who, mode, size) in enumerate(seats):
+        t = Tab(r, seat, size, fixed=fixed); tabs.append(t); t.go("draft" if not i else "room-" + code)
+        if not i: t.js("await T.tap('Draft with friends');await T.until(()=>/^#room-/.test(location.hash))"); code = t.js("return location.hash.slice(6)")
+        t.js(f"await T.tap('{who}');T.mode='{mode}'"); t.shot("lobby")
+    tabs[0].js("await T.tap('Start the auction')")
+    r.watch(tabs, ("vote",), (lambda s: on(tabs, s)) if on else lambda s: None)
+    tabs = [t for t in tabs if t is not leaver]
+    # The finished game has to add up, whatever anyone clicked
+    out = tabs[0].js(ROOM + """const A=await import('/js/auction.js'),g=A.read(s,Date.now()),bad=[];if(g.phase!=='over')bad.push('not over: '+g.phase);
+      for(const u of g.order){const b=g.builds[u];if(b.length!==8||new Set(b.map(p=>p.slot)).size!==8)bad.push(u+' has '+b.length+' shows');if(g.money[u]<0)bad.push(u+' overspent');for(let c=0;c<8;c++)if(g.log.filter(l=>l.cat===c&&l.uid===u).length!==1)bad.push(u+' round '+c)}
+      return{bad,rule:g.rule,money:g.order.map(u=>u+' $'+g.money[u]),log:g.log.map(l=>[l.uid,l.id,l.c,g.builds[l.uid].find(p=>p.id===l.id).slot].join()),scores:g.order.map(u=>+A.scoreBuild(g,u).total.toFixed(2)),bids:g.log.reduce((n,l)=>n+l.bids.length,0),mystery:g.log.filter(l=>l.hidden).length}""")
+    for b in out["bad"]: r.errors.append(("", "result: " + b))
+    r.info = f"{out['rule']}, {out['bids']} bids, {out['mystery']} mystery picks, left {' '.join(out['money'])}"
+    if results:
+        host = next((t for t in tabs if t.js("return !!T.B('Reveal')")), None)
+        if not host: raise RuntimeError("nobody can reveal the winner")
+        for t in tabs: t.shot("vote")
+        host.js("await T.tap('Reveal')"); r.watch(tabs, ("results",)); tabs[0].js("await testReal(1300)")
+        for t in tabs: t.seen.discard("results"); t.shot("results")
+        t = tabs[0]; t.js("T.mode='off'"); t.go("gallery"); t.shot("gallery")
+        if t.js("return document.querySelectorAll('#app img').length") < 8: r.errors.append(("", "gallery is missing the builds"))
+    return out
+
+
+def bids(r):  # two normal players; one refreshes twice mid-game
+    done = set()
+    def on(tabs, s):
+        for i, at in enumerate((12, 30)):
+            if s * r.speed / 8 > at and i not in done: done.add(i); tabs[1].reload()
+    auction(r, [("a", "yMarsss", "normal", DESK), ("b", "sgout", "normal", PHONE)], on)
+def nobids(r): auction(r, [("a", "JomDom", "low", PHONE), ("b", "yMarsss", "low", DESK)])  # every round a tie at nothing
+def odd(r): auction(r, [("a", "sgout", "rich", PHONE), ("b", "JomDom", "sleep", DESK), ("c", "yMarsss", "mystery", PHONE)])  # broke, asleep, gambler
+def leaves(r):  # the host closes the page mid-game
+    gone = []
+    def on(tabs, s):
+        if s * r.speed / 8 > 20 and not gone: gone.append(tabs.pop(0)); gone[0].do("Page.navigate", url="about:blank")
+    auction(r, [("a", "yMarsss", "normal", DESK), ("b", "sgout", "normal", PHONE), ("c", "JomDom", "normal", DESK)], on)
+def solo(r):
+    for seat, size, n in (("a", DESK, 10), ("b", PHONE, 6)):
+        t = Tab(r, seat, size); t.go("draft"); t.js(f"await T.tap('Draft alone');await T.tap('{'sgout' if n == 6 else 'yMarsss'}');await T.tap('Random theme');await T.tap('{n} slots');T.mode='normal'")
+        t.shot("lobby"); t.js("const g=T.$('#app .go:not(:disabled)');if(!g)throw Error('no start button');g.click()")
+        for _ in range(400):
+            ph = t.js("return T.phase()"); t.shot(ph)
+            if t.js("return !!T.$('.total')"): break
+            time.sleep(.05)
+        else: raise RuntimeError("solo draft never finished")
+        t.js("await testReal(1200)"); t.shot("solo-done")
+def songs(r):
+    a, b = Tab(r, "a", DESK), Tab(r, "b", PHONE, block=("*deezer*",)); a.go("songs"); a.shot("home")  # b can't reach the clips and gets hints
+    a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); b.go("room-" + a.js("return location.hash.slice(6)"))
+    b.js("await T.tap('sgout')"); a.js("T.mode='normal'"); b.js("T.mode='normal'"); a.js("await T.tap('Start')")
+    r.watch([a, b], ("results",))
+    if b.js("return T.log.filter(x=>x==='answer').length") < 9: r.errors.append(("b", "couldn't answer the songs"))
+def pages(r):
+    for seat, size, calm in (("a", DESK, False), ("b", PHONE, False), ("c", DESK, True)):
+        t = Tab(r, seat, size, calm, speed=1)
+        for p in ("home", "stats", "stats-yMarsss", "versus", "versus-yMarsss--sgout", "draft", "songs", "gallery", "room-ZZZZ"):
+            if p == "gallery" and not calm:  # a build saved by the version before galaxy cards
+                t.js("""const A=await import('/js/auction.js'),{DB}=await import('/js/core.js'),ids=Object.keys(DB.anime).filter(i=>DB.anime[i].ch?.length>1).slice(0,8);
+                  localStorage['club:gallery']=JSON.stringify({OLD1:{name:"yMarsss's anime",by:'yMarsss',color:'#2347ff',theme:'auction',genre:Object.keys(A.GENRES)[0],title:'A test build',final:90.1,won:true,at:1,
+                    picks:A.SLOTS.map(([slot],i)=>({slot,id:+ids[i],c:i+1,...(slot==='lead'?{ch:[0,1]}:{}),...(i===1?{sp:{kind:'flop',owner:'sgout',score:1}}:i===2?{sp:{kind:'signature',owner:'sgout'}}:{})}))}})""")
+            t.go(p); t.js("await testReal(150)"); t.shot("page-" + p)
+            if len(t.js("return T.$('#app').innerText")) < 40: r.errors.append((seat, "empty page: " + p))
+        if calm:  # reduced motion: nothing may move, and no full-screen reveal
+            n = t.js("location.hash='#draft';await T.W(300);const m=await import('/js/stage.js');m.takeover({ten:'x'},Object.keys((await import('/js/core.js')).DB.anime)[0]);return document.getAnimations().length+(T.$('.nova')?100:0)")
+            if n: r.errors.append((seat, "something moves with reduced motion"))
+def update(r):  # a new version comes out while the site is open
+    t = Tab(r, "a"); t.go("draft")
+    new = """window.old=1;const f=window.fetch;window.asks=0;window.fetch=(u,x)=>String(u).startsWith(location.pathname+'?')?(window.asks++,Promise.resolve(new Response('<meta name="build" content="fffffff111">'))):f(u,x);await T.W(21000);"""
+    old = "return window.old===1"
+    t.js(new + "location.hash='#stats'"); time.sleep(1); t.ready()
+    if t.js(old): r.errors.append(("", "didn't move to the new version"))
+    if t.js("return location.hash") != "#stats": r.errors.append(("", "lost its place when updating"))
+    t.js(new + "location.hash='#draft'"); time.sleep(1)
+    if not t.js(old): r.errors.append(("", "refreshes again and again"))
+    t.js("sessionStorage.removeItem('club-build');await T.tap('Draft alone');await T.until(()=>/^#room/.test(location.hash));await T.W(21000);window.asks=0;document.dispatchEvent(new Event('visibilitychange'))"); time.sleep(1)
+    if not t.js(old) or t.js("return window.asks"): r.errors.append(("", "refreshed in the middle of a game"))
+def cards(r):  # every special card, side by side
+    for seat, size in (("a", DESK), ("b", PHONE)):
+        t = Tab(r, seat, size, speed=1); t.go("draft")
+        t.js("""const {DB}=await import('/js/core.js'),{face}=await import('/js/stage.js'),find=t=>+Object.keys(DB.anime).find(i=>DB.anime[i].t===t),d=document.createElement('section');d.className='round';d.style='padding:44px 20px;background:#ffd60a;--ink:#121216';
+          const K=[['86 Eighty-Six',{kind:'signature',owner:'JomDom',ten:'JomDom'}],['AHO-GIRL',{kind:'flop',owner:'JomDom',score:2}],['Princess Mononoke',{kind:'big'}],['Horimiya',{kind:'signature',owner:'JomDom'}],['Spy x Family',{kind:'shared',by:['yMarsss','sgout']}],['Hyouka',{kind:''}]],w=document.createElement('div');w.className='lots small-lots';w.style='--k:6';
+          for(const [t,s] of K){const x=document.createElement('div');x.append(face({rule:'none',lists:['yMarsss','sgout','JomDom']},find(t),s,'sgout'));w.append(x)}d.append(w);T.$('#app').replaceChildren(d);scrollTo(0,0);await testReal(1500)"""); t.shot("all")
+def balance(part):
+    def f(r):
+        t = Tab(r, "", speed=1); t.go("draft")
+        if part < 3:
+            o = t.js(f"const S=await import('/tools/test/sim.js'),A=await import('/js/auction.js'),o={{}};for(const k of ['none',...Object.keys(A.RULES)].filter((_,i)=>i%3==={part})){{let d=S.duel('never','naive',60,k);if(d>=45)d=S.duel('never','naive',400,k);o[k]=[S.run(60,k,['even','naive','fighter']),d]}}return o", 170)
+            for k, (x, never) in o.items():
+                if x["badN"]: r.errors.append((k, "broken guarantee: " + x["bad"]))
+                if never >= 55: r.errors.append((k, f"never bidding wins {never}%"))
+            r.info = "; ".join(f"{k} {x['p']}" for k, (x, _) in o.items())
+        else:
+            o = t.js("const S=await import('/tools/test/sim.js');return[S.fair(150),S.duel('pusher','even',100),S.duel('never','even',100)]", 170)
+            r.info = ", ".join(f"{k} {v}%" for k, v in o[0].items()) + f"; pushing the price up wins {o[1]}%, never bidding {o[2]}%"
+            if o[1] > 65: r.errors.append(("", f"pushing the price up wins {o[1]}%"))
+    return f
+
+ALL = {"odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}}
+
+
+def clock(c, base):
+    """The same fixed choices at normal speed and sped up have to end the same way."""
+    def one(speed):
+        r = Run(f"clock{speed}", c, base, speed)
+        return auction(r, [("a", "yMarsss", "script", DESK), ("b", "sgout", "script", DESK)], fixed=True, results=False) if speed > 1 else slow(r)
+    def slow(r):
+        w = r.watch; r.watch = lambda t, d, on, **k: w(t, d, on, limit=900, stuck=60)
+        return auction(r, [("a", "yMarsss", "script", DESK), ("b", "sgout", "script", DESK)], fixed=True, results=False)
+    with cf.ThreadPoolExecutor() as ex: a, b = ex.map(one, (1, 8))
+    print("same" if (a["log"], a["scores"]) == (b["log"], b["scores"]) else "DIFFERENT", json.dumps([a, b])[:3000])
+
+
+def sheet(c, base):
+    pics = sorted(p.name for p in SHOTS.glob("*.jpg"))
+    (SHOTS / "sheet.html").write_text("<body style='margin:8px;background:#222;color:#fff;font:12px sans-serif;display:flex;flex-wrap:wrap;gap:8px'>" + "".join(f"<div>{p[:-4]}<br><img src='{p}' style='height:210px'></div>" for p in pics), "utf-8")
+    r = Run("sheet", c, base, 1); t = Tab(r, "", (1800, 1000))
+    t.do("Page.navigate", url=base + "/tools/.cache/shots/sheet.html"); time.sleep(1.5)
+    t.do("Emulation.setDeviceMetricsOverride", width=1800, height=int(t.js("return document.body.scrollHeight")) + 16, deviceScaleFactor=1, mobile=False)
+    (SHOTS / "sheet.png").write_bytes(base64.b64decode(t.do("Page.captureScreenshot", format="png")["data"]))
+
+
+def main(only=None, speed=8, compare=False, workers=6):
+    t0 = time.time(); shutil.rmtree(SHOTS, ignore_errors=True); SHOTS.mkdir(parents=True)
+    srv = Server(("127.0.0.1", 0), functools.partial(Site, directory=str(ROOT))); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base, c, failed = f"http://localhost:{srv.server_port}", Chrome(), 0
+    try:
+        if compare: clock(c, base); return 0
+        def one(name):
+            t, r = time.time(), Run(name, c, base, speed)
+            try: ALL[name](r)
+            except Exception as e: r.errors.append(("", str(e)))
+            try: c.send("Target.disposeBrowserContext", browserContextId=r.ctx)
+            except Exception: pass
+            return r, time.time() - t
+        with cf.ThreadPoolExecutor(workers) as ex:
+            for f in cf.as_completed([ex.submit(one, n) for n in ALL if not only or n in only]):
+                r, s = f.result(); bad = list(dict.fromkeys(r.errors)); failed += bool(bad)
+                print(f"{'FAIL' if bad else 'ok  '} {r.name:9} {s:5.0f}s  {r.info}", flush=True)
+                for seat, e in bad[:12]: print(f"       {seat}: {e}" if seat else f"       {e}", flush=True)
+        sheet(c, base)
+    finally:
+        c.close(); srv.shutdown()
+    print(f"{'PROBLEMS in ' + str(failed) if failed else 'All good'}, {time.time() - t0:.0f} seconds. Screenshots: tools/.cache/shots/sheet.png")
+    return failed
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--only", help="names, separated by commas: " + ", ".join(ALL)); p.add_argument("--speed", type=float, default=8); p.add_argument("--clock", action="store_true", help="compare one game at normal speed and sped up (about 7 minutes)")
+    a = p.parse_args()
+    if not CHROME: sys.exit("Chrome isn't installed. Set CHROME to its path.")
+    sys.exit(1 if main(a.only and a.only.split(","), a.speed, a.clock) else 0)

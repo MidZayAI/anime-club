@@ -97,7 +97,10 @@ def main():
     out.mkdir(exist_ok=True)
     dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
     (out / "people.json").write_text(json.dumps({"updated": time.strftime("%Y-%m-%d"), "people": people}, separators=(",", ":")), "utf-8")
-    (out / "anime.json").write_text("{\n" + ",\n".join(f'"{i}":{dump(anime[i])}' for i in ids) + "\n}\n", "utf-8")
+    # Characters are most of the data and only the drafts use them, so they load separately
+    cast = {i: anime[i].pop("ch") for i in ids if "ch" in anime[i]}
+    for name, rows in (("anime", {i: anime[i] for i in ids}), ("cast", cast)):
+        (out / f"{name}.json").write_text("{\n" + ",\n".join(f'"{i}":{dump(v)}' for i, v in rows.items()) + "\n}\n", "utf-8")
     print(f"{found} of {len(ids)} shows have AniList details")
 
 

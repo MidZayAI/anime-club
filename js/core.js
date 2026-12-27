@@ -1,12 +1,15 @@
 // Shared helpers and the loaded data.
-export const DB={anime:{},people:[],songs:[],scores:{},signatures:{},byTitle:{},updated:""};
-export async function load(){
-  const get=f=>fetch("data/"+f,{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error(f);if(f==="people.json")DB.stamp=r.headers.get("last-modified");return r.json()});
-  const [people,anime,songs,scores,signatures]=await Promise.all([get("people.json"),get("anime.json"),get("songs.json").catch(()=>[]),get("scores.json"),get("signatures.json").catch(()=>({}))]);
-  for(const id in anime)anime[id].id=+id;
-  DB.anime=anime;DB.songs=songs;DB.scores=scores;DB.signatures=signatures;DB.byTitle={};for(const id in anime)DB.byTitle[anime[id].t]??=anime[id];DB.updated=people.updated;
-  DB.people=people.people.map(p=>({...p,on:onColor(p.color),rows:p.list.map(([id,status,score,eps])=>({a:anime[id],status,score,eps})).filter(r=>r.a)}));
-}
+export const DB={anime:{},people:[],songs:[],scores:{},signatures:{},byTitle:{},updated:"",ready:false};
+// index.html lists a fingerprint for every file, so a changed file gets a new address and an unchanged one comes from the browser's own copy.
+const get=(f,x)=>{const v=window.FILES?.[f];return fetch("data/"+f+(v?"?v="+v:""),{cache:v?"default":"no-cache",...x}).then(r=>{if(!r.ok)throw Error(f);return r.json()})};
+// First what every page needs, then the rest while the first page is already showing.
+let first=null,rest=null;
+export const load=()=>first??=Promise.all([get("people.json"),get("anime.json"),get("scores.json"),get("signatures.json").catch(()=>({}))]).then(([people,anime,scores,signatures])=>{
+  DB.byTitle={};for(const id in anime){anime[id].id=+id;DB.byTitle[anime[id].t]??=anime[id]}
+  DB.anime=anime;DB.scores=scores;DB.signatures=signatures;DB.updated=people.updated;
+  DB.people=people.people.map(p=>({...p,on:onColor(p.color),rows:p.list.map(([id,status,score,eps])=>({a:anime[id],status,score,eps})).filter(r=>r.a)}))});
+// Characters and songs, for rooms, the song game and the Gallery.
+export const loadRest=()=>rest??=Promise.all([get("cast.json"),get("songs.json").catch(()=>[]),load()]).then(([cast,songs])=>{for(const id in cast)if(DB.anime[id])DB.anime[id].ch=cast[id];DB.songs=songs;DB.ready=true}).catch(e=>{rest=null;throw e});
 export const WATCHING=1,DONE=2,HOLD=3,DROPPED=4,PLAN=6;
 export const person=u=>DB.people.find(p=>p.user===u);
 
@@ -38,9 +41,9 @@ export function shuffle(a,r=Math.random){a=a.slice();for(let i=a.length-1;i>0;i-
 export const avg=l=>l.length?l.reduce((s,x)=>s+x,0)/l.length:0;
 export const num=n=>Math.round(n).toLocaleString("en-US");
 export const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-// Everyone in a room needs the same data. True when the site was updated after this page loaded; asks once per update, so it can't loop.
+// Is a newer version of the site out? Says yes once per version, so refreshing can't loop.
 export async function isOld(){
-  try{const r=await fetch("data/people.json",{method:"HEAD",cache:"no-store"}),now=r.ok&&r.headers.get("last-modified");
-    if(!now||!DB.stamp||now===DB.stamp||sessionStorage.getItem("club-stamp")===now)return false;
-    sessionStorage.setItem("club-stamp",now);return true}catch{return false}
+  try{const mine=document.querySelector("meta[name=build]")?.content,r=await fetch(location.pathname+"?"+Date.now(),{cache:"no-store"}),now=r.ok&&(await r.text()).match(/name="build" content="(\w+)"/)?.[1];
+    if(!mine||!now||now===mine||sessionStorage.getItem("club-build")===now)return false;
+    sessionStorage.setItem("club-build",now);return true}catch{return false}
 }

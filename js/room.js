@@ -23,9 +23,10 @@ function localBackend(){
         for(const p in map)plant(t,inner(p),map[p]);store.set(k,t)});bus.postMessage(k);tell(k)},
     leave(path){const off=()=>{const k=key(path),t=store.get(k,null);if(t){plant(t,inner(path),false);store.set(k,t);bus.postMessage(k)}};addEventListener("pagehide",off);return()=>{removeEventListener("pagehide",off);off()}}};
 }
+const at="https://www.gstatic.com/firebasejs/11.1.0/firebase-",parts=()=>Promise.all(["app.js","auth.js","database.js"].map(f=>import(at+f)));
+export const warm=()=>{if(online)parts().catch(()=>{})}; // fetch the online code early, so starting a room is quick
 async function fireBackend(){
-  const at="https://www.gstatic.com/firebasejs/11.1.0/firebase-";
-  const [{initializeApp},{getAuth,signInAnonymously},d]=await Promise.all([import(at+"app.js"),import(at+"auth.js"),import(at+"database.js")]);
+  const [{initializeApp},{getAuth,signInAnonymously},d]=await parts();
   const app=initializeApp(firebaseConfig),{user}=await signInAnonymously(getAuth(app)),db=d.getDatabase(app);
   let skew=0;d.onValue(d.ref(db,".info/serverTimeOffset"),s=>skew=s.val()||0);
   return{uid:user.uid,now:()=>Date.now()+skew,stamp:()=>d.serverTimestamp(),

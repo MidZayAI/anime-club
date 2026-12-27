@@ -1,17 +1,23 @@
 # Anime club
 
 Stats, an anime draft and song rooms for a group of friends, built from their public MyAnimeList lists.
-Plain HTML, CSS and JavaScript with no build step.
+Plain HTML, CSS and JavaScript.
 
 ## Preview
 `python tools/serve.py`, then open http://127.0.0.1:8123
+
+## Check and publish
+- `python -X utf8 tools/check.py` plays the whole site in about 80 seconds: auctions with two and three players, solo, a song room, every page on desktop and phone sizes, and the balance simulations. It needs Chrome. Games run 8 times faster and stay on this computer. Screenshots land in `tools/.cache/shots`. `--only odd,solo` runs just those, and `--clock` confirms that fast games end like normal ones.
+- `python -X utf8 tools/publish.py "What changed"` runs the check, publishes, and waits until it's live.
+- `index.html` lists a fingerprint for each file, written by `publish.py`. Without a fresh one, browsers keep old files, so publish that way even for small edits. Open pages move to a new version when someone changes page or comes back to the tab, never during a game.
+- Local games don't test `database.rules.json`. After changing what rooms save, play one game online.
 
 ## Update lists or add a friend
 1. Ask them first: their scores and drops become public here.
 2. Add their username and a color to `friends.json`.
 3. Run `python tools/update.py` (about 2 minutes), then `python -X utf8 tools/reviews.py` (about 6 minutes the first time).
 4. For songs, add openings and endings to `tools/extra_songs.json` and run `python -X utf8 tools/songs.py extra`. Each one is kept only if Wikipedia and Deezer agree with it.
-5. Commit the changed files in `data/`.
+5. Publish as above.
 
 ## Online rooms (Firebase)
 Already set up: project `anime-club-6a43c` on the free plan, with the config in `js/config.js`. After editing `database.rules.json`, paste it into the database's Rules tab and publish, or the change does nothing.
