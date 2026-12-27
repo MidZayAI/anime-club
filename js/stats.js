@@ -1,4 +1,4 @@
-import {DB,DONE,DROPPED,avg,block,cover,favorites,h,num,paint,person,tone} from "./core.js";
+import {DB,DONE,DROPPED,avg,block,cover,favorites,h,num,paint,person,pic,tone} from "./core.js";
 import {count as countUp,recap,versusRecap} from "./recap.js";
 
 const AUDIENCE=new Set(["Shounen","Seinen","Shoujo","Josei","Kids","Award Winning"]);
@@ -45,16 +45,18 @@ export function awards(all){
 }
 
 const bars=(rows,max,label)=>rows.map(r=>h("div.bar",{},h("span",{},r.k),h("i",{"data-in":"growx",style:`width:${Math.max(2,r.v/max*100)}%`}),h("span",{},label(r))));
-const chip=(p,score)=>h("span.chip",{style:paint(p.color),title:p.user},score);
+// Two scores side by side: the higher one stands out. Names sit above the column, or under each number when named.
+const duel=(x,y,names)=>h("span.vs"+(names?".named":""),{},[[x,y],[y,x]].map(([a,b],i)=>h("span"+(a<b?".low":""),{},h("b",{},a),names&&h("small",{},names[i].user))));
 export const who=p=>h("span",{style:paint(p.color)},h("span.dot"),p.user);
 const evenly=(l,n)=>l.length>n?l.slice(0,l.length-l.length%n):l; // whole rows only
 
 export function homePage(){
   const all=DB.people.map(profile);
   const side=s=>h("a.side",{href:"#stats-"+s.p.user,style:paint(s.p.color)},h("div",{},h("b",{},s.p.user),h("div.huge",{},countUp(s.hours)),h("p.kick",{},`hours of anime across ${num(s.eps)} episodes`)),
-    h("div.fan",{},favorites(s.rated,4).map((r,i)=>h("img",{src:r.a.c,alt:r.a.t,"data-in":i%2?"right":"left"}))));
+    h("div.fan",{},favorites(s.rated,4).map((r,i)=>h("span.pic",{"data-in":i%2?"right":"left"},h("img",{src:r.a.c,alt:""})))));
   const reel=favorites(DB.people.flatMap(p=>p.rows.filter(r=>r.score)),36),row=l=>h("div",{},l.map(r=>h("img",{src:r.a.c,alt:"",loading:"lazy"})));
-  return[h("section.duo",{},all.map(side),all.length===2&&h("a.badge",{href:"#versus"},versus(all[0].p,all[1].p).match+"% taste match")),
+  const pairs=DB.people.flatMap((p,i)=>DB.people.slice(i+1).map(q=>({p,q,n:versus(p,q).match}))).sort((a,b)=>b.n-a.n),top=pairs[0];
+  return[h("section.duo",{style:`--n:${all.length}`},all.map(side),top&&h("a.badge",{href:`#versus-${top.p.user}--${top.q.user}`},all.length===2?`${top.n}% taste match`:`Closest match: ${top.p.user} and ${top.q.user}, ${top.n}%`)),
     h("section.block.reel",{...tone("cream"),"data-drift":"","aria-hidden":"true"},row(reel.slice(0,18)),row(reel.slice(18))),
     h("section.doors",{},[["#draft","Anime draft","Build the perfect anime out of shows you've finished. Race your friends for picks, or chase your best score alone.","yellow"],["#songs","Song rooms","Hear the clip, name the anime. Only songs from shows your group has finished.","green"],["#gallery","Gallery","Every anime your group has built.","pink"]]
       .map(([href,t,d,c])=>h("a.block.door",{href,...tone(c)},h("h2",{"data-in":""},t),h("p",{},d)))),
@@ -62,7 +64,7 @@ export function homePage(){
 }
 export function statsPage(user){
   const p=person(user)||DB.people[0],s=profile(p),maxG=s.genres[0]?.n||1,other=p.color==="#ff4d5e"?"cobalt":"coral";
-  const take=t=>h("div.fight",{"data-in":""},h("img",{src:t.a.c,alt:"",loading:"lazy"}),h("div",{},h("h3",{},t.a.t),h("p.mute.small",{},`MyAnimeList says ${t.a.m.toFixed(1)}`)),chip(p,t.score));
+  const take=t=>h("div.fight",{"data-in":""},pic(t.a),h("div",{},h("h3",{},t.a.t),h("p.mute.small",{},`MyAnimeList says ${t.a.m.toFixed(1)}`)),h("b.solo",{},t.score));
   const part=(t,...kids)=>h("div",{},h("h2.title",{"data-in":""},t),...kids);
   const switcher=h("div.row",{},DB.people.map(q=>h("a.btn",{href:"#stats-"+q.user,"aria-current":q===p?"page":null},q.user)));
   const first=block("cream",h("h2.title",{"data-in":""},"All the details"),h("div.g4.figs",{},[[num(s.done.length),"finished"],[num(s.eps),"episodes"],[s.mean.toFixed(2),"average score"],[Math.round(s.dropRate*100)+"%","dropped"]].map(([b,t])=>h("div.card-l",{"data-in":"pop"},h("b",{},b),t))));first.id="details";
@@ -78,11 +80,10 @@ export function versusPage(a,b){
   const P=DB.people,p=person(a)||P[0],q=person(b)||P.find(x=>x!==p);
   if(!q)return block("yellow",h("h1",{},"Versus needs two people"));
   const v=versus(p,q),pick=(cur,other,left)=>h("select",{"aria-label":left?"First person":"Second person",style:"width:auto",onchange:e=>location.hash=left?`versus-${e.target.value}--${other.user}`:`versus-${other.user}--${e.target.value}`},P.filter(x=>x!==other).map(x=>{const o=h("option",{value:x.user},x.user);o.selected=x===cur;return o}));
-  const pair=z=>h("span.vs",{},chip(p,z.x.score),chip(q,z.y.score));
   const recs=(to,l)=>h("div",{},h("h2.title",{"data-in":""},`${to.user} should watch`),h("div.covers",{},evenly(l,3).map(r=>cover(r.a,h("span.mute",{},`rated ${r.score}`)))));
   const first=block("cream",h("h2",{"data-in":""},"All the details"),h("p.lead",{},`The match is based on how closely your scores rise and fall together across ${v.both.length} entries you both rated. You've both finished ${v.done}.`),h("p.row",{style:"margin-top:16px;gap:20px;font-weight:600"},who(p),who(q)));first.id="details";
   return[versusRecap(v,p,q,P.length>2&&[pick(p,q,true),pick(q,p,false)]),first,
-    v.fights[0]&&block("yellow",h("h2.title",{"data-in":""},"Biggest fights"),h("div.g2.wide",{style:"row-gap:0"},evenly(v.fights,2).map(z=>h("div.fight",{"data-in":""},h("img",{src:z.a.c,alt:"",loading:"lazy"}),h("h3",{},z.a.t),pair(z))))),
-    v.loves[0]&&block("green",h("h2.title",{"data-in":""},"You both love"),h("div.covers.six",{},evenly(v.loves,6).map(z=>cover(z.a,pair(z))))),
+    v.fights[0]&&block("yellow",h("h2.title",{"data-in":""},"Biggest fights"),h("div.g2.wide.fights",{},[0,1].map(i=>{const l=evenly(v.fights,2),n=l.length/2;return h("div",{},h("div.names",{"aria-hidden":"true"},h("span",{},p.user),h("span",{},q.user)),l.slice(i*n,i*n+n).map(z=>h("div.fight",{"data-in":""},pic(z.a),h("h3",{},z.a.t),duel(z.x.score,z.y.score))))}))),
+    v.loves[0]&&block("green",h("h2.title",{"data-in":""},"You both love"),h("div.covers.six",{},evenly(v.loves,6).map(z=>cover(z.a,duel(z.x.score,z.y.score,[p,q]))))),
     block("pink",h("div.g2.wide",{},recs(p,v.forP),recs(q,v.forQ)))];
 }

@@ -1,11 +1,11 @@
 // The scrolling recap at the top of the stats and versus pages. The numbers come from profile() and versus() in stats.js.
-import {favorites,h,num,tone} from "./core.js";
+import {favorites,h,num,pic,tone} from "./core.js";
 import {sfx} from "./sound.js";
 import {calm} from "./motion.js";
 
 const art=a=>a.l||a.c;
 export const count=(n,dec=0,attrs={})=>h("span",{"data-count":n.toFixed(dec),...attrs},n.toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec}));
-const img=(a,where)=>h("img",{src:art(a),alt:a.t,"data-in":where||"pop"});
+const img=(a,where)=>pic(a,{src:art(a),where:where||"pop",lazy:false});
 const trio=rows=>h("div.trio",{},rows.map(r=>img(r.a)));
 const scene=(color,shape,...kids)=>h("section.scene.block",tone(color),shape&&h("div.shape."+shape),h("div.wrap",{},...kids));
 const jump=()=>document.getElementById("details")?.scrollIntoView({behavior:calm()?"auto":"smooth"});
@@ -45,7 +45,7 @@ function summary(s){
   const W=1080,H=1350,c=h("canvas.sum",{width:W,height:H,role:"img","data-in":"pop","aria-label":`${s.p.user}: ${num(s.hours)} hours, ${num(s.done.length)} finished, ${s.mean.toFixed(1)} average score`});
   const x=c.getContext("2d"),ink="#121216",fav=favorites(s.rated,4);
   const fit=(t,size,max,face="Unbounded")=>{do x.font=`800 ${size}px ${face},sans-serif`;while(x.measureText(t).width>max&&(size-=2)>18)};
-  const pic=a=>new Promise(ok=>{const i=new Image();i.crossOrigin="anonymous";i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=art(a)+"?card"});
+  const load=a=>new Promise(ok=>{const i=new Image();i.crossOrigin="anonymous";i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=art(a)+"?card"});
   const draw=pics=>{
     x.fillStyle="#ffd60a";x.fillRect(0,0,W,H);x.save();x.translate(W/2,430);x.fillStyle="#ff8a3d";for(let i=0;i<18;i++){x.rotate(Math.PI/9);x.beginPath();x.moveTo(0,0);x.lineTo(1400,-122);x.lineTo(1400,122);x.fill()}x.restore();
     x.textBaseline="alphabetic";x.fillStyle=ink;fit(s.p.user,92,W-120);x.fillText(s.p.user,60,140);
@@ -55,7 +55,7 @@ function summary(s){
     [["Finished",num(s.done.length)],["Average score",s.mean.toFixed(1)],["Loves",s.best?.k||"-"],["Favorite studio",s.studios[0]?.k||"-"],["Best decade",s.decade?.k||"-"],["Perfect 10s",String(s.tens.length)]].forEach(([k,v],i)=>{const X=92+(i%2)*460,Y=920+Math.floor(i/2)*124;x.font="600 30px Figtree,sans-serif";x.fillText(k,X,Y);fit(v,44,420);x.fillText(v,X,Y+52)});
     x.font="800 26px Figtree,sans-serif";x.textAlign="right";x.fillText("Anime club",W-84,640);x.textAlign="left"};
   draw([]);
-  Promise.all([Promise.all(fav.map(r=>pic(r.a))),document.fonts.load("800 40px Unbounded"),document.fonts.load("800 40px Figtree"),document.fonts.load("600 30px Figtree")].map(p=>p.catch(()=>[]))).then(([pics])=>draw(pics));
+  Promise.all([Promise.all(fav.map(r=>load(r.a))),document.fonts.load("800 40px Unbounded"),document.fonts.load("800 40px Figtree"),document.fonts.load("600 30px Figtree")].map(p=>p.catch(()=>[]))).then(([pics])=>draw(pics));
   const b=h("button.go",{onclick:()=>{try{c.toBlob(f=>{if(!f)return b.textContent="Couldn't save the picture";const a=h("a",{href:URL.createObjectURL(f),download:`${s.p.user}-anime-recap.png`});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);b.textContent="Saved";sfx.right()},"image/png")}catch{b.textContent="Couldn't save the picture"}}},"Save as picture");
   return h("div.stack.center",{},c,h("div.row",{},b,h("button",{onclick:jump},"See all the details")));
 }

@@ -1,6 +1,6 @@
-import {DB,DONE,block,h,num,paint,person,rng,shuffle,store,tone} from "./core.js";
+import {DB,DONE,block,h,num,paint,person,rng,shuffle,store,tone,pic} from "./core.js";
 import {createRoom,invite,joinForm,seatColor} from "./room.js";
-import {list} from "./draft.js";
+import {list} from "./market.js";
 import {quietWhen,sfx} from "./sound.js";
 import {confetti} from "./motion.js";
 
@@ -78,7 +78,7 @@ export function songRoom(room,later){
     if(!ui.over){ui.over=true;hush();setTimeout(()=>{won?(sfx.win(),confetti()):sfx.lose()},350)}
     return[block(won?"yellow":"coral",h("div.stack.center",{},h("h1",{"data-in":"pop"},room.solo?(won?"You got them!":"So close"):`${top.p.name} takes it`),h("div",{},h("div.big",{},h("span",{"data-count":(room.solo?you:top).pts,"data-tick":"","data-wait":300},num((room.solo?you:top).pts))),h("p.kick",{},room.solo?`points, with ${you.right} of ${qs.length} right`:"points"))),
         h("div",{style:"max-width:640px;margin:28px auto 0;display:grid;gap:16px"},track(),!room.solo&&board,h("div.row.center",{},host&&h("button.go",{onclick:async()=>{const c=await createRoom("songs",{level:meta.level,rounds:meta.rounds},room.solo);if(!room.solo)room.put({"meta/next":c})}},"Play again"),h("a.btn",{href:"#songs"},"Leave")))),
-      block("cream",h("h2.title",{},"Every song"),h("div.g2.wide",{style:"row-gap:0"},qs.map((q,i)=>{const x=songOf(q),a=mineAt(i);return h("div.fight",{"data-in":""},h("img",{src:DB.anime[x.id].c,alt:"",loading:"lazy"}),h("div",{},h("h3",{},x.n),h("p.small.mute",{},`${x.by}. ${DB.anime[x.id].t}, ${x.k==="OP"?"opening":"ending"}. `,youtube(x))),h("span.row",{},h("span",{"aria-label":a?.ok?"Right":"Wrong"},a?.ok?"✓":"✗"),h("button",{"data-quiet":"","aria-label":"Play "+x.n,onclick:e=>{const b=e.currentTarget;play(x.dz,30).catch(()=>b.textContent="No clip")}},"Play")))})))];
+      block("cream",h("h2.title",{},"Every song"),h("div.g2.wide",{style:"row-gap:0"},qs.map((q,i)=>{const x=songOf(q),a=mineAt(i);return h("div.fight",{"data-in":""},pic(DB.anime[x.id]),h("div",{},h("h3",{},x.n),h("p.small.mute",{},`${x.by}. ${DB.anime[x.id].t}, ${x.k==="OP"?"opening":"ending"}. `,youtube(x))),h("span.row",{},h("span",{"aria-label":a?.ok?"Right":"Wrong"},a?.ok?"✓":"✗"),h("button",{"data-quiet":"","aria-label":"Play "+x.n,onclick:e=>{const b=e.currentTarget;play(x.dz,30).catch(()=>b.textContent="No clip")}},"Play")))})))];
   }
   const q=qs[r],song=songOf(q),show=DB.anime[song.id],f=fam(song),mine=mineAt(r),steps=LEVELS[meta.level][2],reveal=meta.reveal,op=song.k==="OP",run=table.find(x=>x.uid===room.uid)?.run||0;
   if(ui.round!==r){Object.assign(ui,{round:r,step:0,played:false,msg:"",bad:false,advance:false,beep:0,turned:reveal?1:0});hush();cue(song.dz).catch(()=>{ui.bad=true;room.redraw()});if(qs[r+1])link(songOf(qs[r+1]).dz).catch(()=>{});
@@ -94,7 +94,7 @@ export function songRoom(room,later){
       if(host&&!ui.advance&&(all||t>LIMIT)){ui.advance=true;setTimeout(()=>room.put({"meta/reveal":true}).catch(()=>ui.advance=false),all?500:0)}}};
   if(reveal)ui.advance=false;
   tick();if(!reveal)later(setInterval(tick,100));
-  const back=reveal&&h("div.face.back",{style:show.col?`--art:${show.col}`:""},show.b&&h("img.banner",{src:show.b,alt:""}),h("img.art",{src:show.l||show.c,alt:show.t}),
+  const back=reveal&&h("div.face.back",{style:show.col?`--art:${show.col}`:""},show.b&&h("img.banner",{src:show.b,alt:""}),reveal&&pic(show,{src:show.l||show.c,lazy:false}),
     h("div.info",{},h("div.pts",{role:"status"},mine?.ok?`+${num(mine.pts)}`:mine?"Not this time":"Too slow"),h("h2",{},show.t),h("p.kick",{},song.n),h("p",{},song.by),h("div.row",{},h("span.tag",{},op?"Opening":"Ending"),show.y&&h("b",{},show.y))));
   const card=h("div.card"+(op?".op":".ed")+(reveal?".turned":"")+(stopAt!=null&&!audio.paused?".live":""),{style:`--late:${reveal?Math.max(-9e5,ui.turned-Date.now()):0}ms`},h("div",{},
     h("div.face.front",{"aria-hidden":reveal?"true":null},h("div.sky"),h("p.kick",{},"This is an"),h("div.kind",{},op?"Opening":"Ending"),count,h("div.eq",{"aria-hidden":"true"},Array.from({length:22},(_,i)=>h("i",{style:`--n:${i*7%11}`})))),back));

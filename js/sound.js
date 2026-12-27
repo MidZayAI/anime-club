@@ -25,6 +25,8 @@ export const sfx={
   right:(streak=1)=>{const up=2**(Math.min(streak-1,7)/12);run([523,659,784].map(f=>f*up),.07,.2,"triangle",.9)},
   wrong:()=>{note(220,0,.22,"sawtooth",.35,150);note(165,.12,.28,"sawtooth",.3,104)},
   lock:()=>{note(160,0,.14,"sine",1.4,70);note(880,.05,.16,"triangle",.6)},
+  buy:(c=5)=>{note(160,0,.12,"sine",1.2,70);const n=c>=18?4:c>=8?3:2;for(let i=0;i<n;i++)note(1320*2**(i*2/12),.05+i*.055,.14,"triangle",.5)},
+  lucky:()=>{hiss(.7,900,7000,.35);run([523,659,784,1047,1319,1568],.075,.5,"triangle",.7);run([2093,2637,3136],.1,.6,"sine",.25)},
   take:()=>note(700,0,.2,"triangle",.6,260),
   turn:()=>run([659,988],.1,.22,"sine",.8),
   tick:(x=0)=>note(420+x*500,0,.04,"square",.18),

@@ -3,7 +3,7 @@
 Run after update.py:  python tools/songs.py
 Credits come from MyAnimeList's show pages (cached in tools/.cache). Only a Deezer track id is stored; the site asks for a fresh preview link when it plays.
 """
-import difflib, html, json, re, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import difflib, html, json, re, subprocess, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from update import HEADERS, ROOT, fetch
 
@@ -114,6 +114,41 @@ def tidy(by):
     return by.strip()
 
 
+def wiki_agrees(title, show):
+    """True when an English Wikipedia page that mentions the show also mentions the song."""
+    q = urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": f'"{title}" "{show}"', "srlimit": 3, "format": "json"})
+    # curl, because some Windows Python installs hold an expired certificate for Wikipedia
+    for wait in (5, 40):
+        time.sleep(wait)
+        out = subprocess.run(["curl", "-sS", "-m", "20", "-A", "anime-club-song-check", "https://en.wikipedia.org/w/api.php?" + q], capture_output=True).stdout
+        if out.startswith(b"{"):
+            return bool(json.loads(out)["query"]["search"])
+    raise ConnectionError("Wikipedia isn't answering. What was found so far is saved; run this again later.")
+
+
+def extra():
+    """Add tools/extra_songs.json to the songs already saved, without reading any show pages. Each needs Wikipedia and Deezer to agree."""
+    anime = json.loads((ROOT / "data/anime.json").read_text("utf-8"))
+    songs = json.loads((ROOT / "data/songs.json").read_text("utf-8"))
+    have = {(anime[str(s["id"])]["f"], norm(s["n"])) for s in songs}
+    try:
+        for mal, kind, title, artist in json.loads((ROOT / "tools/extra_songs.json").read_text("utf-8")):
+            a = anime.get(str(mal))
+            if not a or (a["f"], norm(title)) in have:
+                continue
+            name = re.split(r":| Season| the Movie", a["t"])[0]
+            level = min(3, (1 if a["p"] > 900_000 else 2 if a["p"] > 300_000 else 3) + (kind == "ED"))
+            hit = wiki_agrees(title, name) and match({"id": mal, "k": kind, "n": title, "nj": "", "by": artist, "bj": "", "lv": level})
+            print("added " if hit else "SKIP  ", name, "|", title, "|", hit and hit["as"], flush=True)
+            if hit:
+                songs.append(hit)
+    except ConnectionError as e:
+        print(e)
+    songs.sort(key=lambda s: s["id"])
+    (ROOT / "data/songs.json").write_text("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in songs) + "\n]\n", "utf-8")
+    print(len(songs), "songs")
+
+
 def main():
     anime = json.loads((ROOT / "data/anime.json").read_text("utf-8"))
     people = json.loads((ROOT / "data/people.json").read_text("utf-8"))["people"]
@@ -139,4 +174,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    extra() if sys.argv[1:] == ["extra"] else main()

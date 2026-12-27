@@ -1,10 +1,10 @@
 // Shared helpers and the loaded data.
-export const DB={anime:{},people:[],songs:[],updated:""};
+export const DB={anime:{},people:[],songs:[],scores:{},updated:""};
 export async function load(){
   const get=f=>fetch("data/"+f).then(r=>{if(!r.ok)throw Error(f);return r.json()});
-  const [people,anime,songs]=await Promise.all([get("people.json"),get("anime.json"),get("songs.json").catch(()=>[])]);
+  const [people,anime,songs,scores]=await Promise.all([get("people.json"),get("anime.json"),get("songs.json").catch(()=>[]),get("scores.json")]);
   for(const id in anime)anime[id].id=+id;
-  DB.anime=anime;DB.songs=songs;DB.updated=people.updated;
+  DB.anime=anime;DB.songs=songs;DB.scores=scores;DB.updated=people.updated;
   DB.people=people.people.map(p=>({...p,on:onColor(p.color),rows:p.list.map(([id,status,score,eps])=>({a:anime[id],status,score,eps})).filter(r=>r.a)}));
 }
 export const WATCHING=1,DONE=2,HOLD=3,DROPPED=4,PLAN=6;
@@ -25,7 +25,9 @@ export function h(tag,props,...kids){
   for(const [k,v] of Object.entries(props||{})){if(v==null||v===false)continue;
     if(k.startsWith("on")||k==="value"||k==="checked"||k==="disabled")e[k]=v;else e.setAttribute(k,v===true?"":v)}
   e.append(...kids.flat(9).filter(k=>k!=null&&k!==false));return e}
-export const cover=(a,extra)=>h("div.cover",{},a.c&&!a.x?h("img",{src:a.c,alt:"",loading:"lazy"}):h("div.ph"),h("span",{},a.t),extra);
+// A cover that opens the show on MyAnimeList. where: how it animates in. src: another picture, such as a character.
+export const pic=(a,{src=a.c,where,lazy=true,alt=a.t}={})=>h("a.pic",{href:`https://myanimelist.net/anime/${a.id}`,target:"_blank",rel:"noopener",title:`${a.t} on MyAnimeList`,"data-in":where,"data-quiet":""},h("img",{src,alt:alt||a.t,loading:lazy?"lazy":null}));
+export const cover=(a,extra)=>h("div.cover",{},a.c&&!a.x?pic(a):h("div.ph"),h("span",{},a.t),extra);
 
 // Someone's top entries, one per franchise.
 export const favorites=(rows,n)=>{const used=new Set();return rows.filter(r=>r.a.c&&!r.a.x).sort((a,b)=>b.score-a.score||b.a.m-a.a.m).filter(r=>!used.has(r.a.f)&&used.add(r.a.f)).slice(0,n)};
