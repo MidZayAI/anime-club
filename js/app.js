@@ -1,4 +1,4 @@
-import {DB,block,h,load,onColor} from "./core.js";
+import {DB,block,h,isOld,load,onColor} from "./core.js";
 import {homePage,statsPage,versusPage} from "./stats.js";
 import {openRoom,watchGallery} from "./room.js";
 import {draftHome,draftRoom,galleryPage} from "./draft.js";
@@ -44,6 +44,8 @@ async function route(){
       if(!me&&follow){const f=follow;follow=null;room.join(f).catch(()=>{});return} // rejoin as the same person after "again"
       if(me&&room.solo)follow={list:me.list||"",name:me.name,knows:me.knows||""};
       clear();room.redraw=()=>draw(room);const page=(s.meta.game==="songs"?songRoom:draftRoom)(room,t=>timers.push(t)),now=s.meta.phase+!!me;if(now!==scene){if(scene)scrollTo({top:0,behavior:"instant"});scene=now;open(page)}else{still();show(page)}};
+    if(arg.toUpperCase()!=="SOLO"&&await isOld())return location.reload();
+    if(my!==visit)return;
     try{const stop=await openRoom(arg.toUpperCase(),draw);my===visit?leave=stop:stop()}catch{fail()}
     return;
   }

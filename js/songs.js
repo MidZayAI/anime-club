@@ -69,6 +69,7 @@ export function songRoom(room,later){
         h("button.go",{onclick:()=>{unlock();room.put({"meta/qs":buildRounds(here,meta.level,meta.rounds,meta.seed),"meta/round":0,"meta/reveal":false,"meta/roundAt":room.now()+LEAD*1000,"meta/phase":"play"})}},"Start")):h("p",{},`${LEVELS[meta.level][0]}, ${meta.rounds} songs. Waiting for the host to start.`)))),
       !me.list&&block("yellow",h("h2.title",{},"Which of these do you know?"),h("div.known",{"data-keep":"known"},shows.map(f=>h("label",{},h("input",{type:"checkbox",checked:known.has(f),onchange:e=>{e.target.checked?known.add(f):known.delete(f);room.put({[`players/${room.uid}/knows`]:[...known].join(",")})}}),title(f)))))];
   }
+  if(list(meta.qs).some(q=>!songOf(q)))return block("yellow",h("h1",{},"The site was updated"),h("p.lead",{},"Refresh to get the newest songs and rejoin this game."),h("p",{style:"margin-top:20px"},h("button.go",{onclick:()=>location.reload()},"Refresh")));
   const qs=list(meta.qs),table=standings(s),r=meta.round,mineAt=i=>s.answers?.[i]?.[room.uid];
   const board=h("div.board",{},table.map(t=>h("div",{},h("span",{style:paint(seatColor({uid:t.uid,...t.p}))},h("span.dot"),t.p.name,t.p.online?"":" (left)",meta.phase==="play"&&s.answers?.[r]?.[t.uid]?" ✓":""),h("b",{},num(t.pts)))));
   // One dot per song with your own result. The current one stays blank until the reveal.

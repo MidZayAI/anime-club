@@ -1,7 +1,7 @@
 // Shared helpers and the loaded data.
 export const DB={anime:{},people:[],songs:[],scores:{},updated:""};
 export async function load(){
-  const get=f=>fetch("data/"+f).then(r=>{if(!r.ok)throw Error(f);return r.json()});
+  const get=f=>fetch("data/"+f,{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error(f);if(f==="people.json")DB.stamp=r.headers.get("last-modified");return r.json()});
   const [people,anime,songs,scores]=await Promise.all([get("people.json"),get("anime.json"),get("songs.json").catch(()=>[]),get("scores.json")]);
   for(const id in anime)anime[id].id=+id;
   DB.anime=anime;DB.songs=songs;DB.scores=scores;DB.updated=people.updated;
@@ -38,3 +38,9 @@ export function shuffle(a,r=Math.random){a=a.slice();for(let i=a.length-1;i>0;i-
 export const avg=l=>l.length?l.reduce((s,x)=>s+x,0)/l.length:0;
 export const num=n=>Math.round(n).toLocaleString("en-US");
 export const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+// Everyone in a room needs the same data. True when the site was updated after this page loaded; asks once per update, so it can't loop.
+export async function isOld(){
+  try{const r=await fetch("data/people.json",{method:"HEAD",cache:"no-store"}),now=r.ok&&r.headers.get("last-modified");
+    if(!now||!DB.stamp||now===DB.stamp||sessionStorage.getItem("club-stamp")===now)return false;
+    sessionStorage.setItem("club-stamp",now);return true}catch{return false}
+}
