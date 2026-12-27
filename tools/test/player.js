@@ -7,7 +7,7 @@ const T=window.T={W,B,$,$$,log:JSON.parse(sessionStorage.t_log||"[]"),get mode()
   async until(f,ms=60000){for(let t=0;t<ms;t+=100){const v=typeof f==="string"?B(f):f();if(v)return v;await W(100)}throw Error("waited too long for "+f)},
   async tap(t){(await T.until(t)).click();await W(300)},
   // Which screen is showing, for screenshots and for noticing a stuck page
-  phase(){const h=$("#app h1,#app h2")?.innerText||"";return /(tonight|today)'s house rule/i.test($("#app").innerText)?"rule":$(".nova")?"takeover":$(".bidding")?"bid":$(".pickable")?"pick":$(".unveil")?"mystery":$(".genre")?"genre":$(".mk")?"solo":$(".block-lot")?"place":$(".opts")?($(".card.turned")?"song-answer":"song"):$(".lots")?($(".turn")?"watch":"reveal"):/wins|tie|got them|so close|takes it|first (score|place)|today$|new record|best yet|good try|all done/i.test(h)?"results":/would you watch/i.test(h)?"vote":h.toLowerCase().replace(/[^a-z]+/g,"-").slice(0,24)||"other"},
+  phase(){const h=$("#app h1,#app h2")?.innerText||"";return /(tonight|today)'s house rule/i.test($("#app").innerText)?"rule":$(".nova")?"takeover":$(".placing .tile")?"slots":$(".placing")?"gamble":$(".bidding")?"bid":$(".pickable")?"pick":$(".unveil")?"mystery":$(".genre")?"genre":$(".mk")?"solo":$(".block-lot")?"place":$(".opts")?($(".card.turned")?"song-answer":"song"):$(".lots")?($(".turn")?"watch":"reveal"):/wins|tie|got them|so close|takes it|first (score|place)|today$|new record|best yet|good try|all done/i.test(h)?"results":/would you watch/i.test(h)?"vote":h.toLowerCase().replace(/[^a-z]+/g,"-").slice(0,24)||"other"},
   state(){return T.phase()+"|"+$("#app").innerText.replace(/\d+s\b/g,"").length+"|"+($(".route .now,.track .now")?.innerText||"")+"|"+($(".purses")?.innerText||"")+"|"+T.log.length}};
 
 setInterval(()=>{const a=$("#app"),h=T.phase();if(!a)return;
@@ -15,15 +15,20 @@ setInterval(()=>{const a=$("#app"),h=T.phase();if(!a)return;
   if(/\bundefined\b|\bNaN\b|\[object/.test(a.innerText))once("broken text: "+h);
   // The page hides anything that sticks out, so measure the pieces themselves once they have stopped moving
   if($(".fx")||document.body.classList.contains("quake")||a.classList.contains("enter"))return;
-  for(const b of $$("#app button,#app h1,#app h2,.bidding,.purses,.lots,.board,.duo-pic")){if(b.closest(".slots,.cast,.route,.recap,.scene,.shut,.pre,[data-in],.dealt,.in")||b.getAnimations().length)continue;
+  for(const b of $$("#app button,#app h1,#app h2,.bidding,.purses,.lots,.board,.duo-pic")){if(b.closest(".cast,.route,.recap,.scene,.shut,.pre,[data-in],.dealt,.in")||b.getAnimations().length)continue;
     const r=b.getBoundingClientRect();if(r.width&&(r.left<-2||r.right>testWidth+2))once("sticks out: "+(b.id||b.className||b.tagName)+" on "+h)}},400);
 
 const caps=[9,14,3,20,7,11,18,5],round=()=>Number($$(".purses>*")[0]?.innerText.match(/(\d) of 8/)?.[1]??$$(".route .done,.route s").length);let key="",cap=0,rnd=0;
 async function step(){const mode=T.mode;if(mode==="off"||mode==="sleep")return;const fixed=mode==="script";
-  const put=B("Put it in");if(put){put.click();T.note("place");return W(700)}
   if($(".genre:not(:disabled)")&&!$(".genre[aria-pressed=true]")){const a=$$(".genre");a[fixed?0:R(a.length)].click();T.note("genre");return W(800)}
-  const p=$$(".pickable");if(p.length){const last=p.find(x=>x.getAttribute("aria-label").startsWith("The mystery show"));(mode==="mystery"&&last||p[fixed?0:R(p.length)]).click();await W(150);
-    if(!fixed&&Math.random()<.3){const s=$$(".slots button");s[R(s.length)]?.click();await W(100)}const go=$("#take"),card=$(".pickable[aria-pressed=true]");if(go&&!go.disabled){const pay=go.innerText.match(/\$(\d+)$/)?.[1],on=card?.querySelector(".tag")?.innerText;if(on!=="Pay $"+pay)once(`price on the card is ${on}, on the button $${pay}`);sessionStorage.t_paid=JSON.stringify([...JSON.parse(sessionStorage.t_paid||"[]"),[+card.dataset.pick,+pay]]);go.click()}T.note("pick");return W(800)}
+  // The full-screen choice: any open slot, sometimes changing its mind first. Every slot has to be on screen and clickable where it is.
+  if($(".placing")){const tiles=$$("button.tile"),back=$("#back");if($(".leaving"))return;
+    if(back&&!fixed&&Math.random()<.12){back.click();T.note("back");return W(500)}
+    if(tiles.length){await W(700);for(const x of $$("button.tile")){x.scrollIntoView({block:"center"});const r=x.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(hit&&$(".placing")&&!x.contains(hit)&&x.isConnected&&!$("#take")?.contains(hit))once("can't click the slot "+x.id+", covered by "+(hit.id||hit.className||hit.tagName))}
+      const now=$$("button.tile");if(!now.length)return;(fixed?now.find(x=>x.querySelector(".here"))||now[0]:now[R(now.length)]).click();await W(120)}
+    const go=$("#take");if(!go||go.disabled)return;const pay=go.innerText.match(/ for \$(\d+)$/)?.[1],on=$("#place-card .tag")?.innerText;if(pay){if(on!=="Pay $"+pay)once(`price on the card is ${on}, on the button $${pay}`);sessionStorage.t_paid=JSON.stringify([...JSON.parse(sessionStorage.t_paid||"[]"),[+sessionStorage.t_pick,+pay]])}
+    go.click();go.click();T.note(pay?"pick":"place");return W(800)}
+  const p=$$(".pickable");if(p.length){const last=p.find(x=>x.getAttribute("aria-label").startsWith("The mystery show")),x=mode==="mystery"&&last||p[fixed?0:R(p.length)];sessionStorage.t_pick=x.dataset.pick;x.click();return W(250)}
   const b=$("#bid0"),out=$("#pass");if(b&&(!b.disabled||!out.disabled)){const k=$(".route .now")?.innerText;if(k!==key){key=k;rnd=T.log.filter(x=>x==="pick").length;cap=mode==="rich"?60:mode==="low"?0:fixed?(caps[rnd%8]+(sessionStorage["club-uid"]==="a"?0:rnd%2?4:-2)):Math.random()<.15?0:R(27)}
     const now=+$(".now-bid").innerText.slice(1),open=!$(".now-bid.hit");
     if(fixed&&open&&(rnd%2?"b":"a")!==sessionStorage["club-uid"])return;

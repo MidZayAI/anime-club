@@ -14,7 +14,7 @@ def git(*a): return subprocess.run(["git", *a], cwd=ROOT, check=True, capture_ou
 
 def stamp():
     """Gives every file an address that changes when the file does, so old and new code can't mix."""
-    files = [*sorted((ROOT / "js").glob("*.js")), *sorted((ROOT / "data").glob("*.json")), ROOT / "style.css"]
+    files = [*sorted((ROOT / "js").glob("*.js")), *sorted((ROOT / "data").glob("*.json")), *sorted((ROOT / "audio").glob("*.mp3")), ROOT / "style.css"]
     v = {p.relative_to(ROOT).as_posix(): hashlib.sha256(body(p)).hexdigest()[:10] for p in files}
     js, data = [f for f in v if f.startswith("js/")], [f for f in v if f.startswith("data/")]
     page = ROOT / "index.html"
@@ -24,7 +24,7 @@ def stamp():
     block = "\n".join([
         "<!-- build -->", "<!-- Written by tools/publish.py -->", f'<meta name="build" content="{build}">',
         '<script type="importmap">' + json.dumps({"imports": {"./" + f: f"./{f}?v={v[f]}" for f in js}}, separators=(",", ":")) + "</script>",
-        "<script>window.FILES=" + json.dumps({f[5:]: v[f] for f in data}, separators=(",", ":")) + "</script>",
+        "<script>window.FILES=" + json.dumps({f.split("/")[1]: v[f] for f in v if f.startswith(("data/", "audio/"))}, separators=(",", ":")) + "</script>",
         f'<link rel="stylesheet" href="style.css?v={v["style.css"]}">',
         *(f'<link rel="modulepreload" href="{f}?v={v[f]}">' for f in js),
         *(f'<link rel="preload" as="fetch" crossorigin href="data/{f}.json?v={v[f"data/{f}.json"]}">' for f in FIRST), "<!-- /build -->"])

@@ -17,7 +17,9 @@ function show(...nodes){
   for(const e of app.querySelectorAll("[data-keep]"))if(kept[e.dataset.keep])[e.scrollTop,e.scrollLeft]=kept[e.dataset.keep];
   // The header takes the first section's color; the footer picks one that differs from the last.
   const tones=[...app.querySelectorAll("[data-tone]")],first=app.firstElementChild?.matches("[data-tone],.recap")?tones[0]?.dataset.tone:"#ffd60a",last=tones.at(-1)?.dataset.tone;
-  document.body.style.setProperty("--bg",first);document.body.style.setProperty("--ink",onColor(first));document.body.style.setProperty("--fbg",last==="#ff9be0"?"#ffd60a":"#ff9be0");
+  document.body.style.setProperty("--bg",first);document.body.style.setProperty("--ink",onColor(first));// While a full-screen choice is open, the keyboard stays inside it.
+  const modal=app.querySelector("[aria-modal]");for(const e of document.querySelectorAll("header,footer,#app>*"))e.inert=!!modal&&e!==modal;
+  document.body.style.setProperty("--fbg",last==="#ff9be0"?"#ffd60a":"#ff9be0");
   const b=id&&document.getElementById(id);if(b){if(typed!=null)b.value=typed;b.focus({preventScroll:true});if(sel)try{b.setSelectionRange(...sel)}catch{}}
 }
 // First look at a page: slide it in and start its scroll effects.

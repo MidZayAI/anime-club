@@ -1,12 +1,12 @@
 // The auction on screen: house rule, reveals, bidding for first pick, picking, halftime, votes and results.
-import {DB,block,h,paint,pic,tone} from "./core.js";
-import {GENRES,RULES,SLOTS,T,autoPick,autoSlot,belongs,choices,clock,drawRule,fairly,homeBonus,lostPrice,owes,read,ruleText,scoreBuild,slotName,steps,suggest,tagOf} from "./auction.js";
+import {DB,block,h,paint,pic,TONES,tone} from "./core.js";
+import {GENRES,RULES,SLOTS,STACKED,T,autoPick,autoSlot,belongs,choices,clock,drawRule,fairly,lostPrice,owes,read,ruleText,scoreBuild,slotName,steps,suggest,tagOf} from "./auction.js";
 import {list,ratingOf,worth} from "./market.js";
 import {createRoom,invite,joinForm,seatColor} from "./room.js";
 import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 
-export const VERSION=8; // goes up when a draft from before an update can no longer be played or scored the same way
+export const VERSION=9; // goes up when a draft from before an update can no longer be played or scored the same way
 const ui={},title=id=>DB.anime[id].t,times=n=>"x"+n,ord=n=>["first","second","third","fourth","fifth","sixth"][n]||`${n+1}th`;
 export const cut=p=>({slot:p.slot,id:p.id,c:p.c,...(p.ch!=null?{ch:p.ch}:{}),...(p.special?.kind?{sp:p.special}:{})});
 const person=(s,uid)=>s.players?.[uid]||{name:"Someone"},color=(s,uid)=>seatColor({uid,...person(s,uid)});
@@ -14,9 +14,9 @@ const chars=(a,ch)=>[].concat(ch??[]).map(i=>a.ch?.[i]).filter(Boolean);
 const once=(key,f)=>{ui.done??=new Set();if(!ui.done.has(key)){ui.done.add(key);f()}};
 
 // A full-screen entrance for the big cards. Purely decoration.
-function flash(kind,colors,text){
+function flash(kind,colors,text,ms=1500){
   if(calm())return;document.querySelector(".fx")?.remove();
-  const e=h("div.fx."+kind,{"aria-hidden":"true",style:colors.map((c,i)=>`--c${i}:${c}`).join(";")},h("i"),h("i"),h("b",{},text));document.body.append(e);setTimeout(()=>e.remove(),1500)}
+  const e=h("div.fx."+kind,{"aria-hidden":"true",style:colors.map((c,i)=>`--c${i}:${c}`).join(";")},h("i"),h("i"),h("b",{},text));document.body.append(e);setTimeout(()=>e.remove(),ms)}
 // A perfect 10 stops everything: lights out, stars rush in, one flash, and the card lands.
 const LAND=T.slam;
 export function takeover(sp,card){
@@ -38,7 +38,7 @@ function stars(cv){
 const listColor=u=>DB.people.find(p=>p.user===u)?.color||"#2347ff";
 function entrance(sp,quiet,card){
   if(sp.ten)return quiet?sfx.lucky():takeover(sp,card);
-  if(quiet)return({signature:()=>sfx.sign(DB.people.findIndex(p=>p.user===sp.owner)),shared:sfx.heart,big:sfx.drum,flop:sfx.gross}[sp.kind]||sfx.flip)();
+  if(quiet)return({signature:()=>sfx.sign(DB.people.findIndex(p=>p.user===sp.owner)),shared:sfx.heart,big:sfx.drum,flop:sfx.gross}[sp.kind]||(()=>{}))();
   if(sp.kind==="signature"){sfx.sign(DB.people.findIndex(p=>p.user===sp.owner));flash("flood",[listColor(sp.owner)],`${sp.owner}'s signature`)}
   else if(sp.kind==="shared"){sfx.heart();flash("clash",sp.by.slice(0,2).map(listColor),"Shared favorite")}
   else entrance(sp,true)}
@@ -57,11 +57,11 @@ function rates(g,id,user){
   const all=[...new Set(g.lists)].map(u=>[u,ratingOf(u,id)]),mine=user&&all.find(x=>x[0]===user)[1],rest=all.filter(x=>x[0]!==user&&x[1]);
   return[user&&h("span.rate",{},mine?[h("b",{},mine),h("span",{},"/10 from you"),fairly(user,mine)!==mine&&h("span.as",{},`counts as ${fairly(user,mine)}`)]:h("span",{},mine===0?"Not rated":"Not on your list")),rest.length>0&&h("span.rate",{},rest.map(([u,r])=>h("span.by",{},h("span.dot",{style:`--c:${listColor(u)}`}),`${u} ${r}`,fairly(u,r)!==r&&` (as ${fairly(u,r)})`)))]}
 const fits=id=>h("span.fits",{},Object.keys(GENRES).filter(k=>belongs(id,k)).map(k=>h("span",{},GENRES[k][0])));
-export function face(g,id,sp,user,{sold,age=9e9,big,back,tag,dear}={}){
+export function face(g,id,sp,user,{sold,since=9e9,age=9e9,big,back,tag,dear}={}){
   const a=DB.anime[id],s=visible(g,sp,sold),blind=g.rule==="blind"&&!sold,price=tag&&!sold&&h("span.tag"+(dear?".dear":""),{},tag,dear&&h("small",{},"too much"));
   if(back)return h("div.lot.down",{},h("span.art",{},h("span",{},"?"),price));
   return h("div.lot"+look(s)+(big?".hero":"")+(age<1400?".in":""),{style:`${ribbonStyle(s)||""};${beat()};--late:${-Math.max(0,Math.round(age))}ms`},
-    h("span.art",{},h("img",{src:a.l||a.c,alt:""}),shine(s,true),s.kind&&h("span.ribbon",{},label(s)),price,sold&&h("span.sold",{},sold)),
+    h("span.art",{},h("img",{src:a.l||a.c,alt:""}),shine(s,true),s.kind&&h("span.ribbon",{},label(s)),price,sold&&h("span.sold",{style:`--late:${-Math.max(0,Math.round(since))}ms`},sold)),
     h("b",{},a.t),h("span.small",{},[a.y,a.ty].filter(Boolean).join(", ")),fits(id),blind?h("span.rate",{},"Ratings are hidden"):rates(g,id,user))}
 
 // A build so far, or finished. rows: what each pick scored, for the reveal.
@@ -74,8 +74,11 @@ export function board({name,color:c,picks,genre},extra,rows,step=520){
 
 const atLeast=c=>c>1?`, $${c} or more`:"";
 function status(room,g){const s=room.state;
-  return h("div.purses",{},g.order.map(u=>h("div"+((g.top?.uid===u&&g.phase==="bid")||(g.uid===u&&g.phase!=="taken")?".now":""),{style:paint(color(s,u))},h("span",{},person(s,u).name,person(s,u).online?"":" (left)",h("span.small",{style:"display:block"},g.line&&!g.solo&&g.phase!=="taken"?(g.got.has(u)?"has a show":g.uid===u?(g.phase==="pick"?`picking${atLeast(g.c)}`:`picking, $${g.c}`):`picks ${ord(g.line.findIndex(l=>l.uid===u))}${atLeast(g.line.find(l=>l.uid===u).c)}`):`${g.builds[u].length} of 8`)),h("span.cash",{},`$${g.money[u]}`))))}
-const route=g=>h("ol.route",{},g.cats.map((k,i)=>h("li"+(i<g.cat?".past":i===g.cat?".now":""),{"aria-current":i===g.cat?"step":null},slotName(k),h("span.worth",{},times(SLOTS.find(s=>s[0]===k)[2])))));
+  return h("div.purses",{},g.order.map(u=>h("div"+((g.top?.uid===u&&g.phase==="bid")||(g.uid===u&&g.phase!=="taken")?".now":""),{style:paint(color(s,u))},h("span",{},person(s,u).name,person(s,u).online?"":" (left)",h("span.small",{style:"display:block"},g.line&&!g.solo&&g.phase!=="taken"?(g.got.has(u)?"has a show":g.uid===u?(g.phase==="pick"?`picking${atLeast(g.c)}`:`picking, $${g.c}`):`picks ${ord(g.line.findIndex(l=>l.uid===u))}${atLeast(g.line.find(l=>l.uid===u).c)}`):`${g.builds[u].length} of 8`)),h("span.cash",{"data-u":u},`$${g.money[u]}`))))}
+const route=g=>h("ol.route",{},g.cats.map((k,i)=>h("li"+(i<g.cat?".past":i===g.cat?".now":"")+(STACKED.includes(k)?".stacked":""),{"aria-current":i===g.cat?"step":null},slotName(k),h("span.worth",{},times(SLOTS.find(s=>s[0]===k)[2]),STACKED.includes(k)&&" ★ Stacked"))));
+// How to treat the two stacked rounds, said at the start and again right before them.
+const saveUp=rule=>`Animation and Story are stacked with great shows${rule==="mainfirst"?", and they come up third and fourth":""}. Save some money for them.`;
+const nextUp=(g,me)=>{const k=g.cats[g.cat+1],left=g.money[me];return STACKED.includes(k)&&!STACKED.includes(g.catKey)?`Next is ${slotName(k)}, a stacked round.${left!=null?` You have $${left}.`:""}`:"Next round coming up."};
 const ruleTag=g=>RULES[g.rule]&&h("p.rule",{},h("b",{},RULES[g.rule][0]),h("span",{},ruleText(g.rule,g.solo)));
 
 // Things that must happen even if a player is asleep. The host does them; if the host doesn't, the others step in.
@@ -89,10 +92,14 @@ function duties(room,g){
   else if(g.phase==="genre")late(g.until,"genre",()=>Object.fromEntries(g.order.filter(u=>!g.genres[u]).map(u=>[`genres/${u}`,{g:suggest(g,u)[0][0],at}])));
   else if(g.phase==="over"&&room.state.meta.phase==="play"&&room.isHost()&&ui.duty!=="over"){ui.duty="over";room.put({"meta/phase":g.solo?"done":"vote"}).catch(()=>ui.duty="")}}
 
+const dealAt=i=>120+i*95; // when each card lands on the table
 // Sounds and entrances, each played once and only if it just happened.
 function cues(room,g){
   const now=room.now(),fresh=t=>now-t<1300;
-  if(g.phase==="reveal")g.flips.forEach((f,i)=>{const t=f.star?f.at:f.up;if(now>=t)once(`${g.key}flip${i}`,()=>fresh(t)&&entrance(visible(g,g.cards[i]),false,g.ids[i]))});
+  if(g.phase==="reveal"){
+    if(STACKED.includes(g.catKey))once(g.key+"stacked",()=>{if(!fresh(g.since))return;sfx.stacked();flash("stack",[],[h("small",{},"★ Stacked round ★"),slotName(g.catKey)],T.big+250)});
+    g.ids.forEach((_,i)=>{const t=g.dealt+dealAt(i);if(now>=t)once(`${g.key}deal${i}`,()=>now-t<250&&sfx.deal(i))});
+    g.flips.forEach((f,i)=>{const t=f.star?f.at:f.up;if(f.hold&&now>=f.at)once(`${g.key}hold${i}`,()=>fresh(f.at)&&sfx.hold());if(now>=t)once(`${g.key}flip${i}`,()=>{if(fresh(t)){sfx.flip(i);entrance(visible(g,g.cards[i]),false,g.ids[i])}})})}
   if(g.phase==="mystery"){once(g.key+"roll"+g.k,()=>fresh(g.since)&&sfx.roll());if(now>=g.turn)once(g.key+"turn"+g.k,()=>fresh(g.turn)&&entrance(visible(g,g.special,true),false,g.id))}
   if(g.phase==="bid"){if(g.top)once(g.key+"bid"+g.bids.length,()=>fresh(g.top.at||now)&&sfx.bid(g.bids.length));
     const n=Math.ceil((g.until-now)/1000);if(n>0&&n<4&&!g.settled)once(`${g.key}t${g.bids.length}_${n}`,sfx.beep)}
@@ -103,10 +110,31 @@ function cues(room,g){
 }
 
 const pickCast=(a,room)=>h("div.cast",{"data-keep":"cast",role:"group","aria-label":"Character or duo"},(a.ch||[]).map(([n,img],i)=>h("button",{type:"button","aria-pressed":String(ui.ch.includes(i)),onclick:()=>{ui.ch=ui.ch.includes(i)?(ui.ch.length>1?ui.ch.filter(x=>x!==i):ui.ch):[...ui.ch,i].slice(-2);room.redraw()}},h("img",{src:img,alt:""}),n)));
-function slotPicker(room,g,id,catKey){
-  const open=g.open(room.uid),a=DB.anime[id];if(!open.includes(ui.slot))ui.slot=autoSlot(g,room.uid,catKey);
-  return[h("div.slots",{role:"group","aria-label":"Slot"},open.map(k=>h("button",{"aria-pressed":String(ui.slot===k),onclick:()=>{ui.slot=k;room.redraw()}},h("b",{},slotName(k,g.genres[room.uid]?.g)),h("span",{},`Worth ${times(SLOTS.find(s=>s[0]===k)[2])}`),k===catKey&&h("span.off",{},`${times(homeBonus(g.rule))} bonus`)))),
-    ui.slot==="lead"&&a.ch?.length>0&&[h("p.small",{},"Pick one character, or two for a duo."),pickCast(a,room)]]}
+// Choosing a slot fills the screen: the show on one side, all eight slots on the other. back: how to change your mind, if you still can.
+function slotScreen(room,g,{id,special,price,blind,back,go,label,note}){
+  const me=room.uid,open=g.open(me),genre=g.genres[me]?.g,late=`--late:-${Math.max(0,Math.round(performance.now()-ui.openAt))}ms`;
+  const tile=([k,,w],i)=>{const p=g.builds[me].find(x=>x.slot===k),name=slotName(k,genre);
+    if(p)return h("div.tile.full",{style:`--n:${i}`},h("img",{src:DB.anime[p.id].c,alt:""}),h("b",{},name),h("span.what",{},title(p.id)));
+    if(!open.includes(k))return h("div.tile.full.shut",{style:`--n:${i}`},h("b",{},name),h("span.what",{},"Opens when you pick a genre"));
+    return h("button.tile",{id:"slot-"+k,"data-slot":k,"data-quiet":"",style:`--n:${i}`,"aria-pressed":String(ui.slot===k),onclick:()=>{ui.slot=k;sfx.slot();room.redraw()}},h("b",{},name),h("span.x",{},times(w)),k===g.catKey&&h("span.here",{},"This round"))};
+  const a=DB.anime[id];
+  return h("div.placing",{id:"placing",role:"dialog","aria-modal":"true","aria-label":blind?"Take the mystery show":`Choose a slot for ${title(id)}`,tabindex:"-1","data-keep":"placing",style:paint(color(room.state,me))+";"+late},h("div.wrap.placer",{},
+    h("div.place-top",{},back&&h("button",{id:"back","data-quiet":"",onclick:back},"Back"),h("h2",{},blind?"The mystery show":"Where does it go?"),g.until<Infinity&&h("div.count",{},h("div.time",{},h("i",{id:"clock"})),h("p.kick",{id:"call"}))),
+    h("div.place-card",{id:"place-card"},face(g,id,special,g.listOf(me),blind?{back:true,tag:price}:{big:true,tag:price})),
+    h("div.place-side",{},blind?h("p.lead",{},"It turns over once you take it, and you have to keep it. Then you choose its slot."):h("div.tiles",{role:"group","aria-label":"Slots"},SLOTS.map(tile)),
+      ui.slot==="lead"&&a.ch?.length>0&&!blind&&h("div.stack",{style:"gap:6px"},h("p.small",{},"Pick one character, or two for a duo."),pickCast(a,room)),
+      note&&h("p",{},note),
+      h("button.go.take",{id:"take","data-quiet":"",disabled:ui.busy||(!blind&&!ui.slot),onclick:go},label),ui.err&&h("p.err",{role:"alert"},ui.err))))}
+// The chosen card glides from the table to the screen, and back again. Redraws pick it up where it was.
+const GLIDE=460,cardOf=id=>document.querySelector(`.pickable[data-pick="${id}"]`)?.getBoundingClientRect();
+function glide(){
+  const e=document.getElementById("place-card"),f=ui.from,t=performance.now()-ui.openAt;if(!e||!f||calm()||t>GLIDE)return;const r=e.getBoundingClientRect();
+  e.animate([{transform:`translate(${f.left-r.left}px,${f.top-r.top}px) scale(${f.width/r.width})`},{transform:"none"}],{duration:GLIDE,easing:"cubic-bezier(.22,1.1,.32,1)"}).currentTime=t}
+function goBack(room,id){
+  const e=document.getElementById("place-card"),box=document.getElementById("placing"),f=cardOf(id),done=()=>{if(ui.pick!==id||ui.busy)return;ui.pick=ui.slot=null;ui.closing=false;room.redraw();document.querySelector(`.pickable[data-pick="${id}"]`)?.focus({preventScroll:true})};
+  if(ui.closing||ui.busy)return;sfx.back();if(calm()||!e||!f)return done();ui.closing=true;const r=e.getBoundingClientRect();
+  e.animate([{transform:"none"},{transform:`translate(${f.left-r.left}px,${f.top-r.top}px) scale(${f.width/r.width})`}],{duration:240,easing:"cubic-bezier(.5,0,.3,1)",fill:"forwards"});box.classList.add("leaving");setTimeout(done,230)}
+addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("back")?.click()});
 const withCast=(id,slot)=>slot==="lead"&&DB.anime[id].ch?.length?{ch:ui.ch}:{};
 async function send(room,map){ui.busy=true;ui.err="";room.redraw();try{await room.put(map,Object.keys(map))}catch{ui.err="Someone was faster. Try again."}ui.busy=false;room.redraw()}
 
@@ -121,54 +149,77 @@ function bidPanel(room,g){
         h("button.pass",{id:"pass",disabled:!open||mine||out||!able||ui.busy,onclick:()=>send(room,{[`lots/${g.key}/out/${me}`]:true})},"I'm out")),
       ui.err&&h("p.err",{role:"alert"},ui.err),h("p",{},note)))}
 
-// Every show in the round. Shows already picked say who has them.
+// A face-down card keeps its front underneath, unseen, so nothing changes size when it turns over and the picture is ready.
+// Every show in the round. Shows already picked say who has them. While cards are being dealt and turned over, each one works out how far along it is, so a redraw never starts it again.
+const glow=s=>s?.kind==="signature"?listColor(s.owner):s?.kind==="shared"?listColor(s.by[0]):s?.kind==="flop"?"#6b5a16":"#fff";
 function table(room,g,user,x={}){
   const s=room.state,now=room.now(),end=g.ids.length-1,mineToo=g.order.includes(room.uid)&&!g.got?.has(room.uid)&&["reveal","bid","pick","mystery","place"].includes(g.phase),can=mineToo&&choices(g,room.uid,g.ids.filter(id=>![...(g.got||[])].some(([,l])=>l.id===id)));
-  return h("div.lots"+(x.small?".small-lots":""),{style:`--k:${g.ids.length}`},g.ids.map((id,i)=>{
+  return h("div.lots.small-lots",{style:`--k:${g.ids.length}`},g.ids.map((id,i)=>{
     const by=[...(g.got||[])].find(([,l])=>l.id===id),l=by?.[1],f=g.flips[i],age=now-(f?.up??0),shut=i<end?age<0:!l,sold=l&&`${person(s,by[0]).name} $${l.c}`,dear=can&&!l&&!can.includes(id),mine=x.pick&&!l&&!dear,tag=mine?`Pay $${owes(g,room.uid,g.c,id)}`:`$${tagOf(g,id)}`;
-    const card=shut?face(g,id,g.cards[i],user,{back:true,tag:i===end&&tag,dear}):face(g,id,g.cards[i],user,{age,sold,tag,dear});
-    if(mine)return h("button.pickable",{"data-pick":id,"data-quiet":"","aria-pressed":String(ui.pick===id),"aria-label":`${i===end?"The mystery show":title(id)}, ${tag.toLowerCase()}`,onclick:()=>{ui.pick=id;ui.ch=[0];sfx.tap();room.redraw()}},card);
-    return h("div.flip"+(shut&&i<end?".shut":"")+(l||x.dim||(dear&&x.pick)?".picked":""),{"data-at":f?.up},card)}))}
+    const card=shut?face(g,id,g.cards[i],user,{back:true,tag:i===end&&tag,dear}):face(g,id,g.cards[i],user,{age,sold,since:now-(l?.at??0),tag,dear});
+    if(mine)return h("button.pickable",{id:"pick-"+i,"data-pick":id,"data-quiet":"","aria-label":`${i===end?"The mystery show":title(id)}, ${tag.toLowerCase()}`,onclick:e=>{Object.assign(ui,{pick:id,slot:null,ch:[0],closing:false,from:e.currentTarget.getBoundingClientRect(),openAt:performance.now(),focused:false});sfx.open();room.redraw()}},card);
+    const late=t=>Math.round(t-now)+"ms",timing=g.phase==="reveal"?`--deal:${late(g.dealt+dealAt(i)-120)};--turn:${late((f?.up??9e9)-150)};--hold:${late(f?.at??0)};--glow:${glow(g.cards[i])};--rumble:${late(g.opens-T.settle+350)}`:null;
+    return h("div.flip"+(shut&&i<end?".shut":"")+(g.phase==="reveal"&&shut?".dealing":"")+(f?.hold&&shut?".hold":"")+(l||(dear&&x.pick)?".picked":""),{"data-at":f?.up,style:timing},shut&&i<end&&h("div.under",{},face(g,id,g.cards[i],user,{tag})),card)}))}
+// Money counts down when it's spent, wherever the count had got to before a redraw.
+function countCash(g){
+  ui.cash??={};for(const e of document.querySelectorAll(".cash[data-u]")){const u=e.dataset.u,v=g.money[u],c=ui.cash[u];if(!c||c.room!==ui.room){ui.cash[u]={room:ui.room,from:v,to:v,at:-9e9};continue}
+    if(c.to!==v)ui.cash[u]={room:ui.room,from:c.to,to:v,at:performance.now()};const k=ui.cash[u];if(calm()||performance.now()-k.at>700)continue;
+    e.classList.add("spent");(function step(){const x=Math.min(1,(performance.now()-k.at)/700);if(!e.isConnected)return;e.textContent=`$${Math.round(k.from+(k.to-k.from)*(1-(1-x)**3))}`;if(x<1)requestAnimationFrame(step)})()}}
+// The house rule wheel slows down until it lands on tonight's rule.
+function spin(g,room,later){
+  const w=document.getElementById("wheel"),names=Object.keys(RULES),end=g.until-4400,len=2900,steps=22,last=names.indexOf(g.rule);let shown=-1;if(!w)return;
+  const land=()=>{if(w.dataset.set)return;w.dataset.set=1;w.textContent=RULES[g.rule][0];w.classList.add("landed");document.getElementById("wheel-text").textContent=ruleText(g.rule,g.solo);document.getElementById("wheel-note").classList.add("on");once("rule"+room.state.meta.seed,()=>room.now()-end<900&&sfx.ruled())};
+  if(calm())return land();
+  (function step(){if(!w.isConnected)return;const x=1-(end-room.now())/len;if(x>=1)return land();const n=Math.floor(steps*(1-(1-Math.max(0,x))**1.9));
+    if(n!==shown){shown=n;w.textContent=RULES[names[(last-steps+n+names.length*9)%names.length]][0];w.animate([{transform:"translateY(-45%)",opacity:.15},{transform:"none",opacity:1}],{duration:110,easing:"ease-out"});sfx.tick(n/steps)}requestAnimationFrame(step)})()}
 
+const SCENE={cast:"pink",world:"green",music:"cobalt",lead:"coral",end:"pink",genre:"green",anim:"yellow",story:"yellow"};
 // Also runs the daily draft (g.solo), which has no bidding and no clock.
 export function playing(room,later){
   const s=room.state,{meta}=s,g=read(s,room.now()),me=room.uid,seat=g.order.includes(me),user=seat?g.listOf(me):null,now=room.now();
   const key=x=>[x.phase,x.key,x.bids?.length,x.k,x.phase==="mystery"&&room.now()>=x.up].join();
-  if(ui.lot!==g.key+g.phase+g.k)Object.assign(ui,{lot:g.key+g.phase+g.k,slot:null,pick:null,ch:[0],busy:false,err:""});
-  const timed=g.until<Infinity,bar=()=>timed&&h("div.time",{},h("i",{id:"clock"}));let body,c="yellow";const names=Object.keys(RULES);
-  if(g.phase==="rule"){c="cobalt";body=h("div.stack.center.ruling",{},h("p.kick",{},meta.day?"Today's house rule":"Tonight's house rule"),h("h1",{id:"wheel"},""),h("p.lead",{id:"wheel-text",style:"min-height:3.2em"},""))}
+  if(ui.lot!==g.key+g.phase+g.k)Object.assign(ui,{lot:g.key+g.phase+g.k,slot:null,pick:null,ch:[0],busy:false,err:"",closing:false,from:null,openAt:performance.now(),focused:false});
+  const timed=g.until<Infinity,bar=()=>timed&&h("div.time",{},h("i",{id:"clock"}));let body,c="yellow",screen=null,hurry=null;
+  if(g.phase==="rule"){c="cobalt";body=h("div.stack.center.ruling",{},h("p.kick",{},meta.day?"Today's house rule":"Tonight's house rule"),h("h1",{id:"wheel"},""),h("p.lead",{id:"wheel-text",style:"min-height:3.2em"},""),h("p.saveup",{id:"wheel-note"},h("b",{},"★ "),saveUp(g.rule)))}
   else if(g.phase==="genre"){c="pink";const mineG=g.genres[me],opts=seat&&suggest(g,me),placed=seat&&g.builds[me].length;
     body=h("div.stack",{},h("div.row",{style:"justify-content:space-between"},h("h1",{},"What are you making?"),timed&&h("p.kick",{id:"call"})),bar(),h("p.lead",{},seat?(placed?"These genres fit your picks best. ":"These genres suit your list best. ")+"Yours gets its own slot, and shows that fit it earn a bonus."+(g.solo?"":" Everyone sees what you choose."):"Everyone is choosing a genre."),
       seat&&h("div.g3",{},opts.map(([k,,n])=>h("button.genre",{"aria-pressed":String(mineG?.g===k),disabled:!!mineG||ui.busy,onclick:()=>send(room,{[`genres/${me}`]:{g:k,at:room.stamp()}})},h("b",{},GENRES[k][0]),h("span",{},`Your slot: ${GENRES[k][1]}`),placed>0&&h("span",{},`${n} of ${placed} shows fit`)))),
       !g.solo&&h("div.who",{},g.order.map(u=>h("span",{},h("span.dot",{style:paint(color(s,u))}),`${person(s,u).name}: ${g.genres[u]?GENRES[g.genres[u].g][0]:"choosing"}`))))}
   else if(g.phase==="named"){c="pink";body=h("div.stack.center",{},h("h1",{},g.solo?"Your genre is in":"The genres are in"),h("div.g"+Math.min(3,g.order.length),{style:"width:100%"},g.order.map(u=>h("div.card-l",{style:paint(color(s,u))+";background:var(--c);color:var(--on)"},h("p.kick",{},person(s,u).name),h("h2",{},GENRES[g.genres[u].g][0]),h("p",{},GENRES[g.genres[u].g][1])))))}
-  else if(g.phase==="reveal"){c={cast:"pink",world:"green",music:"cobalt",lead:"coral",end:"pink",genre:"green",anim:"coral",story:"cobalt"}[g.catKey];
-    body=h("div.stack.center",{},h("h1",{},g.catKey==="genre"?"Genre slots":slotName(g.catKey)),h("p.lead",{},g.catKey==="genre"?g.order.map(u=>`${person(s,u).name}: ${slotName("genre",g.genres[u].g)}`).join(". ")+".":["anim","story"].includes(g.catKey)?`Worth ${times(1.5)}. Two of these are great at it, and one could be the mystery show.`:`Worth ${times(SLOTS.find(x=>x[0]===g.catKey)[2])}. Fill it now for the ${times(homeBonus(g.rule))} bonus.`),table(room,g,user))}
-  else if(g.phase==="bid"){c=g.top?color(s,g.top.uid):"yellow";body=h("div.stack.round",{},table(room,g,user,{small:true}),bidPanel(room,g))}
+  else if(g.phase==="reveal"){c=SCENE[g.catKey];
+    const stacked=STACKED.includes(g.catKey),worth=`Worth ${times(SLOTS.find(x=>x[0]===g.catKey)[2])}.`;
+    body=h("div.stack.round",{},h("div.turn",{},h("h2",{},slotName(g.catKey,g.solo?g.genres[me]?.g:null)),h("p",{},g.catKey==="genre"?(g.solo?worth:g.order.map(u=>`${person(s,u).name}: ${slotName("genre",g.genres[u].g)}`).join(". ")+"."):stacked?`Stacked with great shows. ${worth}`:`Shows known for this, plus a surprise. ${worth}`)),table(room,g,user))}
+  else if(g.phase==="bid"){c=g.top?color(s,g.top.uid):"yellow";body=h("div.stack.round",{},h("div.turn",{},h("h2",{},slotName(g.catKey)),h("p",{},"Bidding for first pick.")),table(room,g,user),bidPanel(room,g))}
   else if(g.phase==="mystery"){c="cobalt";const up=now>=g.up;body=h("div.stack.center.unveil",{},h("h1",{},up?title(g.id):"The mystery show"),h("p.lead",{},`${person(s,g.uid).name} took it for $${g.c}, whatever it is.`),
       h("div.flip"+(up?"":".shake"),{},face(g,g.id,g.special,user,up?{age:now-g.up,sold:`$${g.c}`}:{back:true})))}
   else if(g.phase==="over")body=h("h1",{},"That's a wrap");
   else if(g.phase==="place"){const mine=g.uid===me;c=color(s,g.uid);
-    body=h("div.block-lot",{},face(g,g.id,g.special,user,{big:true,sold:`$${g.c}`}),h("div.stack",{style:"align-content:start"},h("h2",{},title(g.id)),h("div.stack",{style:"gap:8px"},h("p.kick",{},mine?"It's yours. Where does it go?":`${person(s,g.uid).name} is finding a place for it`),bar(),timed&&h("p.small",{id:"call"})),
-      mine&&slotPicker(room,g,g.id,g.catKey),mine&&h("button.go",{disabled:ui.busy,onclick:()=>{sfx.lock();send(room,{[`left/${g.key}_${g.k}p`]:{id:g.id,slot:ui.slot,at:room.stamp(),...withCast(g.id,ui.slot)}})}},`Put it in ${slotName(ui.slot,g.genres[me]?.g)}`),ui.err&&h("p.err",{role:"alert"},ui.err)))}
-  else{const mine=g.phase==="pick"&&g.uid===me,who=person(s,g.uid).name,done=g.phase==="taken";c=done?"cream":color(s,g.uid);
-    const chosen=mine&&ui.pick,blind=chosen===g.ids.at(-1),pay=chosen&&owes(g,me,g.c,chosen),full=chosen&&tagOf(g,chosen),take=()=>{sfx.lock();const at=room.stamp(),k=`left/${g.key}_${g.k}`;send(room,{[k]:{uid:me,id:chosen,at},...(blind?{}:{[k+"p"]:{id:chosen,slot:ui.slot,at,...withCast(chosen,ui.slot)}})})};
+    body=h("div.block-lot",{},face(g,g.id,g.special,user,{big:true,sold:`$${g.c}`,since:now-g.since}),h("div.stack",{style:"align-content:start"},h("h2",{},title(g.id)),h("div.stack",{style:"gap:8px"},h("p.kick",{},mine?"It's yours. Where does it go?":`${person(s,g.uid).name} is finding a place for it`),!mine&&bar(),!mine&&timed&&h("p.small",{id:"call"}))));
+    if(mine){const put=()=>{sfx.lock();const slot=ui.slot||autoSlot(g,me,g.catKey);send(room,{[`left/${g.key}_${g.k}p`]:{id:g.id,slot,at:room.stamp(),...withCast(g.id,slot)}})};hurry=put;
+      screen=slotScreen(room,g,{id:g.id,special:g.special,price:`$${g.c}`,go:put,label:ui.slot?`Put it in ${slotName(ui.slot,g.genres[me]?.g)}`:"Pick a slot"})}}
+  else{const mine=g.phase==="pick"&&g.uid===me,who=person(s,g.uid).name,done=g.phase==="taken";c=g.solo?SCENE[g.catKey]:done?"cream":color(s,g.uid);
+    const chosen=mine&&ui.pick,blind=chosen===g.ids.at(-1),pay=chosen&&owes(g,me,g.c,chosen),full=chosen&&tagOf(g,chosen);
     body=h("div.stack.round",{},h("div.turn",{},h("h2",{},done?`${slotName(g.catKey)} is done`:g.solo?slotName(g.catKey,g.genres[me]?.g):mine?(g.k?"Your pick":"You get first pick"):`${who} ${g.k?"is picking":"gets first pick"}`),
-        h("p",{},done?h("span",{},"Next round coming up."):mine?`${g.k||g.solo?"":`You won with $${g.c}. `}Each card says what you'd pay.`:g.k?`${who} pays the show's price${g.c>1?`, or $${g.c} if that's more`:""}.`:`${who} won the bidding at $${g.c}.`)),
-      !done&&timed&&h("div.stack.count",{},h("div.time",{},h("i",{id:"clock"})),h("p.kick",{id:"call"})),table(room,g,user,{pick:mine,small:true}),
-      mine&&h("div.picker",{},chosen&&!blind&&slotPicker(room,g,chosen,g.catKey),blind&&h("p",{},"It turns over once you take it, and you have to keep it."),chosen&&pay<full&&h("p",{},`You can't afford any of these, so you get the cheapest for $${pay}.`),h("button.go.take",{id:"take","data-quiet":"",disabled:!chosen||ui.busy,onclick:take},!chosen?"Pick a show":blind?`Take the mystery show for $${pay}`:`Take it for ${slotName(ui.slot,g.genres[me]?.g)}, $${pay}`),ui.err&&h("p.err",{role:"alert"},ui.err)))}
+        h("p",{},done?h("span",{},nextUp(g,me)):mine?`${g.k||g.solo?"":`You won with $${g.c}. `}Tap a show to take it.`:g.k?`${who} pays the show's price${g.c>1?`, or $${g.c} if that's more`:""}.`:`${who} won the bidding at $${g.c}.`)),
+      table(room,g,user,{pick:mine}),!done&&timed&&!chosen&&h("div.stack.count",{},h("div.time",{},h("i",{id:"clock"})),h("p.kick",{id:"call"})));
+    if(chosen){const take=()=>{const at=room.stamp(),k=`left/${g.key}_${g.k}`,slot=ui.slot||autoSlot(g,me,g.catKey);sfx.lock();send(room,{[k]:{uid:me,id:chosen,at},...(blind?{}:{[k+"p"]:{id:chosen,slot,at,...withCast(chosen,slot)}})})};hurry=take;
+      screen=slotScreen(room,g,{id:chosen,special:g.cards[g.ids.indexOf(chosen)],price:`Pay $${pay}`,blind,back:()=>goBack(room,chosen),go:take,label:blind?`Take the mystery show for $${pay}`:ui.slot?`Put it in ${slotName(ui.slot,g.genres[me]?.g)} for $${pay}`:"Pick a slot",note:pay<full&&`You can't afford any of these, so you get the cheapest for $${pay}.`})}}
   const k0=key(g),tick=()=>{const t=room.now(),x=read(room.state,t);cues(room,x);duties(room,x);
     if(key(x)!==k0)return room.redraw();
     if(x.phase==="reveal"&&document.querySelector(".flip.shut")&&+document.querySelector(".flip.shut").dataset.at<=t)return room.redraw();
     const bar=document.getElementById("clock"),call=document.getElementById("call"),left=Math.max(0,x.until-t),len=x.phase==="bid"?clock(x.rule,x.bids.length):x.solo&&["pick","place","genre"].includes(x.phase)?T.solo:x.phase==="pick"?T.pick+(x.k?0:T.sold):T[x.phase]||1;
     if(bar)bar.style.width=Math.min(1,left/len)*100+"%";
     if(call&&left<Infinity){const n=Math.ceil(Math.min(left,len)/1000),say=x.phase==="bid"?(x.settled?(x.top?"Sold!":"No bids"):!x.top?`${n}s to open`:left<1500?"Going twice…":left<3200?"Going once…":`${n}s`):n+"s";if(call.textContent!==say)call.textContent=say}
-    if(x.phase==="rule"){const w=document.getElementById("wheel"),spin=x.until-4600-t,set=spin<=0;
-      if(!w.dataset.set){w.textContent=set?RULES[x.rule][0]:RULES[names[Math.floor(t/190)%names.length]][0];if(set){w.dataset.set=1;w.classList.add("landed");document.getElementById("wheel-text").textContent=ruleText(x.rule,x.solo);once("rule"+meta.seed,sfx.win)}else sfx.tick(1-spin/2900)}}};
-  later(setInterval(tick,150));queueMicrotask(tick);
+    // Out of time: whatever is chosen so far goes through, instead of a show picked by the game.
+    if(hurry&&left<900&&!ui.busy&&!ui.closing)hurry()};
+  later(setInterval(tick,100));
+  const shade=TONES[c]||c,was=ui.shade;if(was!==shade)Object.assign(ui,{shade,wasShade:was,shadeAt:performance.now()});
+  queueMicrotask(()=>{tick();countCash(g);if(g.phase==="rule")spin(g,room,later);
+    const e=document.getElementById("placing");if(e){glide();if(!ui.focused){ui.focused=true;e.focus({preventScroll:true})}}});
   const quiet=["rule","over"].includes(g.phase);
-  return[h("section.block",tone(c),h("div.wrap.stack.shop.auction",{style:"padding-block:4px 40px"},!quiet&&g.phase!=="genre"&&status(room,g),!quiet&&g.cat>=0&&g.phase!=="genre"&&route(g),body,!quiet&&ruleTag(g))),
-    !quiet&&block("cream",h("div.g2.odd",{},g.order.map(u=>board({name:person(s,u).name,color:color(s,u),picks:g.builds[u],genre:g.genres[u]?.g}))))];
+  const t=tone(c);t.style+=`;--was:${ui.wasShade||shade};--shift:-${Math.round(Math.min(9e5,performance.now()-ui.shadeAt))}ms`;
+  return[h("section.block.shift",t,h("div.wrap.stack.shop.auction",{style:"padding-block:4px 40px"},!quiet&&g.phase!=="genre"&&status(room,g),!quiet&&g.cat>=0&&g.phase!=="genre"&&route(g),body,!quiet&&ruleTag(g))),
+    !quiet&&block("cream",h("div.g2.odd",{},g.order.map(u=>board({name:person(s,u).name,color:color(s,u),picks:g.builds[u],genre:g.genres[u]?.g})))),screen];
 }
 
 // Final result: 60% score, 40% share of the votes. With two drafters only guests' votes count.

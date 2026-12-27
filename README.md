@@ -7,7 +7,7 @@ Plain HTML, CSS and JavaScript.
 `python tools/serve.py`, then open http://127.0.0.1:8123
 
 ## Check and publish
-- `python -X utf8 tools/check.py` plays the whole site in about 80 seconds: auctions with two and three players, the daily draft, a song room, every page on desktop and phone sizes, and the balance simulations. It needs Chrome. Games run 8 times faster and stay on this computer. Screenshots land in `tools/.cache/shots`. `--only odd,solo` runs just those, and `--clock` confirms that fast games end like normal ones.
+- `python -X utf8 tools/check.py` plays the whole site in about 2 minutes: auctions with two and three players, the daily draft, a song room, every page on desktop and phone sizes, and the balance simulations. It needs Chrome. Games run 8 times faster and stay on this computer. Screenshots land in `tools/.cache/shots`. `--only odd,solo` runs just those, and `--clock` confirms that fast games end like normal ones.
 - `python -X utf8 tools/publish.py "What changed"` runs the check, publishes, and waits until it's live.
 - `index.html` lists a fingerprint for each file, written by `publish.py`. Without a fresh one, browsers keep old files, so publish that way even for small edits. Open pages move to a new version when someone changes page or comes back to the tab, never during a game.
 - Local games don't test `database.rules.json`. After changing what rooms save, play one game online.
@@ -32,16 +32,18 @@ To move to another project:
 `js/auction.js` holds the rules and `js/stage.js` the screens. Everything is worked out from the room's seed and its log of bids, so every screen agrees.
 
 - Eight slots in two halves. `SLOTS` sets their order and worth: Animation and Story x1.5, Main character/s, Ending and the genre slot x1.25, the rest x1.
-- Each round shows two more shows than there are bidders; Animation, Story and the genre round show three more. Animation and Story always include two well-known shows that score 8 or more there.
+- Each round shows two more shows than there are bidders; Animation, Story and the genre round show three more.
+- Rounds lean toward their slot: all but one of the shows are known for it, meaning it scores well there compared with the show's other slots (`themed`). The genre round deals shows that fit someone's genre. The mystery show can be anything.
+- Animation and Story are stacked (`STACKED`): they always include three well-known shows that score 8 or more there (`tune.great`), and shows that good are kept for them. The screens mark them from the start, so people save money.
 - Each round has one auction, for first pick, starting at $1. The winner takes any show and the others pick in order of their last bid. Every show has a price: half its value (`tune.tag`), or $4 for the face-down one (`tagOf`). The winner pays their bid or the price, whichever is higher; the others pay half their last bid (`tune.share`) or the price. People can only take shows they can afford while keeping $1 for each slot they have left. If that's none of them, they get the cheapest for what they have (`choices`, `owes`). Ties go to whoever has more money, then to an order that rotates.
 - The last show is face down. Anyone can pick it, but it only turns over once it's taken. If nobody picks it, it stays secret. Anyone who runs out of time gets the face-up show they rated highest (`autoPick`).
-- A show goes in any empty slot, and filling the current category multiplies it by 1.25 (`tune.home`).
+- A show goes in any empty slot and scores the same there whichever round it came from. `slotScreen` in `js/stage.js` is the full-screen choice.
 - Any show a player in the game rated 10 gets the galaxy card and the full-screen reveal. Shows someone rated 1 or 2 look dirty and broken. `special` decides, and `look` in `js/stage.js` draws them.
 - Ratings are compared with how that person usually rates (`fairly`), so someone who rates harder gets the same chances.
 - Halfway, each player picks a genre (`GENRES`), which sets their genre slot and a bonus of up to 20 points.
 - One house rule per game (`RULES`). "Draft again" doesn't repeat one until all have been seen.
 - Signature shows are listed in `data/signatures.json`, by exact title. The owner gets +1, and a rival who wins it gets +2.
-- Clocks are in `T`, in milliseconds.
+- Clocks are in `T`, in milliseconds. Cards are dealt and turned over by the room's clock, so everyone sees the same thing. The page is rebuilt on every change, so animations work out how far along they are instead of starting again.
 - The host's screen closes each sale and picks for anyone who runs out of time. If the host is asleep or gone, the next person's screen does it.
 
 A slot scores its hidden score, plus or minus the rating (`POWER` in `js/market.js`), plus perks, times its bonuses and worth. There is no upper limit. If anyone votes, the result is 60% of the points plus a 40-point share of the vote. With two bidders, only guests' votes count. When a change makes older auctions unplayable, raise `VERSION` in `js/stage.js`.
@@ -49,9 +51,9 @@ A slot scores its hidden score, plus or minus the rating (`POWER` in `js/market.
 Money limits are checked by each screen, not by the database, so a technical friend could get around them.
 
 ## The daily draft
-`js/solo.js`. The game is the auction's, with `meta.solo` set: same cards, slots, house rules and scoring, but no bidding. You pay each show's price from $40 (`tune.solo`), and the face-down show costs $2 (`tune.soloMystery`).
+`js/solo.js`. The game is the auction's, with `meta.solo` set: same cards, slots, house rules and scoring, but no bidding. You pay each show's price from $100. Prices are 2.5 times the auction's (`tune.solo`), and the face-down show costs $4 (`tune.soloMystery`).
 
-- Everyone gets the same cards, drawn from everyone's lists. The seed is the date, and each house rule comes up once every 14 days (`ruleOf`).
+- Everyone gets the same cards, drawn from everyone's lists. The seed is the date, and each house rule comes up once every 13 days (`ruleOf`).
 - One try a day. The game is kept in the browser under the person's name, so closing the page loses nothing. If someone already has a score today, they see their result instead.
 - Practice games are unlimited. The best score for each house rule, daily or practice, is its record.
 - Scores go in the online `gallery`, as `day-<date>-<name>_<uid>` or `rec-<rule>-<seed>-<name>_<uid>`. The database lets each be written once. Scores that can't be sent wait in the browser (`club-out`).
@@ -67,4 +69,5 @@ Genre scores come from `tools/genres.txt`: one line per show, with a letter for 
 ## Look and sound
 - Every section is a `block(color, ...)` from `js/core.js`; colors are in `TONES`.
 - `js/motion.js` adds scroll effects through `data-in` and `data-count`. Pages show everything without it, and it stays off when someone prefers reduced motion.
-- `js/sound.js` makes the sound effects. They never play over a song clip.
+- `js/sound.js` plays the sound effects from `audio/sounds.mp3`. They never play over a song clip.
+- `python -X utf8 tools/sounds.py <folder>` builds that file. Cards, chips and knocks are recordings from [Kenney's](https://kenney.nl/assets/category:Audio) Casino Audio, Impact Sounds and Interface Sounds (public domain, CC0). The chimes, bells and booms are made by the script.

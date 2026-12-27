@@ -1,48 +1,69 @@
-// Sound effects, made on the fly. Nothing plays before the first tap, while muted, or over a song clip.
+// Sound effects. The recordings are in one file, audio/sounds.mp3, made by tools/sounds.py. Nothing plays before the first tap, while muted, or over a song clip.
 import {store} from "./core.js";
-let ctx=null,out=null,muted=store.get("club-mute",false),busy=()=>false;
+const AT={"slide0":[0.09,0.22],"slide1":[0.4,0.22],"slide2":[0.71,0.22],"slide3":[1.02,0.22],"flip0":[1.33,0.3],"flip1":[1.72,0.3],"flip2":[2.11,0.3],"flip3":[2.5,0.3],"fan":[2.89,0.6],"shove":[3.58,0.3],"chip0":[3.97,0.16],"chip1":[4.22,0.16],"chip2":[4.47,0.16],"chips":[4.72,0.298],"wood":[5.108,0.1],"knock":[5.298,0.16],"plank":[5.548,0.3],"thud":[5.938,0.4],"punch":[6.428,0.35],"crack":[6.868,0.5],"pop":[7.458,0.09],"chime":[7.638,0.95],"bell":[8.678,1.9],"swell":[10.668,1.75],"boom":[12.508,1.5],"shimmer":[14.098,2.6]};
+let ctx=null,bus=null,echo=null,clips=null,muted=store.get("club-mute",false),busy=()=>false;
 export const quietWhen=f=>busy=f;
 export const isMuted=()=>muted;
 export function setMuted(v){muted=v;store.set("club-mute",v);if(v)ctx?.suspend();else wake()}
+// Everything goes through one limiter, so sounds that land together never distort. Some of it also goes through a small room.
+export function setup(c){
+  const end=c.createDynamicsCompressor(),out=c.createGain(),tone=c.createBiquadFilter(),wet=c.createGain(),hall=c.createConvolver(),n=Math.floor(c.sampleRate*1.1),b=c.createBuffer(2,n,c.sampleRate);
+  Object.entries({threshold:-14,knee:10,ratio:14,attack:.002,release:.16}).forEach(([k,v])=>end[k].value=v);out.gain.value=.8;tone.type="highshelf";tone.frequency.value=6000;tone.gain.value=-4;
+  for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);let y=0;for(let i=0;i<n;i++){y+=.32*((Math.random()*2-1)-y);d[i]=y*Math.exp(-5*i/n)}}
+  hall.buffer=b;wet.gain.value=.55;wet.connect(hall).connect(tone);tone.connect(end).connect(out).connect(c.destination);return{bus:tone,echo:wet}}
+const load=c=>fetch(new URL("audio/sounds.mp3"+(window.FILES?.["sounds.mp3"]?"?v="+window.FILES["sounds.mp3"]:""),document.baseURI)).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,no)=>c.decodeAudioData(b,ok,no)));
+let trying=false;
 function wake(){if(muted)return;const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
-  if(!ctx){ctx=new A();out=ctx.createGain();out.gain.value=.22;out.connect(ctx.destination)}
+  if(!ctx){ctx=new A();({bus,echo}=setup(ctx))}
+  if(!clips&&!trying){trying=true;load(ctx).then(b=>clips=b).catch(()=>{}).finally(()=>trying=false)} // no file, no sound: the next tap tries again
   if(ctx.state!=="running")ctx.resume().catch(()=>{})}
-function note(f,at=0,len=.12,type="triangle",vol=1,to=f){
-  if(!ctx||muted||busy())return;const t=ctx.currentTime+at,o=ctx.createOscillator(),g=ctx.createGain();
-  o.type=type;o.frequency.setValueAtTime(f,t);if(to!==f)o.frequency.exponentialRampToValueAtTime(to,t+len);
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+len);
-  o.connect(g).connect(out);o.start(t);o.stop(t+len+.02)}
-function hiss(len,from,to,vol){
-  if(!ctx||muted||busy())return;const t=ctx.currentTime,b=ctx.createBuffer(1,ctx.sampleRate*len,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=b;f.type="bandpass";f.Q.value=.8;f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(to,t+len);
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(f).connect(g).connect(out);s.start(t)}
-const run=(fs,step,len,type,vol)=>fs.forEach((f,i)=>note(f,i*step,len,type,vol));
+// v: how loud. at: seconds from now. rate: speed and pitch. pan: -1 left to 1 right. wet: how much room. len: cut it short.
+let desk=null;
+export const playOn=d=>desk=d; // for tests: play into another context
+function play(name,{v=1,at=0,rate=1,pan=0,wet=.12,len}={}){
+  const d=desk||(ctx&&clips&&!muted&&!busy()?{ctx,bus,echo,clips}:null),a=AT[name];if(!d||!a)return;const c=d.ctx,t=c.currentTime+at,s=c.createBufferSource(),g=c.createGain(),long=len??a[1]/rate;
+  s.buffer=d.clips;s.playbackRate.value=rate;g.gain.setValueAtTime(v,t);if(len){g.gain.setValueAtTime(v,t+len*.6);g.gain.linearRampToValueAtTime(0,t+len)}
+  let last=s.connect(g);if(pan&&c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=pan;last=last.connect(p)}
+  last.connect(d.bus);if(wet){const w=c.createGain();w.gain.value=wet;last.connect(w).connect(d.echo)}
+  s.start(t,a[0],long*rate)}
+// Notes are counted in half steps from C. Everything stays in one key, so sounds that overlap still fit together.
+const note=(n,o={})=>play(o.on||"chime",{v:.7,wet:.3,...o,rate:2**(n/12)}),tune=(ns,step,o={})=>ns.forEach((n,i)=>note(n,{...o,at:(o.at||0)+i*step,v:(o.v||.7)*(1-.04*i)}));
+const PENTA=[0,2,4,7,9],up=i=>PENTA[i%5]+12*Math.floor(i/5),any=n=>Math.floor(Math.random()*n),vary=(x=.05)=>1+(Math.random()*2-1)*x;
 export const sfx={
-  tap:()=>note(520,0,.06,"sine",.55,720),
-  go:()=>run([392,587],.06,.12,"triangle",.8),
-  flip:()=>hiss(.28,500,2600,.7),
-  beep:()=>note(660,0,.09,"square",.3),
-  right:(streak=1)=>{const up=2**(Math.min(streak-1,7)/12);run([523,659,784].map(f=>f*up),.07,.2,"triangle",.9)},
-  wrong:()=>{note(220,0,.22,"sawtooth",.35,150);note(165,.12,.28,"sawtooth",.3,104)},
-  lock:()=>{note(160,0,.14,"sine",1.4,70);note(880,.05,.16,"triangle",.6)},
-  buy:(c=5)=>{note(160,0,.12,"sine",1.2,70);const n=c>=18?4:c>=8?3:2;for(let i=0;i<n;i++)note(1320*2**(i*2/12),.05+i*.055,.14,"triangle",.5)},
-  lucky:()=>{hiss(.7,900,7000,.35);run([523,659,784,1047,1319,1568],.075,.5,"triangle",.7);run([2093,2637,3136],.1,.6,"sine",.25)},
-  take:()=>note(700,0,.2,"triangle",.6,260),
-  turn:()=>run([659,988],.1,.22,"sine",.8),
-  bid:n=>{note(440*2**(Math.min(n,18)/12),0,.1,"square",.35);note(660*2**(Math.min(n,18)/12),.05,.12,"triangle",.8)},
-  gavel:()=>[0,.16].forEach(t=>{note(190,t,.09,"square",.7,80);note(900,t,.03,"square",.3,300)}),
-  heart:()=>[0,.55].forEach(t=>{note(74,t,.16,"sine",1.8,46);note(66,t+.17,.18,"sine",1.5,40)}),
-  drum:()=>{[0,.07,.14,.21,.28].forEach((t,i)=>note(120,t,.06,"triangle",.4+i*.15,90));note(95,.38,.4,"sine",1.8,42);hiss(.5,3000,700,.4)},
-  galaxy:()=>{note(38,0,1.7,"sine",2,62);note(57,0,1.7,"sawtooth",.35,110);hiss(1.7,120,5200,.5);for(let i=0;i<22;i++)note(300*2**(i/8),.25+i*.062,.09,"sine",.12+i*.02);
-    note(48,1.7,1.5,"sine",2.6,26);note(130,1.7,.5,"square",.9,40);[523,784,1047,1319,1568,2093].forEach((f,i)=>note(f,1.78+i*.05,1.9,"triangle",.5));[2637,3136,4186,3520,5274].forEach((f,i)=>note(f,2.1+i*.17,.7,"sine",.22))},
-  gross:()=>{note(150,0,.16,"sine",1.6,45);hiss(.34,900,160,.9);for(let i=0;i<9;i++)note(92+i*7,.36+i*.06,.07,"sawtooth",.24,78+i*9);note(196,.98,.5,"sawtooth",.26,120);for(let i=0;i<14;i++)note(228+(i%2)*22,1+i*.035,.04,"sawtooth",.1)},
-  sad:()=>[311,294,277].forEach((f,i)=>note(f,i*.24,.22,"sawtooth",.3,f*.97))||note(261,.72,.6,"sawtooth",.32,220),
-  sign:(i=0)=>{hiss(.5,400,5000,.4);const t=[[523,784,1047,1319],[659,523,784,1175],[392,587,698,988]][Math.max(0,i)%3];run(t,.13,.34,"triangle",.95);run(t.map(f=>f/2),.13,.34,"sine",.6);note(t[3],.55,.7,"sine",.7)},
-  roll:()=>{for(let i=0;i<26;i++)note(105+i*1.5,i*.068,.06,"triangle",.25+i*.035,85);note(70,1.8,.5,"sine",1.8,38);hiss(.6,5000,900,.4)},
-  steal:()=>{run([988,831,740,988],.08,.16,"square",.35);note(196,.32,.4,"sawtooth",.3,392)},
-  tick:(x=0)=>note(420+x*500,0,.04,"square",.18),
-  scene:i=>note(330*2**([0,2,4,7,9,12,14,16][i%8]/12),0,.25,"sine",.6),
-  win:()=>{run([523,659,784,1047],.1,.32,"triangle",.9);run([262,392],.2,.5,"sine",.7)},
-  lose:()=>run([392,370,349,330],.14,.26,"triangle",.7)};
+  tap:()=>play("wood",{v:.3,rate:1.25*vary(),wet:0}),
+  go:()=>{play("wood",{v:.35,wet:0});tune([7,12],.07,{v:.32})},
+  // Cards
+  deal:i=>play("slide"+i%4,{v:.55,rate:vary(.07),pan:-.4+i*.17}),
+  flip:(i=any(4))=>{play("flip"+i%4,{v:.75,rate:1+i*.025,pan:-.36+i*.17});note(up(i),{v:.2,at:.09})},
+  hold:()=>play("swell",{v:.5,rate:2.3,wet:.2}),
+  open:()=>{play("fan",{v:.55,rate:1.25});note(7,{v:.16,at:.12})},
+  back:()=>play("shove",{v:.5,rate:1.1}),
+  slot:()=>{play("pop",{v:.55,rate:vary(.04)});play("wood",{v:.2,wet:0})},
+  lock:()=>{play("thud",{v:.9});play("plank",{v:.4,at:.01});tune([7,12],.08,{v:.35,at:.05})},
+  buy:(c=5)=>{const n=c>=25?6:c>=12?4:c>=5?3:2;for(let i=0;i<n;i++)play("chip"+i%3,{v:.95-.05*i,at:.02+i*.065,rate:vary(.06),pan:-.15+i*.06});if(c>=12)play("chips",{v:.85,at:.03+n*.065})},
+  // Special cards
+  sign:(i=0)=>{play("boom",{v:.55});const t=[[0,7,12,16],[4,0,7,14],[-5,2,7,11]][Math.max(0,i)%3];tune(t,.105,{v:.62,wet:.4});tune(t.map(x=>x-12),.105,{v:.3});note(t[3],{on:"bell",v:.4,at:.42,wet:.4});play("shimmer",{v:.22,at:.35})},
+  heart:()=>{[0,.34].forEach((at,i)=>{play("thud",{v:.75,at});[[0,4],[7,12]][i].forEach(n=>note(n,{v:.5,at:at+.02,wet:.4}))});note(16,{on:"bell",v:.3,at:.7,wet:.5})},
+  drum:()=>{play("boom",{v:.8});play("punch",{v:.5});[-12,-5,0,7].forEach((n,i)=>note(n,{on:"bell",v:.36,at:.02*i,wet:.5}))},
+  gross:()=>{play("punch",{v:.8,rate:.72});play("crack",{v:.5,rate:.8,at:.05});[4,3,2].forEach((n,i)=>note(n-12,{v:.5,at:.42+i*.2}));note(1-12,{v:.55,at:1.02});note(-5-12,{v:.4,at:1.02});play("knock",{v:.35,at:1.3,rate:.7})},
+  lucky:()=>{tune([0,4,7,12,16,19],.07,{v:.5,wet:.4});play("shimmer",{v:.45,at:.2})},
+  galaxy:()=>{play("swell",{v:1,wet:.4});for(let i=0;i<14;i++)play("thud",{v:.18+i*.045,at:.2+1.45*(1-(1-i/14)**1.7),rate:.8+i*.03});tune([0,2,4,7,9,12,14,16,19,21],.13,{v:.2,at:.35,wet:.6});
+    play("boom",{v:1.2,at:1.7});play("crack",{v:.45,at:1.7,rate:.7});[-12,-5,0,4,7,12,16].forEach((n,i)=>note(n,{on:"bell",v:.42,at:1.72+i*.035,wet:.7}));play("shimmer",{v:.7,at:1.85,wet:.5});tune([19,24,28,31],.16,{v:.22,at:2.3,wet:.7})},
+  roll:()=>{for(let i=0;i<24;i++)play("knock",{v:.1+i*.018,at:1.78*(1-(1-i/24)**1.5),rate:.75+i*.012,pan:i%2?.2:-.2});play("swell",{v:.5,at:.1})},
+  stacked:()=>{play("swell",{v:.6,rate:3});play("boom",{v:1,at:.5});[-12,-5,0,4,7].forEach((n,i)=>note(n,{on:"bell",v:.42,at:.52+i*.03,wet:.5}));tune([7,12,16],.13,{v:.5,at:.8,wet:.4});play("shimmer",{v:.35,at:1})},
+  // Bidding
+  bid:n=>{play("chip"+n%3,{v:.6,rate:vary()});play("chip"+(n+1)%3,{v:.35,at:.05});note(up(Math.min(n-1,11)),{v:.45})},
+  gavel:()=>[0,.17].forEach((at,i)=>{play("plank",{v:.8+.2*i,at,rate:.9});play("knock",{v:.5,at})}),
+  turn:()=>tune([7,12],.12,{v:.5}),
+  steal:()=>{play("shove",{v:.7});tune([12,11,7,3],.075,{v:.42});play("punch",{v:.45,at:.3})},
+  beep:()=>note(9,{v:.35,wet:.05,len:.16}),
+  // Wheel, scores and scenes
+  tick:(x=0)=>play("wood",{v:.26,rate:1+x*.45,wet:.05}),
+  ruled:()=>{play("boom",{v:.7});[0,4,7,12].forEach((n,i)=>note(n,{v:.5,at:i*.045,wet:.4}));note(12,{on:"bell",v:.35,at:.2,wet:.4})},
+  scene:i=>note(up(i%10),{v:.4,wet:.4}),
+  right:(streak=1)=>{const k=Math.min(streak-1,6);tune([0,4,7].map(n=>n+up(k)),.075,{v:.55})},
+  wrong:()=>{tune([-5,-8],.15,{v:.6});play("knock",{v:.35,rate:.7})},
+  win:()=>{play("boom",{v:.6,at:.54});tune([-5,0,4,7],.13,{v:.6});[0,4,7,12].forEach(n=>{note(n,{v:.42,at:.54,wet:.5});note(n,{on:"bell",v:.2,at:.56,wet:.5})});tune([16,19,24],.12,{v:.4,at:.78,wet:.5});play("shimmer",{v:.45,at:.62})},
+  lose:()=>{tune([7,4,2],.17,{v:.5});note(0,{v:.5,at:.55,wet:.4});note(-5,{v:.3,at:.55})}};
 for(const e of ["pointerup","touchend","keydown","click"])addEventListener(e,wake,{capture:true,passive:true});
 addEventListener("click",e=>{const b=e.target.closest?.("button,a,label,select");if(b&&!b.disabled&&!b.dataset.quiet)b.classList.contains("go")?sfx.go():sfx.tap()},{capture:true});

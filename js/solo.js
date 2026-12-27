@@ -1,13 +1,13 @@
 // The daily draft: everyone gets the same cards once a day. Also practice games, the ranking and a record for each house rule.
 // The game itself is the auction's (auction.js and stage.js) with meta.solo set. Scores go in the online gallery, where nobody can change them afterwards.
 import {DB,block,h,paint,person,rng,shuffle,store} from "./core.js";
-import {GENRES,RULES,SLOTS,baseScore,deal,drawRule,purse,read,scoreBuild,tagOf} from "./auction.js";
+import {GENRES,RULES,SLOTS,baseScore,deal,budget,drawRule,read,ruleName,ruleText,scoreBuild,tagOf} from "./auction.js";
 import {board as build,cut,fresh,outdated,playing} from "./stage.js";
 import {backend,startSolo,watchGallery} from "./room.js";
 import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 
-const V=1; // goes up when scores from before an update can't be compared anymore. Records start over then.
+const V=2; // goes up when scores from before an update can't be compared anymore. Records start over then.
 const STEP=520,f=n=>n.toFixed(1),place=n=>n+(["th","st","nd","rd"][n%100>10&&n%100<14?0:n%10]||"th");
 
 // Days follow each person's own clock, like the date on their phone.
@@ -15,17 +15,17 @@ export const today=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].
 const dayNumber=day=>{const [y,m,d]=day.split("-").map(Number);return Math.floor(Date.UTC(y,m-1,d)/864e5)};
 const dayBefore=day=>{const [y,m,d]=day.split("-").map(Number);return today(new Date(y,m-1,d-1))};
 const dayName=day=>{const [y,m,d]=day.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-US",{month:"short",day:"numeric"})};
-// Every house rule comes up once every 14 days.
+// Every house rule comes up once before any repeats.
 export const ruleOf=day=>{const keys=Object.keys(RULES),n=dayNumber(day);return shuffle(keys,rng("rules"+Math.floor(n/keys.length)))[n%keys.length]};
 const setup=(seed,rule)=>({seed,rule,solo:true,lists:DB.people.map(p=>p.user).sort(),order:["me"]});
 // A fingerprint of the cards, their prices and their scores. If an update changes them in the middle of a day, scores from before aren't compared with scores from after.
-export function deckOf(meta){const D=deal(meta,{}),g={solo:true,rule:meta.rule,lists:meta.lists},r=rng(JSON.stringify([V,purse(meta),Object.entries(D).map(([k,ids])=>ids.map(id=>[id,tagOf(g,id,ids),baseScore(id,k)]))]));return Math.floor(r()*2**31).toString(36)}
+export function deckOf(meta){const D=deal(meta,{}),g={solo:true,rule:meta.rule,lists:meta.lists},r=rng(JSON.stringify([V,budget(meta.rule),Object.entries(D).map(([k,ids])=>ids.map(id=>[id,tagOf(g,id,ids),baseScore(id,k)]))]));return Math.floor(r()*2**31).toString(36)}
 
 // Scores: what's online, plus any that couldn't be sent yet.
 let online=null,sending=false;
 const waiting=()=>store.get("club-out",{});
 const all=()=>[...Object.entries(online||{}),...Object.entries(waiting()).filter(([id])=>!Object.keys(online||{}).some(k=>k.startsWith(id+"_")))].map(([id,x])=>({...x,id}))
-  .filter(x=>x.theme==="solo"&&RULES[x.rule]&&Number.isFinite(x.final)&&person(x.by)).sort((a,b)=>a.at-b.at);
+  .filter(x=>x.theme==="solo"&&ruleName(x.rule)&&Number.isFinite(x.final)&&person(x.by)).sort((a,b)=>a.at-b.at);
 async function send(){
   if(sending)return;sending=true;
   try{const b=await backend(false);for(const [id,x] of Object.entries(waiting())){const key=`gallery/${id}_${b.uid}`,drop=()=>{const o=waiting();delete o[id];store.set("club-out",o)};
@@ -84,12 +84,12 @@ export function soloHome(){
     play.href="#daily"+(who?"-"+who:"");play.textContent=who&&(played(who)||(on&&old.phase==="done"))?"See today's results":on?"Continue daily draft":"Play daily draft";
     const before=dayBefore(now),won=winnersOf(before),rule=RULES[ruleOf(now)][0];
     day.replaceChildren(...[h("div.g2.wide",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Today's draft"),h("p.lead",{},`${dayName(now)}. House rule: ${rule}.`),
-        h("p",{},`Everyone gets the same cards and one try. You have $${purse({solo:true,rule:ruleOf(now)})} for eight shows, so you can't always afford the best one.`),
+        h("p",{},`Everyone gets the same cards and one try. You have $${budget(ruleOf(now))} for eight shows, so you can't always afford the best one.`),
         h("div.stack",{style:"gap:8px"},h("b",{},"You are"),h("div.row",{role:"group","aria-label":"You are"},DB.people.map(p=>h("button",{"aria-pressed":String(p.user===who),onclick:()=>{store.set("club-list",p.user);fill()}},p.user))))),
       h("div.stack",{},got===false&&h("p",{},"Couldn't load your friends' scores. You can still play, and your score is sent once you're back online."),got===null?h("p",{},"Loading scores…"):ranking(now,who),
         won.length>0&&h("p",{},h("b",{},"Yesterday: "),`${won.map(x=>x.by).join(" and ")} won with ${f(won[0].final)} points.`))),
       won.length>0&&DB.ready&&h("div.g2.odd",{style:"margin-top:28px"},won.map(x=>card(x)))].filter(Boolean));
-    rules.replaceChildren(...Object.entries(RULES).map(([k,[t,d]])=>{const r=recordOf(k);return h("div",{},h("b",{},t),h("span",{},d),h("div.record",{},h("span",{},r?[h("b.points",{},f(r.final)),` ${r.by}`]:"No record yet"),h("button",{"aria-label":`${r?"Beat":"Set"} the ${t} record`,onclick:()=>practice(k)},r?"Beat it":"Set it")))}));
+    rules.replaceChildren(...Object.entries(RULES).map(([k,[t]])=>{const r=recordOf(k);return h("div",{},h("b",{},t),h("span",{},ruleText(k,true)),h("div.record",{},h("span",{},r?[h("b.points",{},f(r.final)),` ${r.by}`]:"No record yet"),h("button",{"aria-label":`${r?"Beat":"Set"} the ${t} record`,onclick:()=>practice(k)},r?"Beat it":"Set it")))}));
   };
   fill();return{play,day,rules,fill}}
 
@@ -131,5 +131,5 @@ export function soloRoom(room,later){
 // Daily builds for the Gallery. Today's stay hidden until you've played.
 export function dailyWall(){
   const who=person(store.get("club-list",""))?.user,l=all().filter(x=>x.day&&(x.day<today()||(x.day===today()&&who&&played(who)))),days=[...new Set(l.map(x=>x.day))].sort().reverse().slice(0,14);
-  return days.flatMap(d=>{const {same,other}=scoresOf(d),won=d<today()?winnersOf(d):[];return[...same,...other].map(x=>card(x,`${dayName(d)}, ${RULES[x.rule][0]}. ${f(x.final)} points${won.some(y=>y.by===x.by)?", winner":""}`))})}
+  return days.flatMap(d=>{const {same,other}=scoresOf(d),won=d<today()?winnersOf(d):[];return[...same,...other].map(x=>card(x,`${dayName(d)}, ${ruleName(x.rule)}. ${f(x.final)} points${won.some(y=>y.by===x.by)?", winner":""}`))})}
 export const seeGallery=g=>{online=g||{}};

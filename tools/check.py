@@ -208,7 +208,7 @@ def solo(r):  # the daily draft on two devices, practice in the middle of it, th
     da, db = state(a, "yMarsss"), state(b, "sgout")
     out = a.js("const A=await import('/js/auction.js'),S=await import('/js/solo.js'),[a,b]=" + json.dumps([da, db]) + """,o={bad:[]};for(const s of [a,b]){const g=A.read(s,Infinity),p=g.builds.me;if(g.phase!=='over'||p.length!==8||new Set(p.map(x=>x.slot)).size!==8)o.bad.push('unfinished build');if(g.money.me<0)o.bad.push('overspent');for(const l of g.log)if(l.c>A.tagOf(g,l.id,A.deal(s.meta,s.genres)[l.catKey]))o.bad.push('paid too much')}
       const cards=s=>JSON.stringify(A.deal(s.meta,{}));if(cards(a)!==cards(b)||a.meta.rule!==b.meta.rule)o.bad.push('different cards on the same day');if(S.ruleOf(S.today())!==a.meta.rule)o.bad.push('wrong house rule');
-      const days=[...Array(14)].map((_,i)=>S.ruleOf(S.today(new Date(2027,0,4+i))));o.rules=new Set([...Array(28)].map((_,i)=>S.ruleOf(S.today(new Date(2027,0,4+i))))).size;if(o.rules!==14)o.bad.push('some house rules never come up');
+      const days=[...Array(14)].map((_,i)=>S.ruleOf(S.today(new Date(2027,0,4+i))));o.rules=new Set([...Array(28)].map((_,i)=>S.ruleOf(S.today(new Date(2027,0,4+i))))).size;if(o.rules!==13)o.bad.push('some house rules never come up');
       const l=Object.entries(JSON.parse(localStorage['club:gallery']||'{}')).filter(([k])=>k.startsWith('day-'));o.days=new Set(l.map(([k])=>k.split('_')[0])).size;o.rank=S.scoresOf(S.today());return o""")
     for x in out["bad"]: r.errors.append(("", "result: " + x))
     err("", out["days"] == 2, f"{out['days']} daily scores saved, not 2"); err("", [x["place"] for x in out["rank"]["same"]] in ([1, 2], [1, 1]), "the ranking is wrong")

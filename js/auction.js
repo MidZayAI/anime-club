@@ -20,28 +20,34 @@ export const RULES={
   opposite:["Opposite day","Ratings flip: a 1/10 from you counts like a 10/10. Shows anyone here rated 4 or lower score +4 and cost $10 or more."],studio:["Studio loyalty","+2 points for each pair of shows from the same studio."],
   thieves:["Thieves' night","+2 for taking a show a rival gave 9 or 10."],blind:["Blind faith","Ratings stay hidden until a show is picked."],
   speed:["Speed round","The clock is 5 seconds, and raises start at $3."],broke:["Broke","Everyone starts with $60 instead of $100."],
-  home:["Home advantage","Filling the current category is worth x1.5 instead of x1.25."],mainfirst:["Main event first","Ending, genre, Animation and Story come first, so pick your genre now."]};
-// Two rules mean something else when there's no bidding.
-const ALONE={speed:"You get 8 seconds for each choice.",broke:"You have less money, and prices drop to match."};
+  mainfirst:["Main event first","Ending, genre, Animation and Story come first, so pick your genre now."]};
+// Alone there's no bidding and prices are higher, so some rules read differently. AMOUNT: [with friends, alone] in dollars.
+export const AMOUNT={bargains:[5,12],savers:[5,10]};
+const ALONE={speed:"You get 10 seconds for each show.",broke:"You start with $60 instead of $100, and prices drop to match.",
+  bargains:`Any show that cost $${AMOUNT.bargains[1]} or less scores +2.`,savers:`Every $${AMOUNT.savers[1]} you have left at the end is worth 1 point.`,
+  opposite:"Ratings flip: a 1/10 from you counts like a 10/10. Shows any of you rated 4 or lower score +4 and cost $25 or more."};
 export const ruleText=(rule,solo)=>solo&&ALONE[rule]||RULES[rule][1];
+// Rules that no longer come up, for builds made with them.
+export const ruleName=rule=>RULES[rule]?.[0]??{home:"Home advantage"}[rule];
 export const drawRule=(seen=[])=>{const left=Object.keys(RULES).filter(k=>!seen.includes(k));return shuffle(left.length?left:Object.keys(RULES))[0]};
 
-// Times in ms.
-export const T={rule:7500,flip:1500,settle:1200,star:4200,slam:1700,first:14000,raise:8000,sold:2200,pick:20000,place:15000,genre:20000,named:3000,mystery:4400,turn:2000,taken:2600,solo:8000,next:1300};
+// Times in ms. A round starts with a banner if it's stacked (big), then the cards are dealt face down (deal) and turn over one by one:
+// every flip ms for a normal card, a glow (hold) and a moment to look (show) for a special one, and slam then star for a perfect 10.
+export const T={rule:7500,big:2300,deal:1000,flip:520,hold:750,show:900,settle:1100,star:4200,slam:1700,first:14000,raise:8000,sold:2200,pick:20000,place:15000,genre:20000,named:3000,mystery:4400,turn:2000,taken:2600,solo:10000,next:1300,warn:2600};
 export const clock=(rule,bids)=>rule==="speed"?5000:bids?T.raise:T.first;
 export const steps=rule=>rule==="speed"?[3,8]:[1,5];
 export const budget=rule=>rule==="broke"?60:100;
-export const tune={home:1.25,fit:12,tie:8,share:.5,tag:.5,mystery:8,hated:20,solo:40,soloMystery:4};
-// Drafting alone is all about a tight budget: enough for a few big shows, never for all of them.
-export const purse=meta=>meta.solo?Math.round(tune.solo*budget(meta.rule)/100):budget(meta.rule);
-export const homeBonus=rule=>rule==="home"?1.5:tune.home;
+export const tune={fit:12,tie:8,share:.5,tag:.5,mystery:8,hated:20,solo:2.5,soloMystery:3,great:3,keep:8,known:1.8,floor:5};
+// The rounds with an extra card and two shows that are great at it. Everyone is told to save up for them.
+export const STACKED=["anim","story"];
 export const catsFor=rule=>{const k=SLOTS.map(s=>s[0]);return rule==="mainfirst"?[...k.slice(4),...k.slice(0,4)]:k};
 const genreAt=rule=>rule==="mainfirst"?0:4;
 
 export const priceOf=id=>Math.max(1,Math.round(cost(fame(id))));
 // Every show has a price, a share of its value, so two good ones can't both go for nothing. The mystery show's never changes, so it gives nothing away.
+// Alone, prices are higher (tune.solo), because nobody else pushes them up: enough for a few big shows, never for all of them.
 // On Opposite day the hated shows are the prize, so they aren't cheap.
-export const tagOf=(g,id,ids=g.ids)=>Math.max(1,Math.ceil((id===ids.at(-1)?(g.solo?tune.soloMystery:tune.mystery):g.rule==="opposite"&&hated(id,g.lists)?Math.max(tune.hated,priceOf(id)):priceOf(id))*tune.tag*budget(g.rule)/100));
+export const tagOf=(g,id,ids=g.ids)=>Math.max(1,Math.ceil((id===ids.at(-1)?(g.solo?tune.soloMystery:tune.mystery):g.rule==="opposite"&&hated(id,g.lists)?Math.max(tune.hated,priceOf(id)):priceOf(id))*tune.tag*(g.solo?tune.solo:1)*budget(g.rule)/100));
 // What someone pays for a show: what their bid costs them or the show's price, whichever is higher, but never more than they can spare.
 export const owes=(g,u,c,id,ids=g.ids)=>Math.max(c,Math.min(g.max(u),tagOf(g,id,ids)));
 // The shows someone can take: the ones they can afford, or the cheapest left if that's none, so nobody gets stuck. Without this, spending everything early would still get you big shows late.
@@ -51,6 +57,10 @@ export const lostPrice=c=>Math.max(1,Math.ceil(c*tune.share));
 export const genreScore=(id,g)=>DB.scores.genres[id]?.[g]??2;
 export const belongs=(id,g)=>DB.scores.genres[id]?.[g]!=null;
 export const baseScore=(id,slot,genre)=>slot==="genre"?genreScore(id,genre):slot==="anim"?.65*slotScore(id,"anim")+.35*slotScore(id,"art"):slotScore(id,slot);
+// What a show is known for: how far a slot stands out from the rest of that same show.
+const KNOWN=SLOTS.map(s=>s[0]).filter(k=>k!=="genre");
+export const knownFor=(id,k)=>baseScore(id,k)-KNOWN.reduce((s,x)=>s+(x===k?0:baseScore(id,x)),0)/(KNOWN.length-1);
+const themed=(id,k)=>baseScore(id,k)>=tune.floor&&knownFor(id,k)>=tune.known;
 // Some people rate harder than others. A rating counts as the one that sits equally high on everyone's lists taken together.
 let scale=null;
 function fairScale(){
@@ -79,16 +89,18 @@ export function deal(meta,genres){
   const lists=list(meta.lists),ready=lists.length&&list(meta.order).every(u=>genres?.[u]),key=meta.seed+meta.rule+lists+(ready?list(meta.order).map(u=>genres[u].g):"");if(deals.has(key))return deals.get(key);
   const n=lists.length,r=rng(meta.seed+"auction"),pool=new Map();
   for(const u of new Set(lists))for(const x of poolFor(u)){const o=pool.get(x.a.f)||{a:x.a,best:-1,by:new Set()};if(x.score>o.best){o.a=x.a;o.best=x.score}o.by.add(u);pool.set(x.a.f,o)}
-  const deck=shuffle([...pool.values()].sort((x,y)=>x.a.f-y.a.f),r),out={},cats=SLOTS.map(s=>s[0]).filter(k=>k!=="genre"),size=k=>n+2+(k==="anim"||k==="story"||k==="genre");
+  const deck=shuffle([...pool.values()].sort((x,y)=>x.a.f-y.a.f),r),out={},cats=SLOTS.map(s=>s[0]).filter(k=>k!=="genre"),size=k=>n+2+(STACKED.includes(k)||k==="genre");
   const seen=new Set(),veil=(k,q)=>{const l=out[k]=shuffle(out[k],q);const last=l.length-1;if(seen.has(l[last])){const j=l.findIndex(id=>!seen.has(id));if(j>=0)[l[j],l[last]]=[l[last],l[j]]}};
   for(const k of cats)out[k]=[];
   const put=(k,test)=>{if(out[k].length>=size(k))return false;const i=deck.findIndex(test);if(i<0)return false;out[k].push(deck.splice(i,1)[0].a.id);return true};
-  for(const k of["anim","story"])for(let i=0;i<2;i++)put(k,o=>baseScore(o.a.id,k)>=8&&priceOf(o.a.id)>=12)||put(k,o=>baseScore(o.a.id,k)>=7.5);
+  for(const k of STACKED)for(let i=0;i<tune.great;i++)put(k,o=>baseScore(o.a.id,k)>=8&&priceOf(o.a.id)>=12)||put(k,o=>baseScore(o.a.id,k)>=7.5);
   const spots=shuffle(cats,r);let s=0;const spot=test=>{for(let i=0;i<cats.length;i++){const k=spots[s++%cats.length];if(put(k,test)){seen.add(out[k].at(-1));return}}};
   for(const u of new Set(lists)){const t=shuffle(DB.signatures[u]||[],r).map(t=>DB.byTitle[t]?.f).find(f=>deck.some(o=>o.a.f===f));if(t)spot(o=>o.a.f===t)}
   spot(o=>special(o.a.id,lists).kind==="shared");
-  const house=meta.rule==="gems"?null:HOUSE[meta.rule];if(house)for(const k of cats)if(!out[k].some(id=>house(DB.anime[id],lists))&&put(k,o=>house(o.a,lists)))seen.add(out[k].at(-1));
-  const fill=k=>{for(let i=0;out[k].length<size(k)&&deck.length;i++){const u=lists[(i+s)%n];put(k,o=>o.by.has(u))||put(k,()=>true)}s++};
+  const house=meta.rule==="gems"?null:HOUSE[meta.rule];if(house)for(const k of cats)if(!out[k].some(id=>house(DB.anime[id],lists))&&(put(k,o=>house(o.a,lists)&&themed(o.a.id,k))||put(k,o=>house(o.a,lists))))seen.add(out[k].at(-1));
+  // Great Animation and Story shows are kept for their own rounds, so saving up pays off. Special cards can still turn up anywhere.
+  // Shows known for the category, except two: one of them could be the mystery show, so at least one face-up show is anything at all.
+  const fill=k=>{for(let i=0;out[k].length<size(k)&&deck.length;i++){const u=lists[(i+s)%n],free=o=>k==="genre"||STACKED.includes(k)||STACKED.every(x=>baseScore(o.a.id,x)<tune.keep);(k!=="genre"&&out[k].length<size(k)-2&&(put(k,o=>o.by.has(u)&&free(o)&&themed(o.a.id,k))||put(k,o=>free(o)&&themed(o.a.id,k))))||put(k,o=>o.by.has(u)&&free(o))||put(k,free)||put(k,()=>true)}s++};
   cats.forEach(k=>{fill(k);veil(k,r)});
   spare.set(spareKey(meta),deck.map(o=>o.a.id));
   if(ready){out.genre=[];const q=rng(meta.seed+"genre");for(const u of list(meta.order)){const g=genres[u].g,top=deck.filter(o=>belongs(o.a.id,g)).sort((x,y)=>genreScore(y.a.id,g)-genreScore(x.a.id,g)||x.a.id-y.a.id).slice(0,8),strong=top.filter(o=>genreScore(o.a.id,g)>=6),pick=shuffle(strong.length?strong:top,q)[0];if(pick&&put("genre",o=>o===pick))seen.add(pick.a.id)}fill("genre");veil("genre",q)}
@@ -100,17 +112,18 @@ export function deal(meta,genres){
 export function read(state,now){
   const {meta}=state,order=list(meta.order),lists=list(meta.lists),rule=meta.rule,cats=catsFor(rule),genres=state.genres||{},dealt=deal(meta,genres),solo=!!meta.solo,listOf=u=>solo?meta.mine:lists[order.indexOf(u)],wait=ms=>!solo?ms:rule==="speed"?T.solo:Infinity;
   const g={solo,order,lists,rule,cats,genres,listOf,spare:spare.get(spareKey(meta))||[],builds:{},money:{},log:[],cat:-1};
-  for(const u of order){g.builds[u]=[];g.money[u]=purse(meta)}
+  for(const u of order){g.builds[u]=[];g.money[u]=budget(rule)}
   g.open=u=>SLOTS.map(s=>s[0]).filter(k=>!g.builds[u].some(p=>p.slot===k)&&(k!=="genre"||genres[u]));
   g.max=u=>g.money[u]-(SLOTS.length-g.builds[u].length-1);
-  const take=(u,id,c,slot,cat,x={})=>{g.money[u]-=c;g.builds[u].push({uid:u,id,c,slot,home:slot===cat,...x})};
+  const take=(u,id,c,slot,x={})=>{g.money[u]-=c;g.builds[u].push({uid:u,id,c,slot,...x})};
   let t=(meta.startedAt||now)+T.rule;if(now<t)return{...g,phase:"rule",since:t-T.rule,until:t};
   for(let ci=0;ci<cats.length;ci++){
     const cat=cats[ci];
     if(ci===genreAt(rule)){if(!order.every(u=>genres[u]))return{...g,phase:"genre",since:t,until:t+wait(T.genre),cat:ci};t=Math.max(t,...order.map(u=>genres[u].at||0))+T.named;if(now<t)return{...g,phase:"named",since:t-T.named,until:t,cat:ci}}
     const ids=dealt[cat]||[],key="c"+ci,rec={...state.lots?.[key]},got=new Map(),ties=order.map((_,i)=>order[(i+ci)%order.length]);
-    const cards=ids.map(id=>special(id,lists)),star=i=>cards[i]?.ten&&rule!=="blind",flips=[];let at=t;ids.slice(0,-1).forEach((_,i)=>{flips.push({at,up:at+(star(i)?T.slam:250),star:star(i)});at+=star(i)?T.star:T.flip});
-    const opens=at+T.settle,bids=list(rec.bids),top=bids.at(-1),able=u=>g.max(u)>=(top?top.c+steps(rule)[0]:1),out=u=>!!rec.out?.[u]||!able(u),round={key,ids,cards,cat:ci,catKey:cat,bids,top,got,flips,opens};
+    const cards=ids.map(id=>special(id,lists)),star=i=>cards[i]?.ten&&rule!=="blind",flips=[],dealt0=t+(STACKED.includes(cat)?T.big:0);let at=dealt0+T.deal;
+    ids.slice(0,-1).forEach((_,i)=>{const hold=!star(i)&&!!cards[i].kind&&(rule!=="blind"||cards[i].kind==="big"),up=at+(star(i)?T.slam:hold?T.hold:0);flips.push({at,up,star:star(i),hold});at=star(i)?at+T.star:up+(hold?T.show:T.flip)});
+    const opens=at+T.settle,bids=list(rec.bids),top=bids.at(-1),able=u=>g.max(u)>=(top?top.c+steps(rule)[0]:1),out=u=>!!rec.out?.[u]||!able(u),round={key,ids,cards,cat:ci,catKey:cat,bids,top,got,flips,opens,dealt:dealt0};
     if(solo){rec.sold={at:opens,n:"0"};if(now<opens&&!state.left?.[key+"_0"])return{...g,...round,phase:"reveal",since:t,until:opens}}
     if(!rec.sold){const rivals=order.filter(u=>u!==top?.uid&&!out(u));
       return{...g,...round,able,out,gaveUp:rec.out||{},rivals,phase:now<opens?"reveal":"bid",since:t,until:(top?Math.max(top.at||now,opens):opens)+clock(rule,bids.length),settled:!rivals.length}}
@@ -122,9 +135,9 @@ export function read(state,now){
       const c=owes(g,uid,least,pick.id,ids),i=ids.indexOf(pick.id),hidden=i===ids.length-1,turn=(pick.at||now)+T.turn,up=turn+(star(i)?T.slam:0),x={uid,c,k,free,id:pick.id,special:cards[i],hidden,turn,up,star:star(i)};t=pick.at||now;
       if(hidden){const done=turn+(star(i)?T.star:T.mystery-T.turn);if(now<done&&!spot)return{...g,...sold,...x,phase:"mystery",since:t,until:done};if(!spot)t=done}
       if(!spot)return{...g,...sold,...x,phase:"place",since:t,until:t+wait(T.place)};
-      got.set(uid,x);g.log.push({...x,key:key+"_"+k,cat:ci,catKey:cat,bids:k?[]:final,at:spot.at||now});
-      take(uid,pick.id,c,spot.slot,cat,{ch:spot.ch,special:cards[i]});t=spot.at||now}
-    const rest=solo?T.next:T.taken;if(now<t+rest)return{...g,...sold,phase:"taken",since:t,until:t+rest};t+=rest;
+      got.set(uid,{...x,at:spot.at||now});g.log.push({...x,key:key+"_"+k,cat:ci,catKey:cat,bids:k?[]:final,at:spot.at||now});
+      take(uid,pick.id,c,spot.slot,{ch:spot.ch,special:cards[i]});t=spot.at||now}
+    const rest=solo?(STACKED.includes(cats[ci+1])&&!STACKED.includes(cat)?T.warn:T.next):T.taken;if(now<t+rest)return{...g,...sold,phase:"taken",since:t,until:t+rest};t+=rest;
   }
   return{...g,phase:"over"}}
 
@@ -147,9 +160,9 @@ export function scorePick(g,u,p){
   const add=(n,why)=>{v+=n;notes.push([n,why])};
   if(s.kind==="signature")s.owner===user?add(1,"signature"):add(2,"stolen");else if(s.kind==="shared")add(1,"shared favorite");
   if(HOUSE[g.rule]?.(a,g.lists))g.rule==="opposite"?add(4,"hated"):add(2,RULES[g.rule][0].toLowerCase());
-  if(g.rule==="bargains"&&p.c<=5)add(2,"bargain");
+  if(g.rule==="bargains"&&p.c<=AMOUNT.bargains[+g.solo])add(2,"bargain");
   if(g.rule==="thieves"&&g.lists.some(x=>x!==user&&fairRating(x,p.id)>=9))add(2,"stolen from a rival");
-  v=Math.max(0,v);const times=[];if(p.home)times.push(homeBonus(g.rule));
+  v=Math.max(0,v);const times=[];
   if(g.rule==="gobig"&&p===g.builds[u].reduce((m,x)=>x.c>m.c?x:m,p))times.push(2);
   const final=times.reduce((x,y)=>x*y,v);return{p,base,notes,times,final,worth:WORTH[p.slot],points:final*WORTH[p.slot]}}
 
@@ -170,6 +183,6 @@ export function identity(g,u){
 
 export function scoreBuild(g,u){
   const rows=SLOTS.map(([k])=>g.builds[u].find(p=>p.slot===k)).filter(Boolean).map(p=>scorePick(g,u,p)),slots=rows.reduce((s,r)=>s+r.points,0),id=identity(g,u),extra=[];
-  if(g.rule==="savers")extra.push(["Money left",Math.floor(g.money[u]/5)]);
+  if(g.rule==="savers")extra.push(["Money left",Math.floor(g.money[u]/AMOUNT.savers[+g.solo])]);
   if(g.rule==="studio"){const c={};for(const p of g.builds[u])for(const s of DB.anime[p.id].s||[])c[s]=(c[s]||0)+1;extra.push(["Studio pairs",2*Object.values(c).reduce((s,n)=>s+n*(n-1)/2,0)])}
   return{rows,slots,id,extra,total:slots+id.bonus+extra.reduce((s,x)=>s+x[1],0)}}
