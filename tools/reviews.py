@@ -1,16 +1,26 @@
-"""Build data/scores.json: how good each show is at each draft slot, judged from AniList reviews.
+"""Build data/scores.json: how good each show is at each draft slot, from 1 to 10.
 
-Run after update.py:  python -X utf8 tools/reviews.py   (about 6 minutes the first time, then cached in tools/.cache)
+Run after update.py:  python -X utf8 tools/reviews.py   (about 8 minutes the first time, then cached in tools/.cache)
 
-Every sentence about a slot counts as praise or a complaint. Shows with few reviews are pulled toward their other seasons,
-then toward what their average score predicts. The result is a rank from 1 to 10 among everyone's finished shows.
+Five sources are blended (see WEIGHTS):
+  critic   tools/critic.json, Claude's own score for each slot. Edit it freely; leave a slot out if you don't know.
+  mal      tools/mal_ratings.json, average story, animation, sound and character ratings from MyAnimeList reviews up to
+           October 2020 (public-domain dataset kaggle.com/datasets/stoicstatic/mal-top-10k-anime-details).
+           To rebuild it: python -X utf8 tools/reviews.py mal path/to/downloaded.zip
+  text     praise and complaints counted in AniList reviews
+  fans     how many people favorited its characters on AniList (main character and side cast only)
+  crowd    its overall AniList score
 Only the numbers are published, never the review text.
 """
-import bisect, json, math, re, sys, time
+import csv, io, json, math, re, statistics, sys, time, zipfile
 from update import ROOT, fetch
 
 QUERY = """query($ids:[Int]){Page(perPage:5){media(idMal_in:$ids,type:ANIME){idMal reviews(perPage:25,sort:RATING_DESC){nodes{body(asHtml:false)}}}}}"""
 CACHE = ROOT / "tools/.cache/reviews.json"
+FANS = """query($ids:[Int]){Page(perPage:10){media(idMal_in:$ids,type:ANIME){idMal characters(perPage:8,sort:FAVOURITES_DESC){edges{role node{favourites}}}}}}"""
+WEIGHTS = {"critic": 4, "mal": 3, "text": 1, "fans": .8, "crowd": 1}
+# Which review rating speaks for which slot, and how strongly. Reviewers never rated the others.
+MAL = {"story": ("story", 1), "lead": ("character", .5), "cast": ("character", 1), "anim": ("animation", 1), "art": ("animation", .7), "music": ("sound", 1), "end": ("story", .3)}
 SLOTS = {
     "story": r"story|stories|storyline|storytelling|plots?|narrative|writing|written|pacing|premise",
     "lead": r"protagonists?|main characters?|mc|lead|leads|main cast|hero|heroine|main duo|main couple",
@@ -63,66 +73,97 @@ def tally(texts):
 RX = {k: re.compile(r"\b(?:" + v + r")\b") for k, v in SLOTS.items()}
 
 
+def read_mal(path):
+    """Average each category's ratings per show. A 0 means the reviewer skipped it."""
+    csv.field_size_limit(10 ** 8)
+    keep = set(json.loads((ROOT / "data/scores.json").read_text("utf-8"))["shows"]) | set(json.loads((ROOT / "tools/critic.json").read_text("utf-8")))
+    cats, sums = ["story", "animation", "sound", "character"], {}
+    with zipfile.ZipFile(path) as z, z.open("MAL Anime Reviews 85k.csv") as f:
+        for r in csv.DictReader(io.TextIOWrapper(f, "utf-8", errors="replace", newline="")):
+            m = re.search(r"/anime/(\d+)", r["Anime URL"] or "")
+            if m and m[1] in keep:
+                for c in cats:
+                    v = (r[c.title() + " Rating"] or "").strip()
+                    if v.isdigit() and 1 <= int(v) <= 10:
+                        t = sums.setdefault(m[1], {k: [0, 0] for k in cats})[c]
+                        t[0] += int(v); t[1] += 1
+    out = {i: {c: [t[1], round(t[0] / t[1], 2)] for c, t in v.items() if t[1]} for i, v in sorted(sums.items(), key=lambda x: int(x[0]))}
+    (ROOT / "tools/mal_ratings.json").write_text("{\n" + ",\n".join(f'"{i}":{json.dumps(v)}' for i, v in out.items()) + "\n}\n", "utf-8")
+    print(len(out), "shows with MyAnimeList ratings,", sum(v["story"][0] for v in out.values() if "story" in v), "reviews")
+
+
+def collect(file, query, ids, size, pick):
+    """Fetch what's missing from AniList and remember it."""
+    cache = json.loads(file.read_text("utf-8")) if file.exists() else {}
+    todo = [i for i in ids if str(i) not in cache]
+    for n in range(0, len(todo), size):
+        part = todo[n:n + size]
+        for m in fetch("https://graphql.anilist.co", {"query": query, "variables": {"ids": part}})["data"]["Page"]["media"]:
+            cache[str(m["idMal"])] = pick(m)
+        for i in part:
+            cache.setdefault(str(i), [])
+        file.write_text(json.dumps(cache, ensure_ascii=False), "utf-8")
+        print(f"{file.stem} {min(n + size, len(todo))}/{len(todo)}", flush=True)
+        time.sleep(1.5)
+    return cache
+
+
 def main():
     anime = json.loads((ROOT / "data/anime.json").read_text("utf-8"))
     people = json.loads((ROOT / "data/people.json").read_text("utf-8"))["people"]
     ids = sorted({r[0] for p in people for r in p["list"] if r[1] == 2})
     CACHE.parent.mkdir(exist_ok=True)
-    cache = json.loads(CACHE.read_text("utf-8")) if CACHE.exists() else {}
-    todo = [i for i in ids if str(i) not in cache]
-    for n in range(0, len(todo), 5):
-        part = todo[n:n + 5]
-        for m in fetch("https://graphql.anilist.co", {"query": QUERY, "variables": {"ids": part}})["data"]["Page"]["media"]:
-            cache[str(m["idMal"])] = [r["body"] for r in m["reviews"]["nodes"]]
-        for i in part:
-            cache.setdefault(str(i), [])
-        CACHE.write_text(json.dumps(cache, ensure_ascii=False), "utf-8")
-        print(f"reviews {min(n + 5, len(todo))}/{len(todo)}", flush=True)
-        time.sleep(1.5)
+    reviews = collect(CACHE, QUERY, ids, 5, lambda m: [r["body"] for r in m["reviews"]["nodes"]])
+    fans = collect(ROOT / "tools/.cache/fans.json", FANS, ids, 10, lambda m: [[e["role"], e["node"]["favourites"]] for e in m["characters"]["edges"]])
+    critic = json.loads((ROOT / "tools/critic.json").read_text("utf-8"))
+    mal = json.loads((ROOT / "tools/mal_ratings.json").read_text("utf-8"))
 
-    counts = {i: tally(cache[str(i)]) for i in ids}
-    fam, seen = {}, {}
+    counts = {i: tally(reviews[str(i)]) for i in ids}
+    family = {}
     for i in ids:
-        f = anime[str(i)]["f"]
-        seen[f] = seen.get(f, 0) + len(cache[str(i)])
-        for k, (p, q) in counts[i].items():
-            t = fam.setdefault(f, {s: [0, 0] for s in SLOTS})[k]
-            t[0] += p; t[1] += q
-    crowd = lambda i: anime[str(i)].get("a") or anime[str(i)]["m"] * 10 or 65
-    raw = {i: {} for i in ids}
+        family.setdefault(anime[str(i)]["f"], []).append(i)
+    rows = {i: family[anime[str(i)]["f"]] for i in ids}
+    crowd = {i: anime[str(i)].get("a") or anime[str(i)]["m"] * 10 or 65 for i in ids}
+    out = {i: [] for i in ids}
     for k in SLOTS:
-        # What share of praise does an average score usually go with? A weighted straight line answers that.
-        pts = [(crowd(i), *counts[i][k]) for i in ids if sum(counts[i][k])]
-        w = sum(p + q for _, p, q in pts); mx = sum(x * (p + q) for x, p, q in pts) / w; my = sum(p for _, p, _ in pts) / w
-        slope = max(.006, sum((p + q) * (x - mx) * (p / (p + q) - my) for x, p, q in pts) / sum((p + q) * (x - mx) ** 2 for x, p, q in pts))
+        mine = {i: critic[str(i)][k] for i in ids if k in critic.get(str(i), {})}
+        mean, spread = statistics.mean(mine.values()), statistics.pstdev(mine.values())
+
+        def scale(d):  # put a source on the same 1 to 10 footing as the critic scores
+            m, s = statistics.mean(d.values()), statistics.pstdev(d.values()) or 1
+            return {i: max(1, min(10, mean + spread * (v - m) / s)) for i, v in d.items()}
+
+        src = {"critic": (mine, lambda i: 1), "crowd": (scale(crowd), lambda i: 1)}
+        # Reviews of this entry count in full, reviews of its other seasons a quarter.
+        n, avg = {}, {}
+        if k in MAL:
+            cat, trust = MAL[k]
+            for i in ids:
+                got = [((1 if j == i else .25) * mal[str(j)][cat][0], mal[str(j)][cat][1]) for j in rows[i] if cat in mal.get(str(j), {})]
+                if got:
+                    n[i] = sum(w for w, _ in got); avg[i] = sum(w * v for w, v in got) / n[i]
+            src["mal"] = (scale(avg), lambda i, t=trust: t * n[i] / (n[i] + 12))
+        said, share = {}, {}
         for i in ids:
-            base = min(.97, max(.03, my + slope * (crowd(i) - mx)))
-            P, Q = fam[anime[str(i)]["f"]][k]; p, q = counts[i][k]
-            family = (P + 12 * base) / (P + Q + 12)
-            share = (p + 4 * family) / (p + q + 4)
-            # Being talked about for something is a compliment too, as long as the talk is good.
-            talk = sum(counts[i][k]) / (sum(sum(v) for v in counts[i].values()) or 1); usual = w / TOTAL(counts)
-            # Niche shows are mostly reviewed by their fans, so overall reputation counts on top.
-            raw[i][k] = share + .004 * (crowd(i) - mx) + .07 * max(-1, min(1, math.log((talk + .03) / (usual + .03)))) * (share > my) * min(1, len(cache[str(i)]) / 8)
-        if "-v" in sys.argv:
-            print(k, "praise", round(my, 2), "slope", round(slope, 4), "mentions", w)
-    out = {}
-    order = {k: sorted(raw[i][k] for i in ids) for k in SLOTS}
-    for i in ids:
-        s = {k: round(1 + 9 * (bisect.bisect_left(order[k], raw[i][k]) + bisect.bisect_right(order[k], raw[i][k]) - 1) / 2 / (len(ids) - 1), 1) for k in SLOTS}
-        told = [k for k in SLOTS if sum(counts[i][k]) >= 4]
-        up = sorted((k for k in told if s[k] >= 7.5), key=lambda k: -s[k])[:2]
-        down = sorted((k for k in told if s[k] <= 4), key=lambda k: s[k])[:1]
-        out[i] = [seen[anime[str(i)]["f"]], [s[k] for k in SLOTS], up, down]
+            p, q = (sum((1 if j == i else .25) * counts[j][k][x] for j in rows[i]) for x in (0, 1))
+            if p + q >= 3:
+                said[i] = p + q; share[i] = (p + 3) / (p + q + 5)
+        src["text"] = (scale(share), lambda i: said[i] / (said[i] + 25))
+        if k in ("lead", "cast"):
+            want = "MAIN" if k == "lead" else "SUPPORTING"
+            top = {i: math.log10(10 + max((f for r, f in fans[str(i)] if r == want), default=0)) for i in ids if fans[str(i)]}
+            src["fans"] = (scale(top), lambda i: 1)
+        for i in ids:
+            parts = [(WEIGHTS[s] * trust(i), d[i]) for s, (d, trust) in src.items() if i in d]
+            out[i].append(sum(w * v for w, v in parts) / sum(w for w, _ in parts))
+    # Averaging sources squeezes scores toward the middle, so stretch each slot back out.
+    for x in range(len(SLOTS)):
+        col = [out[i][x] for i in ids]; m, s = statistics.mean(col), statistics.pstdev(col)
+        for i in ids:
+            out[i][x] = round(max(1, min(10, 5.5 + 2 * (out[i][x] - m) / s)), 1)
     (ROOT / "data/scores.json").write_text('{"slots":' + json.dumps(list(SLOTS)) + ',"shows":{\n' + ",\n".join(f'"{i}":{json.dumps(v, separators=(",", ":"))}' for i, v in out.items()) + "\n}}\n", "utf-8")
-    print(len(out), "shows scored,", sum(v[0] >= 5 for v in out.values()), "with 5 or more reviews")
-
-
-def TOTAL(counts):
-    if not hasattr(TOTAL, "n"):
-        TOTAL.n = sum(sum(v) for c in counts.values() for v in c.values())
-    return TOTAL.n
+    print(len(out), "shows scored;", len([i for i in ids if len(critic.get(str(i), {})) < 2]), "without a critic score")
 
 
 if __name__ == "__main__":
-    main()
+    read_mal(sys.argv[2]) if sys.argv[1:2] == ["mal"] else main()

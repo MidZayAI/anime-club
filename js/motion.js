@@ -2,26 +2,28 @@
 //   data-in="up|left|right|pop|growx|growy"  slides or grows in when scrolled to
 //   data-count="2851"                        counts up to the number already in the text
 //   data-wait="600"                          extra delay in ms
+//   data-sync                                counts data-wait from when the page opened, not from when it scrolls into view
 //   .scene                                   its contents wait until the whole scene is on screen
 import {sfx} from "./sound.js";
 export const calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp=x=>Math.max(0,Math.min(1,x));
-const finals=new WeakMap();let watcher=null,scenes=null,onScroll=null,run=0;
+const finals=new WeakMap();let opened=0;const hold=el=>Math.max(0,(+el.dataset.wait||0)-("sync" in el.dataset?performance.now()-opened:0));
+let watcher=null,scenes=null,onScroll=null,run=0;
 
 function countUp(el){
-  const end=+el.dataset.count,text=finals.get(el)??el.textContent,dec=(el.dataset.count.split(".")[1]||"").length,len=+el.dataset.len||1200,wait=+el.dataset.wait||0,my=run,t0=performance.now()+wait;let last=0;
+  const end=+el.dataset.count,text=finals.get(el)??el.textContent,dec=(el.dataset.count.split(".")[1]||"").length,len=+el.dataset.len||1200,wait=hold(el),my=run,t0=performance.now()+wait;let last=0;
   const show=v=>el.textContent=v.toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec});
   const step=t=>{if(my!==run||!el.isConnected)return;const x=clamp((t-t0)/len);if(x>=1){el.textContent=text;return}
     if(t>=t0){show(end*(1-(1-x)**3));if("tick" in el.dataset&&t-last>75){last=t;sfx.tick(x)}}requestAnimationFrame(step)};
   requestAnimationFrame(step)}
 function reveal(el){
   if(el.dataset.count!=null)countUp(el);
-  if(el.dataset.in!=null){el.classList.remove("pre");const wait=+el.dataset.wait||0;setTimeout(()=>el.removeAttribute("data-in"),1900+wait)}}
+  if(el.dataset.in!=null){const wait=hold(el);if("sync" in el.dataset)el.style.setProperty("--wait",wait+"ms");el.classList.remove("pre");setTimeout(()=>el.removeAttribute("data-in"),1900+wait)}}
 export function still(){run++;watcher?.disconnect();scenes?.disconnect();watcher=scenes=null;if(onScroll){removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);onScroll=null}}
 
 export function animate(root){
   still();if(calm()||!("IntersectionObserver" in window))return;
-  const parts=[...root.querySelectorAll("[data-in],[data-count]")],nth=new Map();
+  opened=performance.now();const parts=[...root.querySelectorAll("[data-in],[data-count]")],nth=new Map();
   for(const el of parts){
     if(el.dataset.in!=null){const n=nth.get(el.parentNode)||0;nth.set(el.parentNode,n+1);el.style.setProperty("--i",Math.min(n,14));if(el.dataset.wait)el.style.setProperty("--wait",el.dataset.wait+"ms");el.classList.add("pre")}
     if(el.dataset.count!=null){finals.set(el,el.textContent);el.textContent=el.textContent.replace(/[1-9]/g,"0")}}
