@@ -58,7 +58,7 @@ export function homePage(){
   const pairs=DB.people.flatMap((p,i)=>DB.people.slice(i+1).map(q=>({p,q,n:versus(p,q).match}))).sort((a,b)=>b.n-a.n),top=pairs[0];
   return[h("section.duo",{style:`--n:${all.length}`},all.map(side),top&&h("a.badge",{href:`#versus-${top.p.user}--${top.q.user}`},all.length===2?`${top.n}% taste match`:`Closest match: ${top.p.user} and ${top.q.user}, ${top.n}%`)),
     h("section.block.reel",{...tone("cream"),"data-drift":"","aria-hidden":"true"},row(reel.slice(0,18)),row(reel.slice(18))),
-    h("section.doors",{},[["#draft","Anime draft","Build the perfect anime out of shows you've finished. Race your friends for picks, or chase your best score alone.","yellow"],["#songs","Song rooms","Hear the clip, name the anime. Only songs from shows your group has finished.","green"],["#gallery","Gallery","Every anime your group has built.","pink"]]
+    h("section.doors",{},[["#draft","Anime draft","Build the perfect anime out of shows you've finished. Play the daily draft for a spot in the ranking, or bid against your friends.","yellow"],["#songs","Song rooms","Hear the clip, name the anime. Only songs from shows your group has finished.","green"],["#gallery","Gallery","Every anime your group has built.","pink"]]
       .map(([href,t,d,c])=>h("a.block.door",{href,...tone(c)},h("h2",{"data-in":""},t),h("p",{},d)))),
     block("cream",h("h2.title",{"data-in":""},"Club awards"),h("div.g3",{},awards(all).map(a=>h("div.award",{style:paint(a.p.color),"data-in":"pop"},h("p",{},a.t),h("h3",{},a.p.user),h("p",{},a.say)))))];
 }

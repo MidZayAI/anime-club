@@ -1,4 +1,4 @@
-// The rules of the auction draft. Everything is worked out from the room's seed and its log of bids, so every screen agrees.
+// The rules of the auction and the daily draft. Everything is worked out from the room's seed and its log of bids, so every screen agrees.
 import {DB,DONE,rng,shuffle} from "./core.js";
 import {POWER,cost,fame,list,poolFor,ratingOf,slotScore} from "./market.js";
 
@@ -21,14 +21,19 @@ export const RULES={
   thieves:["Thieves' night","+2 for taking a show a rival gave 9 or 10."],blind:["Blind faith","Ratings stay hidden until a show is picked."],
   speed:["Speed round","The clock is 5 seconds, and raises start at $3."],broke:["Broke","Everyone starts with $60 instead of $100."],
   home:["Home advantage","Filling the current category is worth x1.5 instead of x1.25."],mainfirst:["Main event first","Ending, genre, Animation and Story come first, so pick your genre now."]};
+// Two rules mean something else when there's no bidding.
+const ALONE={speed:"You get 8 seconds for each choice.",broke:"You have less money, and prices drop to match."};
+export const ruleText=(rule,solo)=>solo&&ALONE[rule]||RULES[rule][1];
 export const drawRule=(seen=[])=>{const left=Object.keys(RULES).filter(k=>!seen.includes(k));return shuffle(left.length?left:Object.keys(RULES))[0]};
 
 // Times in ms.
-export const T={rule:7500,flip:1500,settle:1200,star:4200,slam:1700,first:14000,raise:8000,sold:2200,pick:20000,place:15000,genre:20000,named:3000,mystery:4400,turn:2000,taken:2600};
+export const T={rule:7500,flip:1500,settle:1200,star:4200,slam:1700,first:14000,raise:8000,sold:2200,pick:20000,place:15000,genre:20000,named:3000,mystery:4400,turn:2000,taken:2600,solo:8000,next:1300};
 export const clock=(rule,bids)=>rule==="speed"?5000:bids?T.raise:T.first;
 export const steps=rule=>rule==="speed"?[3,8]:[1,5];
 export const budget=rule=>rule==="broke"?60:100;
-export const tune={home:1.25,fit:12,tie:8,share:.5,tag:.5,mystery:8,hated:20};
+export const tune={home:1.25,fit:12,tie:8,share:.5,tag:.5,mystery:8,hated:20,solo:40,soloMystery:4};
+// Drafting alone is all about a tight budget: enough for a few big shows, never for all of them.
+export const purse=meta=>meta.solo?Math.round(tune.solo*budget(meta.rule)/100):budget(meta.rule);
 export const homeBonus=rule=>rule==="home"?1.5:tune.home;
 export const catsFor=rule=>{const k=SLOTS.map(s=>s[0]);return rule==="mainfirst"?[...k.slice(4),...k.slice(0,4)]:k};
 const genreAt=rule=>rule==="mainfirst"?0:4;
@@ -36,7 +41,7 @@ const genreAt=rule=>rule==="mainfirst"?0:4;
 export const priceOf=id=>Math.max(1,Math.round(cost(fame(id))));
 // Every show has a price, a share of its value, so two good ones can't both go for nothing. The mystery show's never changes, so it gives nothing away.
 // On Opposite day the hated shows are the prize, so they aren't cheap.
-export const tagOf=(g,id,ids=g.ids)=>Math.max(1,Math.ceil((id===ids.at(-1)?tune.mystery:g.rule==="opposite"&&hated(id,g.lists)?Math.max(tune.hated,priceOf(id)):priceOf(id))*tune.tag*budget(g.rule)/100));
+export const tagOf=(g,id,ids=g.ids)=>Math.max(1,Math.ceil((id===ids.at(-1)?(g.solo?tune.soloMystery:tune.mystery):g.rule==="opposite"&&hated(id,g.lists)?Math.max(tune.hated,priceOf(id)):priceOf(id))*tune.tag*budget(g.rule)/100));
 // What someone pays for a show: what their bid costs them or the show's price, whichever is higher, but never more than they can spare.
 export const owes=(g,u,c,id,ids=g.ids)=>Math.max(c,Math.min(g.max(u),tagOf(g,id,ids)));
 // The shows someone can take: the ones they can afford, or the cheapest left if that's none, so nobody gets stuck. Without this, spending everything early would still get you big shows late.
@@ -90,34 +95,36 @@ export function deal(meta,genres){
   deals.set(key,out);return out}
 
 // Where the game stands right now. Each round is one auction for first pick, then everyone picks a show in order of their last bid.
+// Alone there's no auction (meta.solo): each round goes straight from the cards to the pick. The cards come from everyone's lists, and meta.mine says whose ratings count.
 // phase: rule, genre, named, reveal, bid, pick, mystery, place, taken or over.
 export function read(state,now){
-  const {meta}=state,order=list(meta.order),lists=list(meta.lists),rule=meta.rule,cats=catsFor(rule),genres=state.genres||{},dealt=deal(meta,genres),listOf=u=>lists[order.indexOf(u)];
-  const g={order,lists,rule,cats,genres,listOf,spare:spare.get(spareKey(meta))||[],builds:{},money:{},log:[],cat:-1};
-  for(const u of order){g.builds[u]=[];g.money[u]=budget(rule)}
+  const {meta}=state,order=list(meta.order),lists=list(meta.lists),rule=meta.rule,cats=catsFor(rule),genres=state.genres||{},dealt=deal(meta,genres),solo=!!meta.solo,listOf=u=>solo?meta.mine:lists[order.indexOf(u)],wait=ms=>!solo?ms:rule==="speed"?T.solo:Infinity;
+  const g={solo,order,lists,rule,cats,genres,listOf,spare:spare.get(spareKey(meta))||[],builds:{},money:{},log:[],cat:-1};
+  for(const u of order){g.builds[u]=[];g.money[u]=purse(meta)}
   g.open=u=>SLOTS.map(s=>s[0]).filter(k=>!g.builds[u].some(p=>p.slot===k)&&(k!=="genre"||genres[u]));
   g.max=u=>g.money[u]-(SLOTS.length-g.builds[u].length-1);
   const take=(u,id,c,slot,cat,x={})=>{g.money[u]-=c;g.builds[u].push({uid:u,id,c,slot,home:slot===cat,...x})};
   let t=(meta.startedAt||now)+T.rule;if(now<t)return{...g,phase:"rule",since:t-T.rule,until:t};
   for(let ci=0;ci<cats.length;ci++){
     const cat=cats[ci];
-    if(ci===genreAt(rule)){if(!order.every(u=>genres[u]))return{...g,phase:"genre",since:t,until:t+T.genre,cat:ci};t=Math.max(t,...order.map(u=>genres[u].at||0))+T.named;if(now<t)return{...g,phase:"named",since:t-T.named,until:t,cat:ci}}
-    const ids=dealt[cat]||[],key="c"+ci,rec=state.lots?.[key]||{},got=new Map(),ties=order.map((_,i)=>order[(i+ci)%order.length]);
+    if(ci===genreAt(rule)){if(!order.every(u=>genres[u]))return{...g,phase:"genre",since:t,until:t+wait(T.genre),cat:ci};t=Math.max(t,...order.map(u=>genres[u].at||0))+T.named;if(now<t)return{...g,phase:"named",since:t-T.named,until:t,cat:ci}}
+    const ids=dealt[cat]||[],key="c"+ci,rec={...state.lots?.[key]},got=new Map(),ties=order.map((_,i)=>order[(i+ci)%order.length]);
     const cards=ids.map(id=>special(id,lists)),star=i=>cards[i]?.ten&&rule!=="blind",flips=[];let at=t;ids.slice(0,-1).forEach((_,i)=>{flips.push({at,up:at+(star(i)?T.slam:250),star:star(i)});at+=star(i)?T.star:T.flip});
     const opens=at+T.settle,bids=list(rec.bids),top=bids.at(-1),able=u=>g.max(u)>=(top?top.c+steps(rule)[0]:1),out=u=>!!rec.out?.[u]||!able(u),round={key,ids,cards,cat:ci,catKey:cat,bids,top,got,flips,opens};
+    if(solo){rec.sold={at:opens,n:"0"};if(now<opens&&!state.left?.[key+"_0"])return{...g,...round,phase:"reveal",since:t,until:opens}}
     if(!rec.sold){const rivals=order.filter(u=>u!==top?.uid&&!out(u));
       return{...g,...round,able,out,gaveUp:rec.out||{},rivals,phase:now<opens?"reveal":"bid",since:t,until:(top?Math.max(top.at||now,opens):opens)+clock(rule,bids.length),settled:!rivals.length}}
     const final=bids.slice(0,+rec.sold.n||0),last=u=>Math.max(0,...final.filter(b=>b.uid===u).map(b=>b.c)),line=[...ties].sort((x,y)=>last(y)-last(x)||g.money[y]-g.money[x]).map((uid,k)=>({uid,c:k?lostPrice(last(uid)):Math.max(1,last(uid))}));
     t=rec.sold.at||now;const sold={...round,line,soldAt:t};
     for(let k=0;k<line.length;k++){
-      const {uid,c:least}=line[k],pick=state.left?.[`${key}_${k}`],spot=state.left?.[`${key}_${k}p`],free=ids.filter(id=>![...got.values()].some(x=>x.id===id)),from=t+(k?0:T.sold);
-      if(!pick)return{...g,...sold,phase:"pick",uid,c:least,k,free,since:t,until:from+T.pick};
+      const {uid,c:least}=line[k],pick=state.left?.[`${key}_${k}`],spot=state.left?.[`${key}_${k}p`],free=ids.filter(id=>![...got.values()].some(x=>x.id===id)),from=t+(k||solo?0:T.sold);
+      if(!pick)return{...g,...sold,phase:"pick",uid,c:least,k,free,since:t,until:from+wait(T.pick)};
       const c=owes(g,uid,least,pick.id,ids),i=ids.indexOf(pick.id),hidden=i===ids.length-1,turn=(pick.at||now)+T.turn,up=turn+(star(i)?T.slam:0),x={uid,c,k,free,id:pick.id,special:cards[i],hidden,turn,up,star:star(i)};t=pick.at||now;
       if(hidden){const done=turn+(star(i)?T.star:T.mystery-T.turn);if(now<done&&!spot)return{...g,...sold,...x,phase:"mystery",since:t,until:done};if(!spot)t=done}
-      if(!spot)return{...g,...sold,...x,phase:"place",since:t,until:t+T.place};
+      if(!spot)return{...g,...sold,...x,phase:"place",since:t,until:t+wait(T.place)};
       got.set(uid,x);g.log.push({...x,key:key+"_"+k,cat:ci,catKey:cat,bids:k?[]:final,at:spot.at||now});
       take(uid,pick.id,c,spot.slot,cat,{ch:spot.ch,special:cards[i]});t=spot.at||now}
-    if(now<t+T.taken)return{...g,...sold,phase:"taken",since:t,until:t+T.taken};t+=T.taken;
+    const rest=solo?T.next:T.taken;if(now<t+rest)return{...g,...sold,phase:"taken",since:t,until:t+rest};t+=rest;
   }
   return{...g,phase:"over"}}
 

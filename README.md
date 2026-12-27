@@ -7,7 +7,7 @@ Plain HTML, CSS and JavaScript.
 `python tools/serve.py`, then open http://127.0.0.1:8123
 
 ## Check and publish
-- `python -X utf8 tools/check.py` plays the whole site in about 80 seconds: auctions with two and three players, solo, a song room, every page on desktop and phone sizes, and the balance simulations. It needs Chrome. Games run 8 times faster and stay on this computer. Screenshots land in `tools/.cache/shots`. `--only odd,solo` runs just those, and `--clock` confirms that fast games end like normal ones.
+- `python -X utf8 tools/check.py` plays the whole site in about 80 seconds: auctions with two and three players, the daily draft, a song room, every page on desktop and phone sizes, and the balance simulations. It needs Chrome. Games run 8 times faster and stay on this computer. Screenshots land in `tools/.cache/shots`. `--only odd,solo` runs just those, and `--clock` confirms that fast games end like normal ones.
 - `python -X utf8 tools/publish.py "What changed"` runs the check, publishes, and waits until it's live.
 - `index.html` lists a fingerprint for each file, written by `publish.py`. Without a fresh one, browsers keep old files, so publish that way even for small edits. Open pages move to a new version when someone changes page or comes back to the tab, never during a game.
 - Local games don't test `database.rules.json`. After changing what rooms save, play one game online.
@@ -37,7 +37,7 @@ To move to another project:
 - The last show is face down. Anyone can pick it, but it only turns over once it's taken. If nobody picks it, it stays secret. Anyone who runs out of time gets the face-up show they rated highest (`autoPick`).
 - A show goes in any empty slot, and filling the current category multiplies it by 1.25 (`tune.home`).
 - Any show a player in the game rated 10 gets the galaxy card and the full-screen reveal. Shows someone rated 1 or 2 look dirty and broken. `special` decides, and `look` in `js/stage.js` draws them.
-- Ratings are compared with how that person usually rates (`fairly`), so someone who rates harder gets the same chances. Drafting alone uses the real rating.
+- Ratings are compared with how that person usually rates (`fairly`), so someone who rates harder gets the same chances.
 - Halfway, each player picks a genre (`GENRES`), which sets their genre slot and a bonus of up to 20 points.
 - One house rule per game (`RULES`). "Draft again" doesn't repeat one until all have been seen.
 - Signature shows are listed in `data/signatures.json`, by exact title. The owner gets +1, and a rival who wins it gets +2.
@@ -48,15 +48,16 @@ A slot scores its hidden score, plus or minus the rating (`POWER` in `js/market.
 
 Money limits are checked by each screen, not by the database, so a technical friend could get around them.
 
-## Drafting alone
-`js/market.js` holds the rules. Slots are filled in order, with five shows for each. The budget is $100 for 10 slots or $60 for 6. Prices run from $1 to $25 and follow a show's overall AniList score, not how good it is in that slot. One random slot is 40% off and another costs 40% more. The cheapest show left always costs $1.
+## The daily draft
+`js/solo.js`. The game is the auction's, with `meta.solo` set: same cards, slots, house rules and scoring, but no bidding. You pay each show's price from $40 (`tune.solo`), and the face-down show costs $2 (`tune.soloMystery`).
 
-Points:
-- 70 for an average of 10 per slot. A slot is its hidden score changed by your rating: 1/10 takes 4 away, 2 takes 2.5, 3 takes 1, 4 takes 0.25, 5 does nothing, 6 adds 0.25, 7 adds 0.5, 8 adds 1.25, 9 adds 2.5, 10 adds 4. It can pass 10.
-- 15: picks sharing at least two genres or tags with the theme
-- 15: genres and tags the picks have in common with each other
-
-Builds and best scores are saved in that browser only. When a change makes older drafts unplayable, raise `RULES` in `js/draft.js`.
+- Everyone gets the same cards, drawn from everyone's lists. The seed is the date, and each house rule comes up once every 14 days (`ruleOf`).
+- One try a day. The game is kept in the browser under the person's name, so closing the page loses nothing. If someone already has a score today, they see their result instead.
+- Practice games are unlimited. The best score for each house rule, daily or practice, is its record.
+- Scores go in the online `gallery`, as `day-<date>-<name>_<uid>` or `rec-<rule>-<seed>-<name>_<uid>`. The database lets each be written once. Scores that can't be sent wait in the browser (`club-out`).
+- `deckOf` is a fingerprint of the cards, prices and scores. If an update changes them during the day, scores from before are listed separately. Update lists early or late in the day to avoid that.
+- Raise `V` in `js/solo.js` when a rules change makes old scores unfair to compare. Records start over, and the Gallery keeps the builds.
+- It runs on trust: there are no accounts.
 
 ## Slot scores
 `python -X utf8 tools/reviews.py` writes `data/scores.json` from five sources: Claude's own scores in `tools/critic.json`, category ratings from MyAnimeList reviews up to October 2020 ([public-domain dataset](https://www.kaggle.com/datasets/stoicstatic/mal-top-10k-anime-details)), praise and complaints in AniList reviews, character popularity, and overall AniList score. The weights are at the top of the file. To correct a score, edit the show in `tools/critic.json` and run it again. New shows work without an entry there, but score better with one.

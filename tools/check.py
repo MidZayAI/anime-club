@@ -185,16 +185,38 @@ def leaves(r):  # the host closes the page mid-game
     def on(tabs, s):
         if s * r.speed / 8 > 20 and not gone: gone.append(tabs.pop(0)); gone[0].do("Page.navigate", url="about:blank")
     auction(r, [("a", "yMarsss", "normal", DESK), ("b", "sgout", "normal", PHONE), ("c", "JomDom", "normal", DESK)], on)
-def solo(r):
-    for seat, size, n in (("a", DESK, 10), ("b", PHONE, 6)):
-        t = Tab(r, seat, size); t.go("draft"); t.js(f"await T.tap('Draft alone');await T.tap('{'sgout' if n == 6 else 'yMarsss'}');await T.tap('Random theme');await T.tap('{n} slots');T.mode='normal'")
-        t.shot("lobby"); t.js("const g=T.$('#app .go:not(:disabled)');if(!g)throw Error('no start button');g.click()")
-        for _ in range(400):
+def solo(r):  # the daily draft on two devices, practice in the middle of it, then the ranking and records
+    err = lambda seat, ok, what: ok or r.errors.append((seat, what))
+    state = lambda t, who, page="DAILY": t.js(f"return JSON.parse(localStorage['club:rooms/{page}-{who}']||'null')")
+    a, b = Tab(r, "a", DESK), Tab(r, "b", PHONE)
+    def play(t, seconds=60):
+        end = time.time() + seconds
+        while time.time() < end:
             ph = t.js("return T.phase()"); t.shot(ph)
-            if t.js("return !!T.$('.total')"): break
-            time.sleep(.05)
-        else: raise RuntimeError("solo draft never finished")
-        t.js("await testReal(1200)"); t.shot("solo-done"); t.do("Page.navigate", url="about:blank")  # one solo game at a time per browser
+            if t.js("return !!T.$('.total')"): t.js("await testReal(1400)"); t.shot("solo-done"); return
+            time.sleep(.08)
+        t.shot("stuck"); raise RuntimeError(f"{t.seat}: the daily draft never finished, on '{ph}'")
+    a.go("draft"); a.shot("home"); a.js("await T.tap('Play daily draft');await T.until(()=>!T.$('.records'));await T.tap('yMarsss');await T.until(()=>/^#daily-/.test(location.hash));T.mode='normal'")
+    b.go("daily"); b.js("await T.tap('sgout');T.mode='normal'"); ex = cf.ThreadPoolExecutor(1); later = ex.submit(play, b, 90)
+    a.js("await T.until(()=>T.log.filter(x=>x==='pick').length>=3,90000);T.mode='off'"); time.sleep(.3)
+    n = lambda s: len([k for k in s["left"] if k.endswith("p")])
+    before = state(a, "yMarsss"); me = lambda t, who: t.js(f"localStorage['club-list']=JSON.stringify('{who}')"); me(a, "yMarsss"); a.go("draft"); err("a", a.js("return !!T.B('Continue daily draft')"), "the button doesn't say Continue daily draft")
+    a.js("T.mode='normal';await T.tap('Practice')"); play(a); err("a", [state(a, "yMarsss")[k] for k in ("meta", "left")] == [before[k] for k in ("meta", "left")], "practice changed the daily draft")
+    err("a", a.js("return !!T.B('Play again')"), "no Play again after practice")
+    a.js("T.mode='off'"); a.go("daily-yMarsss"); err("a", n(state(a, "yMarsss")) >= n(before) and state(a, "yMarsss")["meta"] == before["meta"], "the daily draft didn't carry on")
+    a.js("T.mode='normal'"); play(a); later.result(); ex.shutdown()
+    da, db = state(a, "yMarsss"), state(b, "sgout")
+    out = a.js("const A=await import('/js/auction.js'),S=await import('/js/solo.js'),[a,b]=" + json.dumps([da, db]) + """,o={bad:[]};for(const s of [a,b]){const g=A.read(s,Infinity),p=g.builds.me;if(g.phase!=='over'||p.length!==8||new Set(p.map(x=>x.slot)).size!==8)o.bad.push('unfinished build');if(g.money.me<0)o.bad.push('overspent');for(const l of g.log)if(l.c>A.tagOf(g,l.id,A.deal(s.meta,s.genres)[l.catKey]))o.bad.push('paid too much')}
+      const cards=s=>JSON.stringify(A.deal(s.meta,{}));if(cards(a)!==cards(b)||a.meta.rule!==b.meta.rule)o.bad.push('different cards on the same day');if(S.ruleOf(S.today())!==a.meta.rule)o.bad.push('wrong house rule');
+      const days=[...Array(14)].map((_,i)=>S.ruleOf(S.today(new Date(2027,0,4+i))));o.rules=new Set([...Array(28)].map((_,i)=>S.ruleOf(S.today(new Date(2027,0,4+i))))).size;if(o.rules!==14)o.bad.push('some house rules never come up');
+      const l=Object.entries(JSON.parse(localStorage['club:gallery']||'{}')).filter(([k])=>k.startsWith('day-'));o.days=new Set(l.map(([k])=>k.split('_')[0])).size;o.rank=S.scoresOf(S.today());return o""")
+    for x in out["bad"]: r.errors.append(("", "result: " + x))
+    err("", out["days"] == 2, f"{out['days']} daily scores saved, not 2"); err("", [x["place"] for x in out["rank"]["same"]] in ([1, 2], [1, 1]), "the ranking is wrong")
+    a.js("T.mode='off'"); a.go("daily-yMarsss"); a.js("await testReal(300)"); err("a", a.js("return !!T.$('.total')") and a.js("const S=await import('/js/solo.js');return S.scoresOf(S.today()).same.map(x=>x.final)") == [x["final"] for x in out["rank"]["same"]], "playing twice counted twice")
+    b.js("T.mode='off';localStorage.removeItem('club:rooms/DAILY-sgout')"); b.go("daily-sgout"); b.shot("other-device"); err("b", b.js("return T.$('#app').innerText.includes(\"You've played today\")"), "got a second try on another device")
+    me(b, "sgout"); b.go("draft"); b.js("await testReal(500)"); b.shot("draft-page"); err("b", b.js("return !!T.B(\"See today's results\")&&T.$$('.ranking .points').length===2"), "the draft page doesn't show the results")
+    b.go("gallery"); err("b", b.js("return T.$$('#app .poster').length") >= 2, "daily builds are missing from the Gallery")
+    r.info = f"{da['meta']['rule']}, " + ", ".join(f"{x['by']} {x['final']}" for x in out["rank"]["same"])
 def songs(r):
     a, b = Tab(r, "a", DESK), Tab(r, "b", PHONE, block=("*deezer*",)); a.go("songs"); a.shot("home")  # b can't reach the clips and gets hints
     a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); b.go("room-" + a.js("return location.hash.slice(6)"))
@@ -223,7 +245,7 @@ def update(r):  # a new version comes out while the site is open
     if t.js("return location.hash") != "#stats": r.errors.append(("", "lost its place when updating"))
     t.js(new + "location.hash='#draft'"); time.sleep(1)
     if not t.js(old): r.errors.append(("", "refreshes again and again"))
-    t.js("sessionStorage.removeItem('club-build');await T.tap('Draft alone');await T.until(()=>/^#room/.test(location.hash));await T.W(21000);window.asks=0;document.dispatchEvent(new Event('visibilitychange'))"); time.sleep(1)
+    t.js("await T.tap('Practice');await T.until(()=>!T.$('.records'));await T.tap('sgout');await T.until(()=>/^#practice-/.test(location.hash)&&T.$('.purses,.ruling'));await T.W(21000);sessionStorage.removeItem('club-build');window.asks=0;document.dispatchEvent(new Event('visibilitychange'))"); time.sleep(1)
     if not t.js(old) or t.js("return window.asks"): r.errors.append(("", "refreshed in the middle of a game"))
 def cards(r):  # every special card, side by side
     for seat, size in (("a", DESK), ("b", PHONE)):
@@ -250,8 +272,13 @@ def balance(part):
             if o[4]["none"] > 10: r.errors.append(("", f"nobody bids in {o[4]['none']}% of rounds"))
             if o[1] > 65: r.errors.append(("", f"pushing the price up wins {o[1]}%"))
     return f
+def balance_solo(r):
+    t = Tab(r, "", speed=1); t.go("draft"); o = t.js("const S=await import('/tools/test/sim.js');return S.soloStats(100)", 170)
+    r.info = f"random {o['random']}, greedy {o['greedy']}, smart {o['smart']}, planning wins {o['planning_wins']}%, {o['mystery']} mystery picks, {o['avg']}"
+    if o["bad"]: r.errors.append(("", o["bad"]))
+    if o["planning_wins"] < 50: r.errors.append(("", "planning your money doesn't pay off"))
 
-ALL = {"odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}}
+ALL = {"odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):

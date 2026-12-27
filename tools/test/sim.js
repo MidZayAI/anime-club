@@ -39,3 +39,22 @@ export function prices(N,rule="none"){const R=[],left=[];for(let i=0;i<N;i++){co
   const f=(two,k)=>m(R.filter(x=>x.two===two).map(x=>x.paid[k])),late=R.flatMap(x=>x.paid.slice(1));return{none:Math.round(100*R.filter(x=>x.none).length/R.length),two:[f(true,0),f(true,1)],one:[f(false,0),f(false,1)],dollar:Math.round(100*late.filter(c=>c<=1).length/late.length),left:m(left)}}
 export function duel(a,b,N,rule="none"){let w=0;for(let i=0;i<N;i++){const sw=i%2,{g}=game({n:2,rule,strat:sw?[b,a]:[a,b]}),s=g.order.map(u=>A.scoreBuild(g,u).total);w+=s[sw]>s[1-sw]}return Math.round(100*w/N)}
 export function fair(N){const o={};for(const [a,b] of [[1,0],[1,2],[0,2]]){let w=0;for(let i=0;i<N;i++){const L=i%2?[U[b],U[a]]:[U[a],U[b]],{g}=game({n:2,strat:["even","even"],lists:L}),s=g.order.map(u=>A.scoreBuild(g,u).total);w+=s[i%2]>s[1-i%2]}o[U[a]+" v "+U[b]]=Math.round(100*w/N)}return o}
+
+// The daily draft: one player, a tight budget, cards from everyone's lists. how: random, greedy (best show they can afford) or smart (weighs the price).
+export function solo({seed=Math.random().toString(36),rule="none",me=U[0],how="smart"}){
+  const st={meta:{seed,rule,solo:true,mine:me,order:["me"],lists:[...U].sort(),startedAt:1},genres:{},left:{}};let now=1e7,mys=0,low=0;
+  for(let i=0;i<60;i++){now+=60000;const g=A.read(st,now);if(g.phase==="over")return{g,st,mys,low,left:g.money.me,total:A.scoreBuild(g,"me").total};
+    if(g.phase==="genre"){st.genres.me={g:A.suggest(g,"me")[0][0],at:now};continue}
+    if(g.phase!=="pick")throw Error("solo phase "+g.phase);
+    const slot=g.open("me").includes(g.catKey)?g.catKey:g.open("me")[0],w=A.SLOTS.find(x=>x[0]===slot)[2]*A.homeBonus(rule),per=g.money.me/(8-g.cat);
+    const val=id=>{if(id===g.ids.at(-1))return 5.6*w;const sc=A.scorePick(g,"me",{uid:"me",id,c:A.owes(g,"me",1,id),slot,home:true,special:A.special(id,g.lists)});return Math.max(0,sc.base+sc.notes.reduce((x,y)=>x+y[0],0)-sc.base+sc.base*.75+1.5+nrm()*1.4)*w};
+    const id=A.choices(g,"me").map(id=>[id,how==="random"?Math.random():val(id)-(how==="smart"?MONEY*A.owes(g,"me",1,id)/per:0)]).sort((a,b)=>b[1]-a[1])[0][0],k=g.key+"_0";
+    if(A.owes(g,"me",1,id)<A.tagOf(g,id))low++;mys+=id===g.ids.at(-1);st.left[k]={uid:"me",id,at:now};st.left[k+"p"]={id,slot,at:now}}
+  throw Error("solo stuck")}
+// Same cards for all three, so the ranking is fair.
+export function soloStats(N,rule){const rules=Object.keys(A.RULES),o={random:[],greedy:[],smart:[]},by={},wins={},left=[];let mys=0,beat=0,bad=[];for(const u of U){by[u]=[];wins[u]=0}
+  for(let i=0;i<N;i++){const seed=Math.random().toString(36),rl=rule??rules[i%rules.length],me=U[i%3];for(const how in o)o[how].push(solo({seed,rule:rl,me,how}).total);beat+=o.smart.at(-1)>o.greedy.at(-1);
+    const all=U.map(u=>[u,solo({seed,rule:rl,me:u})]),decks=new Set(all.map(([,x])=>JSON.stringify(A.deal(x.st.meta,{}))));if(decks.size>1)bad.push("different cards");
+    for(const [u,x] of all){by[u].push(x.total);left.push(x.left);mys+=x.mys;const p=x.g.builds.me;if(p.length!==8||x.left<0||new Set(p.map(y=>y.slot)).size!==8)bad.push("broken build "+rl)}wins[all.sort((a,b)=>b[1].total-a[1].total)[0][0]]++}
+  const q=l=>{l.sort((a,b)=>a-b);return[.1,.5,.9].map(x=>Math.round(l[l.length*x|0])).join("/")};
+  return{random:q(o.random),greedy:q(o.greedy),smart:q(o.smart),planning_wins:Math.round(100*beat/N),mystery:+(mys/N/3).toFixed(2),left:m(left),avg:U.map(u=>u+" "+m(by[u])).join(", "),wins:U.map(u=>Math.round(100*wins[u]/N)).join("/"),bad:[...new Set(bad)].join()}}

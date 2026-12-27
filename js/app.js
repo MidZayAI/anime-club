@@ -2,6 +2,7 @@ import {DB,block,h,isOld,load,loadRest,onColor} from "./core.js";
 import {homePage,statsPage,versusPage} from "./stats.js";
 import {openRoom,warm,watchGallery} from "./room.js";
 import {draftHome,draftRoom,galleryPage} from "./draft.js";
+import {enter,playedPage,seeGallery,watchBoard,whoPage} from "./solo.js";
 import {hush,songRoom,songsHome} from "./songs.js";
 import {isMuted,setMuted} from "./sound.js";
 import {animate,still} from "./motion.js";
@@ -26,7 +27,7 @@ app.addEventListener("animationend",e=>e.target===app&&app.classList.remove("ent
 let held=false,owed=null;const lift=()=>setTimeout(()=>{held=false;const f=owed;owed=null;f?.()});
 app.addEventListener("pointerdown",e=>held=!!e.target.closest("button"));for(const e of["pointerup","pointercancel"])addEventListener(e,lift);
 // Versions are written by tools/publish.py. Move to a new one when someone changes page or comes back to the tab, but never during a game or while typing.
-const inRoom=()=>location.hash.startsWith("#room-");let asked=Date.now();
+const inRoom=()=>/^#(room|daily|practice)-/.test(location.hash);let asked=Date.now();
 async function refresh(){if(inRoom()||Date.now()-asked<2e4)return;asked=Date.now();const at=location.hash;
   if(await isOld()){if(location.hash===at&&!inRoom()&&!document.activeElement?.matches("input,select"))location.reload();else{sessionStorage.removeItem("club-build");asked=0}}}
 document.addEventListener("visibilitychange",()=>document.visibilityState==="visible"&&refresh());
@@ -34,25 +35,35 @@ const goRoom=code=>{const to="#room-"+code;location.hash===to?route():location.h
 async function route(){
   const my=++visit,[page,...rest]=(location.hash.slice(1)||"home").split("-"),arg=rest.join("-");
   leave?.();leave=null;clear();hush();still();let scene="";if(page!=="room")follow=null;
-  const tab={stats:"stats",versus:"versus",draft:"draft",gallery:"draft",songs:"songs"}[page];
+  const tab={stats:"stats",versus:"versus",draft:"draft",daily:"draft",practice:"draft",gallery:"draft",songs:"songs"}[page];
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   scrollTo({top:0,behavior:"instant"});
   if(page==="stats")return open(statsPage(arg));
   if(page==="versus")return open(versusPage(...arg.split("--")));
-  if(page==="draft"){warm();return open(draftHome(goRoom))}
+  if(page==="draft"){const d=draftHome(goRoom),w=watchBoard(()=>my===visit&&d.fill(true));open(d.nodes);leave=w.stop;
+    w.first.then(ok=>my===visit&&d.fill(ok));loadRest().then(()=>my===visit&&d.fill()).catch(()=>{});return}
   const wait=()=>show(block("yellow",h("p",{},"Connecting…"))),fail=()=>my===visit&&show(block("yellow",h("h1",{},"Couldn't connect"),h("p.lead",{},"Check your connection, then try again."),h("div",{style:"margin-top:24px"},h("button.go",{onclick:route},"Try again"))));
-  if(["songs","gallery","room"].includes(page)&&!DB.ready){wait();try{await loadRest()}catch(e){console.warn(e);return fail()}if(my!==visit)return}
+  if(["songs","gallery","room","daily","practice"].includes(page)&&!DB.ready){wait();try{await loadRest()}catch(e){console.warn(e);return fail()}if(my!==visit)return}
   if(page==="songs"){warm();return open(songsHome(goRoom))}
-  if(page==="gallery"){wait();try{const stop=await watchGallery(g=>my===visit&&(scene?show(galleryPage(g)):(scene="g",open(galleryPage(g)))));my===visit?leave=stop:stop()}catch{fail()}return}
+  if(page==="gallery"){wait();try{const stop=await watchGallery(g=>my===visit&&(seeGallery(g),scene?show(galleryPage(g)):(scene="g",open(galleryPage(g)))));my===visit?leave=stop:stop()}catch{fail()}return}
+  const draw=room=>{if(my!==visit)return;if(held){owed=()=>draw(room);return}const s=room.state;
+    if(!s?.meta)return show(block("yellow",h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{style:"margin-top:24px"},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Song rooms"))));
+    const me=room.me();
+    if(s.meta.next){if(me)follow={list:me.list||"",name:me.name,knows:me.knows||""};return goRoom(s.meta.next)}
+    if(!me&&follow){const f=follow;follow=null;room.join(f).catch(()=>{});return} // rejoin as the same person after "again"
+    if(me&&room.code==="SOLO")follow={list:me.list||"",name:me.name,knows:me.knows||""};
+    clear();room.redraw=()=>draw(room);const page=(s.meta.game==="songs"?songRoom:draftRoom)(room,t=>timers.push(t)),now=s.meta.phase+s.meta.seed+!!me;if(now!==scene){if(scene)scrollTo({top:0,behavior:"instant"});scene=now;open(page)}else{still();show(page)}};
+  if(page==="daily"||page==="practice"){
+    if(!DB.people.some(p=>p.user===arg))return open(whoPage(page));
+    wait();if(await isOld())return location.reload();if(my!==visit)return;
+    // New scores redraw the results, but never a game in progress.
+    let now=null;const w=watchBoard(()=>my===visit&&now?.state?.meta?.phase==="done"&&draw(now));leave=w.stop;await w.first;if(my!==visit)return;
+    try{const code=await enter(page,arg);if(my!==visit)return;if(!code)return open(playedPage(arg));
+      const stop=await openRoom(code,room=>draw(now=room)),both=()=>{stop();w.stop()};my===visit?leave=both:both()}catch(e){console.warn(e);fail()}
+    return;
+  }
   if(page==="room"&&/^([A-Z]{4})$/.test(arg.toUpperCase())){
     wait();
-    const draw=room=>{if(my!==visit)return;if(held){owed=()=>draw(room);return}const s=room.state;
-      if(!s?.meta)return show(block("yellow",h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{style:"margin-top:24px"},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Song rooms"))));
-      const me=room.me();
-      if(s.meta.next){if(me)follow={list:me.list||"",name:me.name,knows:me.knows||""};return goRoom(s.meta.next)}
-      if(!me&&follow){const f=follow;follow=null;room.join(f).catch(()=>{});return} // rejoin as the same person after "again"
-      if(me&&room.solo)follow={list:me.list||"",name:me.name,knows:me.knows||""};
-      clear();room.redraw=()=>draw(room);const page=(s.meta.game==="songs"?songRoom:draftRoom)(room,t=>timers.push(t)),now=s.meta.phase+!!me;if(now!==scene){if(scene)scrollTo({top:0,behavior:"instant"});scene=now;open(page)}else{still();show(page)}};
     if(arg.toUpperCase()!=="SOLO"&&await isOld())return location.reload();
     if(my!==visit)return;
     try{const stop=await openRoom(arg.toUpperCase(),draw);my===visit?leave=stop:stop()}catch{fail()}
@@ -63,6 +74,6 @@ async function route(){
 const speaker=document.getElementById("sound"),wave=()=>{const off=isMuted();speaker.setAttribute("aria-label",off?"Turn sound effects on":"Turn sound effects off");speaker.title=speaker.getAttribute("aria-label");
   speaker.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/>${off?'<path d="M16 9.5l5 5m0-5l-5 5"/>':'<path d="M15.5 9a4.5 4.5 0 010 6M18.5 6.5a8 8 0 010 11"/>'}</svg>`};
 speaker.onclick=()=>{setMuted(!isMuted());wave()};wave();
-if(/^#(room-|songs|gallery)/.test(location.hash))loadRest().catch(()=>{});
+if(/^#(room-|daily|practice|songs|gallery)/.test(location.hash))loadRest().catch(()=>{});
 try{await load();document.getElementById("updated").textContent=`Lists updated ${DB.updated}.`;addEventListener("hashchange",()=>{route();refresh()});route();setTimeout(()=>loadRest().catch(()=>{}),300)}
 catch(e){console.error(e);show(block("yellow",h("h1",{},"The lists didn't load"),h("p.lead",{},"Refresh the page to try again.")))}

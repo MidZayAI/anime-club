@@ -44,17 +44,22 @@ export async function createRoom(game,meta={},solo=false){const b=await backend(
   await b.put(base,solo?[]:[at+"/meta"]);return code}
 
 // Follow a room. onState gets the whole tree plus helpers; returns a function that leaves it.
-export async function openRoom(code,onState,solo=code==="SOLO"){
-  const b=await backend(solo),at=`rooms/${code}/`;let state=null,quit=null,joining=false;
-  const room={code,solo,uid:b.uid,now:b.now,stamp:b.stamp,get state(){return state},
+// The daily draft and practice live in this browser under the person's name, so they carry on after closing the page.
+const alone=code=>/^(DAILY|PRACTICE)-/.test(code);
+export async function startSolo(code,meta,player){const b=await backend(true),at=`rooms/${code}/`;
+  await b.put({[at+"meta"]:{...meta,host:"me"},[at+"players"]:{me:{...player,at:Date.now(),online:true}},[at+"genres"]:null,[at+"left"]:null,[at+"lots"]:null})}
+
+export async function openRoom(code,onState,solo=code==="SOLO"||alone(code)){
+  const b=await backend(solo),uid=alone(code)?"me":b.uid,at=`rooms/${code}/`;let state=null,quit=null,joining=false;
+  const room={code,solo,uid,now:b.now,stamp:b.stamp,get state(){return state},
     put:(map,fresh=[])=>b.put(Object.fromEntries(Object.entries(map).map(([k,v])=>[at+k,v])),fresh.map(f=>at+f)),
     gallery:(id,v)=>b.put({["gallery/"+id]:v},["gallery/"+id]).catch(()=>{}),
     players:()=>Object.entries(state?.players||{}).map(([uid,p])=>({uid,...p})).sort((x,y)=>(x.at||0)-(y.at||0)),
-    me:()=>state?.players?.[b.uid],isHost:()=>state?.meta?.host===b.uid,
-    async join(p){joining=true;await room.put({["players/"+b.uid]:{...p,at:room.me()?.at||b.stamp(),online:true}});quit??=b.leave(at+`players/${b.uid}/online`)}};
+    me:()=>state?.players?.[uid],isHost:()=>state?.meta?.host===uid,
+    async join(p){joining=true;await room.put({["players/"+uid]:{...p,at:room.me()?.at||b.stamp(),online:true}});quit??=b.leave(at+`players/${uid}/online`)}};
   const stop=b.watch(`rooms/${code}`,s=>{state=s;
-    if(s?.players?.[b.uid]&&!joining){joining=true;quit??=b.leave(at+`players/${b.uid}/online`);if(!s.players[b.uid].online)room.put({[`players/${b.uid}/online`]:true})}
-    if(s?.meta&&s.players?.[s.meta.host]?.online===false&&room.players().find(p=>p.online)?.uid===b.uid)room.put({"meta/host":b.uid}).catch(()=>{});
+    if(s?.players?.[uid]&&!joining){joining=true;quit??=b.leave(at+`players/${uid}/online`);if(!s.players[uid].online)room.put({[`players/${uid}/online`]:true})}
+    if(s?.meta&&s.players?.[s.meta.host]?.online===false&&room.players().find(p=>p.online)?.uid===uid)room.put({"meta/host":uid}).catch(()=>{});
     onState(room)});
   return()=>{stop();quit?.()};
 }
