@@ -53,7 +53,7 @@ function stars(cv,own){
       c.fillStyle=p.k;if(t>LAND&&out<.7){const l=26+90*p.v*(1-out/.7);c.save();c.translate(px,py);c.rotate(a);c.fillRect(-l,-p.s/2,l,p.s);c.restore()}else c.fillRect(px-p.s/2,py-p.s/2,p.s,p.s)}})()}
 const listColor=u=>member(u)?.color||"#2347ff",styleOf=u=>member(u)?.style||"";
 // The pictures an entrance needs start loading while its card is still face down.
-const warm=(s,id)=>{if(isArt(s)&&!calm())for(const u of [s.kind==="flop"&&s.score===2?0:DB.anime[id].b,...({love:["hearts"],doom:["hole","cracks"],barrel:["scorch"],plain:[]}[pack(s,id)]||[pack(s,id)]).map(k=>`img/foil/${k}.webp`)])if(u)new Image().src=u};
+const warm=(s,id)=>{if(isArt(s)&&!calm())for(const u of [s.kind==="flop"&&s.score===2?0:DB.anime[id].b,...({love:["hearts"],doom:["hole","cracks","rust","wear","chip"],barrel:["scorch","rust","wear","chip"],plain:[]}[pack(s,id)]||[pack(s,id)]).map(k=>`img/foil/${k}.webp`)])if(u)new Image().src=u};
 function entrance(sp,quiet,card){
   if(isStar(sp)&&!quiet)return takeover(sp,card);if(sp.ten)return sfx.lucky();
   if(quiet)return({signature:()=>sfx.sign(DB.people.findIndex(p=>p.user===sp.owner)),shared:sfx.heart,big:sfx.drum,flop:sfx.gross,silver:()=>sfx.shine(0),gold:()=>sfx.shine(1),prism:()=>sfx.shine(2),glitch:sfx.glitch}[sp.kind]||(()=>{}))();
@@ -73,7 +73,7 @@ const design=id=>DESIGN[DB.anime[id]?.t]||"plain";
 // Shows everyone loves are full art too. Shows someone hates have a design of their own, but only inside the picture (.hated): full art is a reward.
 const isDoom=s=>s?.kind==="flop"&&s.score===1,isFull=s=>s?.kind==="signature"||!!s?.tens,isArt=s=>isFull(s)||s?.kind==="flop",pack=(s,id)=>s.kind==="signature"?design(id):s.tens?"love":isDoom(s)?"doom":"barrel";
 const frame=s=>{if(s.kind==="signature")return paint(listColor(s.owner));const c=(s.by||[s.owner]).map(listColor);
-  return s.tens?`--c:#ff7fae;--on:#fff;--frame:linear-gradient(135deg,${[...c,c[0]].join(",#fff,")})`:isDoom(s)?`--c:#ff3b1f;--on:#fff;--frame:linear-gradient(135deg,${c.length>1?`${c[0]},#14020a 38% 62%,${c[1]}`:"#ff4a24,#3a0400 30%,#120002 55%,#a01405"})`:"--c:#5a4632;--on:#fff"};
+  return s.tens?`--c:#ff7fae;--on:#fff;--frame:linear-gradient(135deg,${[...c,c[0]].join(",#fff,")})`:isDoom(s)?`--c:#ff3b1f;--on:#fff${c.length>1?`;--ca:${c[0]};--cb:${c[1]}`:""}`:"--c:#5a4632;--on:#fff"};
 // Long titles get smaller letters.
 const fitted=t=>({style:`--fit:${t.length>46?.62:t.length>28?.78:1}`});
 const look=(s,id)=>(isArt(s)?`.${isFull(s)?"full":"hated"}.${s.kind}.${pack(s,id)}${own(s)?"."+own(s):""}${s.ten||s.tens>1?".ten":""}${isDoom(s)&&s.by?.length>1?".twin":""}`:s?.ten?galaxyClass:s?.kind==="glitch"?".glitch":VARIANTS[s?.kind]?".metal."+s.kind:s?.kind?".shiny."+{shared:"shared",big:"famous"}[s.kind]:""),beat=()=>`--t:-${Date.now()%240000}ms`;
@@ -81,8 +81,8 @@ export const cosmos=big=>h("span.cosmos",{"aria-hidden":"true"},h("i"),h("i"),h(
 // etch: the pattern, always faintly there. foil: light moving across it. drift: petals and sparks, 10/10s only. seal: whose card it is.
 const layers=(s,src)=>s.kind==="flop"?(isDoom(s)?[
     // warp: rings of the picture, each turned a little further, so it looks dragged into the hole
-    h("span.wells",{"aria-hidden":"true"},(s.by?.length>1?[0,1]:[0]).map(()=>h("span.well",{},[0,1,2,3].map(i=>h("i.warp",{style:`--k:${i};background-image:url("${src}")`})),h("i.disk"),h("i.core")))),h("i.etch",{"aria-hidden":"true"}),h("span.drift",{"aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("i",{style:`--s:${i}`})))]
-  :[h("i.etch",{"aria-hidden":"true"}),h("i.hazard",{"aria-hidden":"true"}),h("span.stamp",{"aria-hidden":"true"},"2/10",h("small",{},s.owner))])
+    h("span.wells",{"aria-hidden":"true"},(s.by?.length>1?[0,1]:[0]).map(()=>h("span.well",{},[0,1,2,3].map(i=>h("i.warp",{style:`--k:${i};background-image:url("${src}")`})),h("i.disk"),h("i.core")))),h("i.etch",{"aria-hidden":"true"}),h("span.drift",{"aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("i",{style:`--s:${i}`}))),h("i.wear",{"aria-hidden":"true"})]
+  :[h("i.etch",{"aria-hidden":"true"}),h("i.hazard",{"aria-hidden":"true"}),h("span.stamp",{"aria-hidden":"true"},"2/10",h("small",{},s.owner)),h("i.wear",{"aria-hidden":"true"})])
   :[h("i.etch",{"aria-hidden":"true"}),h("i.foil",{"aria-hidden":"true"}),(s.ten||s.tens>1)&&h("span.drift",{"aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("i",{style:`--s:${i}`}))),h("i.seal",{"aria-hidden":"true"})];
 const static_=src=>h("span.static",{"aria-hidden":"true"},h("i",{style:`background-image:url("${src}")`}),h("i",{style:`background-image:url("${src}")`}),h("i"));
 const shine=(s,big,src)=>isArt(s)?layers(s,src):s?.ten?cosmos(big):s?.kind==="glitch"?static_(src):VARIANTS[s?.kind]?h("span.foil",{"aria-hidden":"true"}):s?.kind&&[h("span.foil",{"aria-hidden":"true"}),big&&s.kind==="shared"&&[0,1,2,3,4,5].map(i=>h("i.spark",{"aria-hidden":"true",style:`--s:${i}`}))];

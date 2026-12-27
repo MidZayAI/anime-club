@@ -1,5 +1,5 @@
 """Draws the etched foil patterns for signature cards, shared favorites and hated shows:  python tools/foils.py
-Writes img/foil/*.webp, bright where the foil shows. style.css shines light through them (mask-mode: luminance). Needs numpy and ffmpeg."""
+Writes img/foil/*.webp, bright where the foil shows (rust is a picture in color, wear is laid over in hard-light). style.css shines light through them (mask-mode: luminance). Needs numpy and ffmpeg."""
 import concurrent.futures as cf, pathlib, subprocess, sys
 import numpy as np
 
@@ -135,10 +135,32 @@ def cracks(r):  # glass broken from one point
     return clip(out)
 
 
-THEMES = (water, spiral, slash, moon, stars, hatch, steel, petals, glass, hearts, scorch, hole, cracks)
+def mix(a, b, t): return a * (1 - t[..., None]) + np.array(b) * t[..., None]
+def drips(r, k): return step(.5, .72, noise(r, 46, 2.2) * .75 + fbm(r, 90, 5, 2) * .25) * step(.42, .6, noise(r, 5, 3)) * k
+def scratches(r, n, long=.3):
+    out = np.zeros_like(X)
+    for _ in range(n): cx, cy, a, L = r.random(), r.random() * 1.5, r.normal() * .5 + (.9 if r.random() < .6 else 2.3), .02 + r.random() ** 3 * long; stroke(out, cx, cy, cx + np.cos(a) * L, cy + np.sin(a) * L, .0006 + r.random() ** 3 * .0016, .3 + r.random() * .7, r.normal() * .008)
+    return out
+def rust(r):  # an old painted metal sheet that rusted through. In color, for the card itself
+    big, mid, fine = fbm(r, 3, 3, 6), fbm(r, 11, 11, 5), fbm(r, 90, 90, 3); eaten = big * .62 + mid * .38; edge = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1.5 - Y)); eaten = eaten + (1 - step(0, .13, edge)) * .16
+    a = np.zeros(X.shape + (3,)) + np.array((.37, .36, .30)); a *= (.74 + .5 * fbm(r, 5, 30, 4))[..., None]  # what's left of the paint
+    a = mix(a, (.24, .15, .09), drips(r, .7)); lip = step(.47, .5, eaten) * (1 - step(.5, .535, eaten)); a = mix(a, (.66, .62, .5), lip * .55)
+    m = step(.5, .52, eaten); body = np.zeros_like(a) + np.array((.42, .19, .075)); body = mix(body, (.68, .33, .11), step(.45, .7, mid * .5 + fine * .5)); body = mix(body, (.17, .08, .045), step(.52, .7, fbm(r, 20, 20, 4))); a = a * (1 - m[..., None]) + body * m[..., None]
+    a *= (.72 + .56 * fine)[..., None]; a = mix(a, (.07, .04, .03), step(.66, .74, fbm(r, 45, 45, 3)) * m * .9); return mix(a, (.74, .69, .58), scratches(r, 60) * .5)
+def wear(r):  # dirt, dust, creases and scratches. Middle gray changes nothing, darker is dirt, brighter is damage (hard-light)
+    a = np.zeros_like(X) + .5; edge = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1.5 - Y)); a -= (1 - step(0, .2, edge + (fbm(r, 6, 6, 5) - .5) * .22)) * .27; a -= step(.5, .75, fbm(r, 4, 4, 6)) * .2 + drips(r, .16)
+    for cx, cy, R in ((.7, .36, .17), (.2, 1.12, .21)): d = np.hypot(X - cx, Y - cy) + (fbm(r, 7, 7, 3) - .5) * .02; a -= line(d - R, .006, .012) * .2 * step(.3, .55, noise(r, 6, 6)) + (d < R) * .035  # rings left by a cup
+    for x0, y0, x1, y1 in ((-.05, .52, 1.05, .4), (.36, -.05, .31, 1.55), (.6, 1.55, 1.05, 1.02)): f = np.zeros_like(X); stroke(f, x0, y0, x1, y1, .0032, 1, .012); a += f * .36 * step(.3, .5, fbm(r, 40, 40, 2)); g = np.zeros_like(X); stroke(g, x0 + .006, y0 + .007, x1 + .006, y1 + .007, .006, 1, .012); a -= g * .14
+    a += scratches(r, 95) * .3 + step(.7, .8, fbm(r, 130, 130, 2)) * .2 - step(.72, .8, fbm(r, 70, 70, 2)) * .2; return a + (fbm(r, 200, 200, 1) - .5) * .13
+def chip(r):  # a card shape with its edges eaten away
+    edge = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1.5 - Y)); corner = np.minimum.reduce([np.hypot(X - x, Y - y) - q for x, y, q in ((0, 0, .035), (1, 0, .1), (0, 1.5, .085), (1, 1.5, .03), (1.01, .83, .035), (-.01, .5, .03))])
+    return step(.004, .009, np.minimum(edge, corner) - np.maximum(fbm(r, 12, 12, 5) - .47, 0) * .1)
+
+
+THEMES = (water, spiral, slash, moon, stars, hatch, steel, petals, glass, hearts, scorch, hole, cracks, rust, wear, chip)
 def make(i):
-    f = THEMES[i]; a = clip(f(np.random.default_rng(11 + i))).reshape(H, S, W, S).mean((1, 3)); px = (a * 255).astype(np.uint8); to = OUT / f"{f.__name__}.webp"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{W}x{H}", "-i", "-", "-c:v", "libwebp", "-quality", "62", str(to)], input=px.tobytes(), check=True); return f"{f.__name__} {to.stat().st_size // 1024} KB"
+    f = THEMES[i]; a = clip(f(np.random.default_rng(11 + i))); a = a.reshape(H, S, W, S, *a.shape[2:]).mean((1, 3)); px = (a * 255).astype(np.uint8); to = OUT / f"{f.__name__}.webp"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24" if a.ndim > 2 else "gray", "-s", f"{W}x{H}", "-i", "-", "-c:v", "libwebp", "-quality", "62", str(to)], input=px.tobytes(), check=True); return f"{f.__name__} {to.stat().st_size // 1024} KB"
 
 
 if __name__ == "__main__":  # python tools/foils.py [names]
