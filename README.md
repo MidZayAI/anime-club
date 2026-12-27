@@ -13,13 +13,13 @@ Plain HTML, CSS and JavaScript with no build step.
 4. Commit the changed files in `data/`.
 
 ## Online rooms (Firebase)
-Without this, rooms only work between tabs of one browser.
-1. Make a free project at https://console.firebase.google.com. Google Analytics isn't needed.
-2. Build > Authentication > Get started > Sign-in method > turn on **Anonymous**.
-3. Build > Realtime Database > Create database > start in **locked mode**.
-4. In the database's Rules tab, replace everything with `database.rules.json` and publish.
-5. Project settings > Your apps > Web (`</>`) > register an app, then copy the `firebaseConfig` values into `js/config.js`. Check that `databaseURL` is included.
-6. Authentication > Settings > Authorized domains: add your `github.io` address.
+Already set up: project `anime-club-6a43c` on the free plan, with the config in `js/config.js`. After editing `database.rules.json`, paste it into the database's Rules tab and publish, or the change does nothing.
+
+To move to another project:
+1. Make a project at https://console.firebase.google.com. Google Analytics isn't needed.
+2. Security > Authentication > Sign-in method: turn on **Anonymous**.
+3. Databases & Storage > Realtime Database: create it in **locked mode**, then paste `database.rules.json` into the Rules tab and publish.
+4. On the project overview, add a Web app (`</>`) and copy its `firebaseConfig` into `js/config.js`. Check that `databaseURL` is included.
 
 ## Draft scoring
 - 50: where each pick's score sits among all of your own scores
