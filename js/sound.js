@@ -33,6 +33,9 @@ export const sfx={
   gavel:()=>[0,.16].forEach(t=>{note(190,t,.09,"square",.7,80);note(900,t,.03,"square",.3,300)}),
   heart:()=>[0,.55].forEach(t=>{note(74,t,.16,"sine",1.8,46);note(66,t+.17,.18,"sine",1.5,40)}),
   drum:()=>{[0,.07,.14,.21,.28].forEach((t,i)=>note(120,t,.06,"triangle",.4+i*.15,90));note(95,.38,.4,"sine",1.8,42);hiss(.5,3000,700,.4)},
+  galaxy:()=>{note(38,0,1.7,"sine",2,62);note(57,0,1.7,"sawtooth",.35,110);hiss(1.7,120,5200,.5);for(let i=0;i<22;i++)note(300*2**(i/8),.25+i*.062,.09,"sine",.12+i*.02);
+    note(48,1.7,1.5,"sine",2.6,26);note(130,1.7,.5,"square",.9,40);[523,784,1047,1319,1568,2093].forEach((f,i)=>note(f,1.78+i*.05,1.9,"triangle",.5));[2637,3136,4186,3520,5274].forEach((f,i)=>note(f,2.1+i*.17,.7,"sine",.22))},
+  gross:()=>{note(150,0,.16,"sine",1.6,45);hiss(.34,900,160,.9);for(let i=0;i<9;i++)note(92+i*7,.36+i*.06,.07,"sawtooth",.24,78+i*9);note(196,.98,.5,"sawtooth",.26,120);for(let i=0;i<14;i++)note(228+(i%2)*22,1+i*.035,.04,"sawtooth",.1)},
   sad:()=>[311,294,277].forEach((f,i)=>note(f,i*.24,.22,"sawtooth",.3,f*.97))||note(261,.72,.6,"sawtooth",.32,220),
   sign:(i=0)=>{hiss(.5,400,5000,.4);const t=[[523,784,1047,1319],[659,523,784,1175],[392,587,698,988]][Math.max(0,i)%3];run(t,.13,.34,"triangle",.95);run(t.map(f=>f/2),.13,.34,"sine",.6);note(t[3],.55,.7,"sine",.7)},
   roll:()=>{for(let i=0;i<26;i++)note(105+i*1.5,i*.068,.06,"triangle",.25+i*.035,85);note(70,1.8,.5,"sine",1.8,38);hiss(.6,5000,900,.4)},

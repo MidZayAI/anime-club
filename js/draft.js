@@ -1,7 +1,7 @@
 import {DB,avg,block,h,paint,person,pic,shuffle,store,tone} from "./core.js";
 import {list,maxPay,nudge,poolFor,purse,ratingOf,scoreFor,slotScore,slotsFor,table,twist,worth} from "./market.js";
 import {RULES as HOUSE} from "./auction.js";
-import {VERSION,auctionRoom,board,outdated} from "./stage.js";
+import {cosmos,VERSION,auctionRoom,board,outdated} from "./stage.js";
 import {createRoom,seatColor} from "./room.js";
 import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
@@ -49,7 +49,7 @@ export function draftHome(go){
   return[block("yellow",h("div.stack.center",{},h("h1",{"data-in":""},"Build the perfect anime"),h("p.lead",{},"Fill every slot, from soundtrack to story, with shows from your lists. What each one is really good at stays hidden until the end."),
       h("div.row",{style:"margin-top:12px"},h("button.go",{onclick:()=>start(false)},"Draft with friends"),h("button.go",{onclick:()=>start(true)},"Draft alone")),
       h("form.row",{onsubmit:e=>{e.preventDefault();const c=code.value.trim().toUpperCase();/^[A-Z]{4}$/.test(c)?go(c):err.textContent="Room codes are 4 letters."}},h("label",{for:"join-code"},"Have a code?"),code,h("button",{},"Join")),err)),
-    block("cobalt",h("h2.title",{"data-in":""},"With friends: the auction"),h("div.g3",{},[["Bid","Everyone leaves each round with exactly one show. The last one still without a show pays double, and the final show stays hidden until you get to it. Put yours in any empty slot, with a bonus for the current category."],["Pick a genre","Halfway through, the game reads your picks and offers three genres. Yours gets its own slot, and shows that fit it earn up to 20 points."],["Steal","Everyone has signature shows. Win a friend's and it's worth more to you than to them."]].map(([t,d])=>h("div.card-l",{"data-in":"pop"},h("h2",{},t),h("p",{},d))))),
+    block("cobalt",h("h2.title",{"data-in":""},"With friends: the auction"),h("div.g3",{},[["Bid","Each round has one auction, for first pick. The winner pays their bid and takes any show. Everyone else picks after them and pays half their own last bid, so think before you push the price up."],["Gamble","The last show in every round is face down. Anyone can pick it, but it only turns over once it's yours, and you have to keep it."],["Pick a genre","Halfway through, the game reads your picks and offers three genres. Yours gets its own slot, and shows that fit it earn up to 20 points."],["Steal","Everyone has signature shows. Win a friend's and it's worth more to you than to them."]].map(([t,d])=>h("div.card-l",{"data-in":"pop"},h("h2",{},t),h("p",{},d))))),
     block("green",h("h2.title",{"data-in":""},"One house rule each game"),h("div.rules",{},Object.values(HOUSE).map(([t,d])=>h("div",{},h("b",{},t),h("span",{},d))))),
     block("pink",h("h2.title",{"data-in":""},"How you score"),h("div.g3",{},[["10/10","from you adds 4 points to a slot, and 1/10 takes 4 away. Ratings are compared with how you usually rate, so a harsh rater's 7 can count as an 8."],["x1.5","for Animation and Story. Main character/s, Ending and your genre slot are x1.25, the rest x1."],["No cap","Scores can pass 100. If guests or a third player vote, votes are 40% of the result."]].map(([b,t])=>h("div.card-l",{"data-in":"pop"},h("div.score",{style:"font-size:clamp(36px,5vw,52px)"},b),h("p",{},t)))),
       h("p",{style:"margin-top:24px"},h("b",{},"Drafting alone "),"works differently: you get $100 for 10 slots, or $60 for 6, and buy from five shows at fixed prices. One slot is 40% off and another costs 40% extra."),
@@ -77,8 +77,8 @@ function market(room,t,user,mine){
   const age=Date.now()-ui.dealtAt,per=t.cards.length<7?t.cards.length:Math.ceil(t.cards.length/2),users=[...new Set(list(s.meta.lists))];
   return h("div.market",{role:"group","aria-label":`Shows for ${t.slot[1]}`,style:`--k:${per};--late:${-age}ms`},t.cards.map((c,n)=>{const a=c.a,own=user?ratingOf(user,a.id):null,out=c.taken&&(s.players[c.taken]?.name||"someone");
     const others=users.filter(u=>u!==user).map(u=>[u,ratingOf(u,a.id)]).filter(x=>x[1]);
-    return h("button.mk"+(c.ten?".gold":"")+(age<2600?".dealt":"")+(out?".out":""),{style:`--n:${n+(c.ten?10:0)}`,disabled:!mine||!!out||c.price>pay,"aria-pressed":String(a.id===ui.id),onclick:()=>{ui.id=a.id;ui.ch=0;room.redraw()}},
-      h("span.art",{},h("img",{src:a.l||a.c,alt:""}),c.ten&&h("span.foil",{"aria-hidden":"true"}),c.ten&&[0,1,2,3,4,5].map(i=>h("i.spark",{"aria-hidden":"true",style:`--s:${i}`})),c.ten&&h("span.ribbon",{},`${c.ten}'s 10/10`)),
+    return h("button.mk"+(c.ten?".galaxy":"")+(age<2600?".dealt":"")+(out?".out":""),{style:`--n:${n+(c.ten?10:0)}`,disabled:!mine||!!out||c.price>pay,"aria-pressed":String(a.id===ui.id),onclick:()=>{ui.id=a.id;ui.ch=0;room.redraw()}},
+      h("span.art",{},h("img",{src:a.l||a.c,alt:""}),c.ten&&cosmos(true),c.ten&&h("span.ribbon",{},`${c.ten}'s 10/10`)),
       h("span.price",{},out?`Taken by ${out}`:`$${c.price}`),h("b",{},a.t),
       user&&h("span.rate",{},own?[h("b",{},own),h("span",{},"/10 from "+(room.solo?user:"you"))]:h("span",{},own===0?"Not rated":room.solo?"Not rated":"Not on your list")),
       others.length>0&&h("span.small",{},others.map(([u,r])=>`${u} ${r}`).join(", ")),!out&&mine&&c.price>pay&&h("span.small",{style:"font-weight:800"},"Too expensive"))}));
