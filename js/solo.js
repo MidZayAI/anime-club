@@ -2,13 +2,14 @@
 // The game itself is the auction's (auction.js and stage.js) with meta.solo set. Scores go in the online gallery, where nobody can change them afterwards.
 import {DB,block,h,paint,person,rng,shuffle,store} from "./core.js";
 import {GENRES,RULES,SLOTS,baseScore,cardOf,deal,budget,drawRule,glitchOf,read,ruleName,ruleText,scoreBuild,tagOf} from "./auction.js";
-import {board as build,cut,fresh,outdated,playing,recent} from "./stage.js";
+import {board as build,cut,fresh,outdated,playing,plus,recent} from "./stage.js";
+import {arm,finale} from "./finale.js";
 import {backend,startSolo,watchGallery} from "./room.js";
 import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 
-const V=3; // goes up when scores from before an update can't be compared anymore. Records start over then.
-const STEP=520,f=n=>n.toFixed(1),place=n=>n+(["th","st","nd","rd"][n%100>10&&n%100<14?0:n%10]||"th");
+const V=4; // goes up when scores from before an update can't be compared anymore. Records start over then.
+const f=n=>n.toFixed(1),place=n=>n+(["th","st","nd","rd"][n%100>10&&n%100<14?0:n%10]||"th");
 
 // Days follow each person's own clock, like the date on their phone.
 export const today=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
@@ -108,7 +109,7 @@ export function soloRoom(room,later){
   const s=room.state,{meta}=s,who=meta.mine;
   if(meta.v!==V||!person(who))return outdated();
   fresh(room.code+meta.seed);
-  if(meta.phase==="play")return playing(room,later);
+  if(meta.phase==="play"){arm(room.code+meta.seed);return playing(room,later)}
   const g=read(s,Infinity);if(g.phase!=="over")return outdated();
   const r=scoreBuild(g,"me"),final=Math.round(r.total*10)/10,id=meta.day?`day-${meta.day}-${who}`:`rec-${meta.rule}-${meta.seed}-${who}`;
   const record=recordOf(meta.rule,id),best=all().filter(x=>x.v===V&&x.rule===meta.rule&&x.by===who&&!x.id.startsWith(id)).reduce((m,x)=>Math.max(m,x.final),0),top=!record||final>record.final;
@@ -117,17 +118,12 @@ export function soloRoom(room,later){
   const {same}=meta.day?scoresOf(meta.day):{same:[]},mine=same.find(x=>x.by===who),n=same.length,tied=mine&&same.filter(x=>x.place===mine.place).length>1,first=mine?.place===1;
   const head=!online?"All done":meta.day?(!mine||n<2?"First score of the day":first?(tied?"Tied for first":"You're in first place"):`You're ${place(mine.place)} today`):top?"New record!":final>best?"Your best yet":"Good try";
   const why=!online?"You're offline. Your score is saved here and gets sent once you're back.":meta.day?(top?`That's also the ${RULES[meta.rule][0]} record.`:""):top?(record?`${record.by} had ${f(record.final)}.`:"You're the first to set one."):`The record is ${f(record.final)}, by ${record.by}.`;
-  const end=SLOTS.length*STEP+320*r.combos.length,w=(wait,x={})=>({"data-in":"pop","data-sync":"","data-wait":wait,...x}),win=meta.day?first||top:top;
-  if(ui.over!==id){ui.over=id;setTimeout(()=>{if(room.state?.meta?.seed!==meta.seed||!/^#(daily|practice)-/.test(location.hash))return;win?(sfx.win(),confetti()):sfx.lose()},calm()?300:end+2600)}
+  const win=meta.day?first||top:top;
   const text=[`Anime club daily, ${meta.day&&dayName(meta.day)}`,`House rule: ${RULES[meta.rule][0]}`,squares(r.rows),`${f(final)} points${n>1?`, ${place(mine.place)} of ${n} so far`:""}`,location.href.split(/[?#]/)[0]+"#draft"].join("\n");
-  return[block("yellow",h("div.stack",{},h("div.center",{},h("h1",w(end+2400),head),h("p.lead",{},`${meta.day?"Daily draft":"Practice"}. House rule: ${RULES[meta.rule][0]}`)),
-    h("div.g2.odd",{},build({name:`${who}'s anime`,color:person(who).color,picks:g.builds.me,genre:g.genres.me.g,combos:r.combos},h("div.stack",{style:"gap:12px"},
-      h("div",w(end),h("p.kick",{style:"font-size:clamp(20px,2.4vw,26px);line-height:1.2"},r.id.title),h("p",{},r.id.line)),
-      h("dl.sum",w(end+700),[["Slots",r.slots],[`${GENRES[g.genres.me.g][0]} bonus, of 20`,r.id.bonus],...r.extra].map(([k,v])=>h("div",{},h("dt",{},k),h("dd",{},f(v))))),
-      h("div",{},h("div.score.total",{"data-count":f(final),"data-sync":"","data-wait":end+1400,"data-len":1000,"data-tick":""},f(final)),h("p.small",{},`points, with $${g.money.me} left`))),r.rows,STEP)),
-    why&&h("p.lead.center",w(end+2700),why),
-    h("div.row.center",{},meta.day?[copy(text),h("button.go",{onclick:()=>practice()},"Practice")]:[h("button.go",{onclick:()=>practice(meta.rule)},"Play again"),h("button",{onclick:()=>practice()},"Random rule")],h("a.btn",{href:"#draft"},"Back to the draft")))),
-    meta.day&&meta.day===today()&&friends(who)].flat().filter(Boolean)}
+  return[finale({key:room.code+meta.seed,draw:()=>room.redraw(),cheer:()=>win?(sfx.win(),confetti()):sfx.lose(),best,
+    sides:[{who,name:`${who}'s anime`,color:person(who).color,g,u:"me",s:r,final,plus:plus(g,"me",r)}],head,lead:`${meta.day?"Daily draft":"Practice"}. House rule: ${RULES[meta.rule][0]}. $${g.money.me} left.`,
+    after:[why&&h("p.lead.center",{},why),h("div.row.center",{},meta.day?[copy(text),h("button.go",{onclick:()=>practice()},"Practice")]:[h("button.go",{onclick:()=>practice(meta.rule)},"Play again"),h("button",{onclick:()=>practice()},"Random rule")],h("a.btn",{href:"#draft"},"Back to the draft"))],
+    below:meta.day&&meta.day===today()&&friends(who)})].flat().filter(Boolean)}
 
 // Daily builds for the Gallery. Today's stay hidden until you've played.
 export function dailyWall(){

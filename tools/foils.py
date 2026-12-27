@@ -1,4 +1,4 @@
-"""Draws the etched foil pattern for each signature card's theme:  python tools/foils.py
+"""Draws the etched foil patterns for signature cards, shared favorites and hated shows:  python tools/foils.py
 Writes img/foil/*.webp, bright where the foil shows. style.css shines light through them (mask-mode: luminance). Needs numpy and ffmpeg."""
 import concurrent.futures as cf, pathlib, subprocess, sys
 import numpy as np
@@ -103,7 +103,39 @@ def glass(r):  # a rose window, with leaded panes around it
     return clip(tone * (.7 + .4 * fbm(r, 30, 30, 2)) * (1 - lead) + lead)
 
 
-THEMES = (water, spiral, slash, moon, stars, hatch, steel, petals, glass)
+def hearts(r):  # hearts, each with a thin echo around it, over rays
+    out, put = np.zeros_like(X), []; a = np.arctan2(X - .5, Y - .5); rays = step(.52, .78, noise(r, 44, 1, x=a / (2 * np.pi) + .5, y=Y * 0)) * step(.1, .6, np.hypot(X - .5, Y - .5)) * .3
+    for i in range(2600):
+        s = .12 * (1 - i / 2600) ** 4 + .02; cx, cy = r.random(), r.random() * 1.5
+        if any(np.hypot(cx - x, cy - y) < (s + q) * .98 for x, y, q in put): continue
+        put.append((cx, cy, s)); t = r.normal() * .3; x, y = (X - cx) * np.cos(t) + (Y - cy) * np.sin(t), -(X - cx) * np.sin(t) + (Y - cy) * np.cos(t); x, y = np.abs(x) / s, -y / s + .12
+        f = np.sqrt(x * x + (y * 1.12 - .62 * np.sqrt(x + 1e-6)) ** 2); full = 1 - step(.62, .62 + .003 / s, f); echo = line(f - .78, .022 + .0008 / s, .02); shade = .45 + .5 * clip(.5 + y * .6 - x * .3)
+        out = np.maximum(out, np.maximum(full * shade, echo * .8 * (s > .035)))
+        if len(put) > 120: break
+    return clip(np.maximum(out, rays))
+def scorch(r):  # where a poster has burned: bright means charred
+    edge = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1.5 - Y)); n = fbm(r, 7, 7, 6); d = np.hypot(X - 1.02, Y - .02); e = np.hypot(X + .02, Y - .86); near = np.minimum(np.minimum(edge * 1.5, d - .2), e - .16) + (n - .5) * .34
+    return clip((1 - step(.03, .05, near)) + (1 - step(.05, .16, near)) * .55)
+def hole(r):  # light falling into a black hole, seen from above
+    x, y = X - .5, Y - .57; d = np.hypot(x, y) + 1e-4; a = np.arctan2(y, x); u = ((a + np.log(d) * 2.4) / (2 * np.pi)) % 1
+    streak = noise(r, 26, 1, x=u, y=Y * 0) * .5 + fbm(r, 60, 9, 2, x=u, y=d) * .7; disk = step(.52, .95, streak) * step(.15, .2, d) * (1 - step(.26, .49, d))
+    return clip(np.maximum(disk * .9, line(d - .172, .0045, .006) + line(d - .19, .001, .02) * .5))
+def cracks(r):  # glass broken from one point
+    out = np.zeros_like(X); arms = []
+    for k in range(15):
+        t = k * 2 * np.pi / 15 + r.normal() * .13; rad = .17 + r.random() * .05; px, py, W0 = .5 + np.cos(t) * rad, .57 + np.sin(t) * rad, .0042; arm = [(px, py)]
+        while -.1 < px < 1.1 and -.1 < py < 1.6:
+            b = t + r.normal() * .22; L = .05 + r.random() * .08; qx, qy = px + np.cos(b) * L, py + np.sin(b) * L; stroke(out, px, py, qx, qy, W0, 1); arm.append((qx, qy)); W0 *= .9
+            if r.random() < .3: c = b + (1 if r.random() < .5 else -1) * (.5 + r.random() * .5); stroke(out, qx, qy, qx + np.cos(c) * L * 1.5, qy + np.sin(c) * L * 1.5, .0022, .75)
+            px, py = qx, qy
+        arms.append(arm)
+    for i in range(15):
+        for n in range(1, 9):
+            if r.random() < .42 and n < len(arms[i]) and n < len(arms[(i + 1) % 15]): stroke(out, *arms[i][n], *arms[(i + 1) % 15][n], .002, .7)
+    return clip(out)
+
+
+THEMES = (water, spiral, slash, moon, stars, hatch, steel, petals, glass, hearts, scorch, hole, cracks)
 def make(i):
     f = THEMES[i]; a = clip(f(np.random.default_rng(11 + i))).reshape(H, S, W, S).mean((1, 3)); px = (a * 255).astype(np.uint8); to = OUT / f"{f.__name__}.webp"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{W}x{H}", "-i", "-", "-c:v", "libwebp", "-quality", "62", str(to)], input=px.tobytes(), check=True); return f"{f.__name__} {to.stat().st_size // 1024} KB"

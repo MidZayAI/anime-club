@@ -1,12 +1,13 @@
 // First-pick auction simulator.
-import {DB,load} from "/js/core.js";import * as A from "/js/auction.js";
+import {ratingOf} from "/js/market.js";import {DB,load} from "/js/core.js";import * as A from "/js/auction.js";
 if(!DB.people.length)await load();
 const U=["yMarsss","sgout","JomDom"],nrm=()=>Math.sqrt(-2*Math.log(Math.random()+1e-9))*Math.cos(6.283*Math.random()),m=a=>a.length?+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):null;
 // What a slot is likely to get if it stays empty: the stacked rounds still to come are worth waiting for.
 const fut=(g,slot)=>g.cats.indexOf(slot)<=g.cat?5.5:A.STACKED.includes(slot)?7.6:6.6;
 // What a show would bring in a slot, as far as a player can tell: hidden scores are guesses, combos and variants are on the card.
-const chase={on:true},worthOf=(g,u,id,slot,ge,guess)=>{const sp=A.cardOf(g,id),sc=A.scorePick(g,u,{uid:u,id,c:9,slot,special:sp},[]),v=Math.max(0,guess+sc.notes.reduce((x,y)=>x+y[0],0)),w=A.SLOTS.find(x=>x[0]===slot)[2];let x=v*A.curve(v)*(sp.kind==="glitch"?A.GLITCH.reduce((a,b)=>a+b)/A.GLITCH.length:1);
+const chase={on:true},worthOf=(g,u,id,slot,ge,guess)=>{const sp=A.cardOf(g,id),sc=A.scorePick(g,u,{uid:u,id,c:9,slot,special:sp},[]),v=Math.max(0,guess+sc.notes.reduce((x,y)=>x+y[0],0)),w=A.SLOTS.find(x=>x[0]===slot)[2];let x=v*A.curve(v)*(sp.kind==="glitch"?A.GLITCH.reduce((a,b)=>a+b)/A.GLITCH.length:1)+(sp.kind==="glitch"?TASTE[u]||0:0);
   if(chase.on&&!STUPID.has(u)){const c=A.comboWith(g,u,id);if(c){const old=A.combos(g.builds[u].map(p=>p.id)),gain=c.ids.filter(y=>y!==id).reduce((s,y)=>s+Math.max(0,c.n-(A.comboOn(old,y)?.n||1)),0);x=x*c.n+gain*9}}return x*w};
+const TASTE={}; // points a player thinks a glitched card is worth on top
 const STUPID=new Set(); // players who don't look at combos
 const plain=(v,w)=>v*A.curve(v)*w; // an ordinary show
 // h: how hard they bid. top: judges the best show alone, not what's left. push: bids up to that share of the rival's limit.
@@ -82,5 +83,16 @@ export function spread(N,rule,n0){const all=[],gap=[],slot=[],c={},bad=new Set()
       const last=g.builds[u].at(-1),h=A.comboWith({...g,builds:{...g.builds,[u]:g.builds[u].slice(0,-1)}},u,last.id),got=x.rows.find(r=>r.p===last).times.find(y=>y[1].startsWith("combo"));if((h?.n||1)!==(got?.[0]||1))bad.add("a combo hint was wrong")});
     const calm=g.order.map(u=>A.scoreBuild(g,u).rows.reduce((q,r)=>q+(r.base+r.notes.filter(z=>!["silver","gold","prismatic"].includes(z[1])).reduce((a,z)=>a+z[0],0))*r.worth,0));wins+=calm.indexOf(Math.max(...calm))===t.indexOf(Math.max(...t))}
   const q=l=>{l.sort((a,b)=>a-b);return[.01,.1,.5,.9,.99].map(x=>Math.round(l[l.length*x|0])).join("/")+" max "+Math.round(l.at(-1))};return{total:q(all),gap:q(gap),slot:q(slot),combos:JSON.stringify(c),luck:Math.round(100-100*wins/N),glitched:Math.round(100*glitch/picks),bad:[...bad].join()}}
+// Does going for glitched cards pay off against someone who avoids them?
+export function gambling(N){let w=0,took=0,left=0;for(let i=0;i<N;i++){const a="p"+i%2,b="p"+(1-i%2);TASTE[a]=5;TASTE[b]=-5;const {g}=game({n:2,strat:["smart","smart"]}),t=u=>A.scoreBuild(g,u).total,c=u=>g.builds[u].filter(p=>p.special.kind==="glitch").length;w+=t(a)>t(b);took+=c(a);left+=c(b)}delete TASTE.p0;delete TASTE.p1;return{wins:Math.round(100*w/N),took:+(took/N).toFixed(1),avoided:+(left/N).toFixed(1)}}
+// Every list of points has to add up: lines to the card, cards and bonuses to the total. Votes can't pick another winner than 60/40 would.
+export async function sums(N){const {plus}=await import("/js/stage.js"),r=x=>Math.round(x*10)/10,bad=new Set();let neg=0,cards=0;for(let i=0;i<N;i++){const n=2+i%2,{g}=game({n,rule:["none",...Object.keys(A.RULES)][i%14],strat:Array(n).fill("even")}),s=g.order.map(u=>A.scoreBuild(g,u));
+    s.forEach((x,j)=>{for(const row of x.rows){cards++;neg+=row.points<0;if(r(A.breakdown(row,"Slot").reduce((a,l)=>a+l[1],0))!==row.points)bad.add("a card's points don't add up")}if(r(x.rows.reduce((a,y)=>a+y.points,0))!==x.slots)bad.add("cards don't add up");if(r(x.slots+plus(g,g.order[j],x).reduce((a,l)=>a+l[1],0))!==x.total)bad.add("the total doesn't add up")});
+    const v=s.map(()=>Math.random()*4|0),all=v.reduce((a,b)=>a+b);if(all){const old=s.map((x,j)=>x.total*.6+40*v[j]/all),now=s.map((x,j)=>r(x.total+r(200/3*v[j]/all))),top=old.indexOf(Math.max(...old));if(Math.max(...now)-now[top]>.11)bad.add("votes picked another winner")}}
+  return{bad:[...bad].join(),neg,cards}}
+// Labels have to follow everyone's ratings.
+export function labels(){const bad=new Set(),by={};for(const l of [U,U.slice(0,2),U.slice(1),[U[2],U[0]]])for(const id in DB.anime){const s=A.special(+id,l),q=l.map(u=>ratingOf(u,+id)||0).filter(Boolean),c=n=>q.filter(x=>x===n).length,low=Math.min(...q);if(!q.length||s.kind==="signature")continue;const t=DB.anime[id].t;
+    if(q.length>1&&c(10)&&low>=8&&!(s.kind==="shared"&&s.tens===c(10)&&s.by.length===q.length))bad.add("not loved: "+t);if(s.tens&&(low<8||q.length<2))bad.add("loved by mistake: "+t);
+    if(c(1)&&!c(10)&&s.kind!=="shared"&&!(s.score===1&&s.by.length===c(1)))bad.add("not a 1/10: "+t);if(s.score===2&&low!==2)bad.add("not a 2/10: "+t);const k=s.tens>1?"double 10":s.tens?"loved":s.by&&s.kind==="flop"?s.by.length+"x 1/10":s.score===2?"2/10":0;if(k&&l===U)by[k]=(by[k]||0)+1}return{bad:[...bad].slice(0,5).join("; "),by}}
 // Does looking for combos pay off?
 export function chasing(N){let w=0;for(let i=0;i<N;i++){STUPID.clear();STUPID.add("p"+i%2);const {g}=game({n:2,strat:["smart","smart"]}),s=g.order.map(u=>A.scoreBuild(g,u).total);w+=s[1-i%2]>s[i%2]}STUPID.clear();return Math.round(100*w/N)}

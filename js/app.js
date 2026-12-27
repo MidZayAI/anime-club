@@ -52,7 +52,8 @@ async function route(){
   const draw=room=>{if(my!==visit)return;if(held){owed=()=>draw(room);return}const s=room.state;
     if(!s?.meta)return show(block("yellow",h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{style:"margin-top:24px"},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Song rooms"))));
     const me=room.me();
-    if(s.meta.next){if(me)follow={list:me.list||"",name:me.name,knows:me.knows||""};return goRoom(s.meta.next)}
+    if(s.meta.next){if(document.querySelector(".showdown")){room.redraw=()=>draw(room);return} // let the ending play out first
+      if(me)follow={list:me.list||"",name:me.name,knows:me.knows||""};return goRoom(s.meta.next)}
     if(!me&&follow){const f=follow;follow=null;room.join(f).catch(()=>{});return} // rejoin as the same person after "again"
     if(me&&room.code==="SOLO")follow={list:me.list||"",name:me.name,knows:me.knows||""};
     clear();room.redraw=()=>draw(room);const page=(s.meta.game==="songs"?songRoom:draftRoom)(room,t=>timers.push(t)),now=s.meta.phase+s.meta.seed+!!me;if(now!==scene){if(scene)scrollTo({top:0,behavior:"instant"});scene=now;open(page)}else{still();show(page)}};

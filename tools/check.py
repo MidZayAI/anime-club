@@ -264,7 +264,7 @@ def cards(r):  # every special card, side by side
     for seat, size in (("a", DESK), ("b", PHONE)):
         t = Tab(r, seat, size, speed=1); t.go("draft")
         t.js("""const {DB}=await import('/js/core.js'),{face}=await import('/js/stage.js'),find=t=>+Object.keys(DB.anime).find(i=>DB.anime[i].t===t),d=document.createElement('section');d.className='round';d.style='padding:44px 20px;background:#ffd60a;--ink:#121216';
-          const K=[['86 Eighty-Six',{kind:'signature',owner:'JomDom',ten:'JomDom'}],['AHO-GIRL',{kind:'flop',owner:'JomDom',score:2}],['Princess Mononoke',{kind:'big'}],['Horimiya',{kind:'signature',owner:'JomDom'}],['Spy x Family',{kind:'shared',by:['yMarsss','sgout']}],['Hyouka',{kind:'silver'}],['A Silent Voice',{kind:'signature',owner:'yMarsss'}],['Dan Da Dan',{kind:'signature',owner:'yMarsss',ten:'yMarsss'}],['Tsukigakirei',{kind:'signature',owner:'sgout'}],['[Oshi No Ko]',{kind:'signature',owner:'sgout',ten:'sgout'}],['Spirited Away',{kind:'glitch'}],['Your Name.',{kind:'gold'}],['Erased',{kind:'prism'}],['Horimiya',{kind:'signature',owner:'someone new'}]].filter(([t])=>find(t)),w=document.createElement('div');w.className='lots small-lots';w.style='--k:6';
+          const K=[['86 Eighty-Six',{kind:'signature',owner:'JomDom',ten:'JomDom'}],['AHO-GIRL',{kind:'flop',owner:'JomDom',score:2}],['Princess Mononoke',{kind:'big'}],['Horimiya',{kind:'signature',owner:'JomDom'}],['Spy x Family',{kind:'shared',by:['yMarsss','sgout']}],['Cowboy Bebop',{kind:'shared',by:['yMarsss','JomDom','sgout'],tens:2}],['Rent-a-Girlfriend',{kind:'flop',owner:'JomDom',score:1,by:['JomDom']}],['Absolute Duo',{kind:'flop',owner:'yMarsss',score:1,by:['yMarsss','JomDom']}],['Hyouka',{kind:'silver'}],['A Silent Voice',{kind:'signature',owner:'yMarsss'}],['Dan Da Dan',{kind:'signature',owner:'yMarsss',ten:'yMarsss'}],['Tsukigakirei',{kind:'signature',owner:'sgout'}],['[Oshi No Ko]',{kind:'signature',owner:'sgout',ten:'sgout'}],['Spirited Away',{kind:'glitch'}],['Your Name.',{kind:'gold'}],['Erased',{kind:'prism'}],['Horimiya',{kind:'signature',owner:'someone new'}]].filter(([t])=>find(t)),w=document.createElement('div');w.className='lots small-lots';w.style='--k:6';
           const G={rule:'none',lists:['yMarsss','sgout','JomDom']},add=(...a)=>{const x=document.createElement('div');x.append(face(G,...a));w.append(x)};K.forEach(([t,s],i)=>add(find(t),s,'sgout',{tag:['$10','$1','Pay $12'][i%3],dear:i%3===0}));add(0,null,'sgout',{back:true,tag:'Pay $4'});add(0,null,'sgout',{back:true,tag:'$4',dear:true});for(const x of w.querySelectorAll('.tag')){const a=x.getBoundingClientRect(),b=x.closest('.lot').getBoundingClientRect();if(a.left<b.left-12||a.right>b.right+12||x.scrollWidth>x.clientWidth+1)console.error('price tag is cut off: '+x.innerText)}d.append(w);T.$('#app').replaceChildren(d);scrollTo(0,0);await testReal(1500)"""); t.shot("all")
 def balance(part):
     def f(r):
@@ -300,8 +300,36 @@ def variety(r):  # the same shows can't keep coming back, scores have to end up 
     lo, mid, hi = map(int, s["total"].split(" ")[0].split("/")[1:4])
     if hi - lo < 50 or not 90 <= mid <= 118: r.errors.append(("", f"scores are off target: {s['total']}"))
     r.info = f"most repeated {', '.join(str(x['top'][0][0]) + '%' for x in v)}, same slot within 5 games {', '.join(str(x['same']) + '%' for x in v)}; scores {s['total']}, gaps {s['gap']}, luck decides {s['luck']}%"
+def ending(r):  # the showdown: skipping, coming back later, a tie, a card below zero, and one player alone
+    err = lambda seat, ok, what: ok or r.errors.append((seat, what))
+    setup = """const {finale,arm}=await import('/js/finale.js'),S=await import('/tools/test/sim.js'),A=await import('/js/auction.js'),{plus}=await import('/js/stage.js');let g,bad=()=>g.order.some(u=>A.scoreBuild(g,u).rows.some(x=>x.points<0));for(let i=0;i<900;i++){g=S.game({n:%d,rule:'none',seed:'end'+i,strat:Array(%d).fill('even')}).g;if(bad())break}
+      const C=['#2347ff','#ff4d5e','#00d68f'],sides=g.order.map((u,i)=>{const s=A.scoreBuild(g,u);return{who:'P'+i,name:'P'+i,color:C[i],g,u,s,final:s.total,plus:plus(g,u,s)}});window.cheers=0;let key='k1';window.show=(k,o={})=>{key=k;if(!o.late)arm(k);draw(o)};
+      const draw=(o={})=>T.$('#app').replaceChildren(...finaleOf(o)),finaleOf=o=>[finale({key,draw:()=>draw(o),cheer:()=>window.cheers++,sides:o.solo?sides.slice(0,1):sides,best:o.solo?90:0,head:'x wins',lead:'',after:[]})].flat();window.redraw=draw;"""
+    for seat, size, n in (("a", DESK, 3), ("b", PHONE, 2)):
+        t = Tab(r, seat, size, speed=1); t.go("draft"); t.js(setup % (n, n) + "show('one')")
+        seen = []
+        for i in range(3):
+            time.sleep(.9); seen.append(t.js("return T.phase()")); t.shot(f"duel{i}")
+        wide = t.js("return document.documentElement.scrollWidth-innerWidth"); err(seat, wide <= 0, f"the showdown is {wide}px too wide"); err(seat, set(seen) == {"showdown"}, f"no showdown: {seen}")
+        err(seat, not t.js("return document.body.innerText.includes('x wins')"), "the winner is given away early")
+        mid = t.js("const k=()=>T.$('.slot-name').innerText;const a=k();redraw();await testReal(200);return[a,k()]"); err(seat, bool(mid[1]), "a redraw broke the showdown")  # someone leaving redraws the page
+        t.js("T.$('.skip').click();await testReal(500)"); err(seat, t.js("return !!T.$('.result')&&!T.$('.showdown')&&cheers===1"), "Skip didn't go to the result"); t.shot("result")
+        err(seat, t.js("return document.querySelectorAll('.result .tally').length") == 8 * n, "cards are missing"); err(seat, t.js("return !!T.$('.tally .minus')||[...document.querySelectorAll('.tally strong')].some(x=>x.innerText.startsWith('-'))"), "no card below zero")
+        wide = t.js("return document.documentElement.scrollWidth-innerWidth"); err(seat, wide <= 0, f"the result is {wide}px too wide")
+        t.js("[...document.querySelectorAll('.result .tally')].find(x=>x.querySelector('strong').innerText.startsWith('-')).click();await testReal(400)"); t.shot("math")
+        d = t.js("const n=s=>+s.replace(/[^\\d.-]/g,''),l=[...document.querySelectorAll('dialog.math dd')].map(x=>n(x.innerText));T.$('dialog.math .go').click();await testReal(100);return[Math.round(l.slice(0,-1).reduce((a,b)=>a+b,0)*10),Math.round(l.at(-1)*10),!!T.$('dialog.math')]"); err(seat, d[0] == d[1] and not d[2], f"the list doesn't add up or close: {d}")
+        t.js("show('late',{late:true});await testReal(200)"); err(seat, t.js("return !!T.$('.result')"), "opening a finished game replays the showdown")
+        t.js("show('alone',{solo:true});await testReal(1200)"); err(seat, t.js("return document.querySelectorAll('.race').length===1&&!!T.$('.race em')"), "the solo showdown is wrong"); t.shot("alone")
+    t.do("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}]); t.js("show('calm');await testReal(200)"); err("b", t.js("return !!T.$('.result')"), "reduced motion still gets the showdown")
+def sums(r):  # points shown have to add up, labels have to follow the ratings, and glitched cards have to be a fair gamble
+    t = Tab(r, "", speed=1); t.go("draft")
+    s, l, g = t.js("const S=await import('/tools/test/sim.js');return[await S.sums(70),S.labels(),S.gambling(400)]", 170)
+    for x in (s["bad"], l["bad"]):
+        if x: r.errors.append(("", x))
+    if not 40 <= g["wins"] <= 58: r.errors.append(("", f"going for glitched cards wins {g['wins']}%"))
+    r.info = f"{s['cards']} cards add up, {s['neg']} below zero; {l['by']}; going for glitched cards wins {g['wins']}% ({g['took']} against {g['avoided']} a game)"
 
-ALL = {"variety": variety, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
+ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):
