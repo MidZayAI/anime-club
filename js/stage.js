@@ -6,7 +6,7 @@ import {createRoom,invite,joinForm,seatColor} from "./room.js";
 import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 
-export const VERSION=6; // goes up when a draft from before an update can no longer be played or scored the same way
+export const VERSION=7; // goes up when a draft from before an update can no longer be played or scored the same way
 const ui={},title=id=>DB.anime[id].t,times=n=>"x"+n,cut=p=>({slot:p.slot,id:p.id,c:p.c,...(p.ch!=null?{ch:p.ch}:{}),...(p.special?.kind?{sp:p.special}:{})}),ord=n=>["first","second","third","fourth","fifth","sixth"][n]||`${n+1}th`;
 const person=(s,uid)=>s.players?.[uid]||{name:"Someone"},color=(s,uid)=>seatColor({uid,...person(s,uid)});
 const chars=(a,ch)=>[].concat(ch??[]).map(i=>a.ch?.[i]).filter(Boolean);

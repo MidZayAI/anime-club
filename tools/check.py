@@ -192,7 +192,7 @@ def solo(r):
             if t.js("return !!T.$('.total')"): break
             time.sleep(.05)
         else: raise RuntimeError("solo draft never finished")
-        t.js("await testReal(1200)"); t.shot("solo-done")
+        t.js("await testReal(1200)"); t.shot("solo-done"); t.do("Page.navigate", url="about:blank")  # one solo game at a time per browser
 def songs(r):
     a, b = Tab(r, "a", DESK), Tab(r, "b", PHONE, block=("*deezer*",)); a.go("songs"); a.shot("home")  # b can't reach the clips and gets hints
     a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); b.go("room-" + a.js("return location.hash.slice(6)"))

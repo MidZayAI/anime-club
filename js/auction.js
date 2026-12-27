@@ -17,7 +17,7 @@ export const RULES={
   throwback:["Throwback night","Shows from before 2010 score +2."],movies:["Movie night","Movies score +2, and every category has one."],
   gems:["Hidden gems","Lesser-known shows score +2."],bargains:["Bargain hunters","Any show that cost $5 or less scores +2."],
   gobig:["Go big","Your most expensive show counts double."],savers:["Savers","Every $5 you have left at the end is worth 1 point."],
-  opposite:["Opposite day","Ratings flip: a 1/10 from you counts like a 10/10."],studio:["Studio loyalty","+2 points for each pair of shows from the same studio."],
+  opposite:["Opposite day","Ratings flip: a 1/10 from you counts like a 10/10. Shows anyone here rated 4 or lower score +4."],studio:["Studio loyalty","+2 points for each pair of shows from the same studio."],
   thieves:["Thieves' night","+2 for taking a show a rival gave 9 or 10."],blind:["Blind faith","Ratings stay hidden until a show is picked."],
   speed:["Speed round","The clock is 5 seconds, and raises start at $3."],broke:["Broke","Everyone starts with $60 instead of $100."],
   home:["Home advantage","Filling the current category is worth x1.5 instead of x1.25."],mainfirst:["Main event first","Ending, genre, Animation and Story come first, so pick your genre now."]};
@@ -48,7 +48,8 @@ function fairScale(){
 export const fairly=(user,r)=>r&&((scale??=fairScale())[user]?.[r]??r);
 export const fairRating=(user,id)=>fairly(user,ratingOf(user,id));
 const RARE=a=>(a.p||0)<200000;
-const HOUSE={throwback:a=>a.y&&a.y<2010,movies:a=>a.ty==="Movie",gems:RARE};
+// Shows a house rule rewards. Every category gets one, so there's always something worth bidding for.
+const HOUSE={opposite:(a,lists)=>lists.some(u=>{const r=ratingOf(u,a.id);return r>0&&r<=4}),throwback:a=>a.y&&a.y<2010,movies:a=>a.ty==="Movie",gems:RARE};
 
 // What makes a card special, from prices and ratings everyone can see.
 export function special(id,lists){
@@ -73,7 +74,7 @@ export function deal(meta,genres){
   const spots=shuffle(cats,r);let s=0;const spot=test=>{for(let i=0;i<cats.length;i++){const k=spots[s++%cats.length];if(put(k,test)){seen.add(out[k].at(-1));return}}};
   for(const u of new Set(lists)){const t=shuffle(DB.signatures[u]||[],r).map(t=>DB.byTitle[t]?.f).find(f=>deck.some(o=>o.a.f===f));if(t)spot(o=>o.a.f===t)}
   spot(o=>special(o.a.id,lists).kind==="shared");
-  const house=meta.rule==="gems"?null:HOUSE[meta.rule];if(house)for(const k of cats)if(!out[k].some(id=>house(DB.anime[id]))&&put(k,o=>house(o.a)))seen.add(out[k].at(-1));
+  const house=meta.rule==="gems"?null:HOUSE[meta.rule];if(house)for(const k of cats)if(!out[k].some(id=>house(DB.anime[id],lists))&&put(k,o=>house(o.a,lists)))seen.add(out[k].at(-1));
   const fill=k=>{for(let i=0;out[k].length<size(k)&&deck.length;i++){const u=lists[(i+s)%n];put(k,o=>o.by.has(u))||put(k,()=>true)}s++};
   cats.forEach(k=>{fill(k);veil(k,r)});
   spare.set(spareKey(meta),deck.map(o=>o.a.id));
@@ -120,7 +121,7 @@ export function suggest(g,u){
   const stocked=k=>g.spare.filter(id=>genreScore(id,k)>=6).length>=g.order.length;
   return Object.keys(GENRES).filter(stocked).map(k=>[k,sum(k)+taste(k)*.02,mine.filter(id=>belongs(id,k)).length]).sort((x,y)=>y[1]-x[1]).slice(0,3)}
 // What someone gets if they don't choose in time: the face-up show they rated highest.
-export const autoPick=(g,u)=>{const user=g.listOf(u),v=id=>(fairRating(user,id)||4.5)*100+priceOf(id);return g.free.filter(id=>id!==g.ids.at(-1)).sort((a,b)=>v(b)-v(a))[0]??g.free[0]};
+export const autoPick=(g,u)=>{const user=g.listOf(u),v=id=>(flip(g.rule,fairRating(user,id))||4.5)*100+priceOf(id);return g.free.filter(id=>id!==g.ids.at(-1)).sort((a,b)=>v(b)-v(a))[0]??g.free[0]};
 export const autoSlot=(g,u,catKey)=>{const o=g.open(u);return o.includes(catKey)?catKey:o[0]};
 
 const flip=(rule,r)=>r&&(rule==="opposite"?11-r:r);
@@ -130,7 +131,7 @@ export function scorePick(g,u,p){
   let v=base+rate;if(rate)notes.push([rate,`${r}/10${fair!==r?` as ${fair}`:""}`]);
   const add=(n,why)=>{v+=n;notes.push([n,why])};
   if(s.kind==="signature")s.owner===user?add(1,"signature"):add(2,"stolen");else if(s.kind==="shared")add(1,"shared favorite");
-  if(HOUSE[g.rule]?.(a))add(2,RULES[g.rule][0].toLowerCase());
+  if(HOUSE[g.rule]?.(a,g.lists))g.rule==="opposite"?add(4,"hated"):add(2,RULES[g.rule][0].toLowerCase());
   if(g.rule==="bargains"&&p.c<=5)add(2,"bargain");
   if(g.rule==="thieves"&&g.lists.some(x=>x!==user&&fairRating(x,p.id)>=9))add(2,"stolen from a rival");
   v=Math.max(0,v);const times=[];if(p.home)times.push(homeBonus(g.rule));
