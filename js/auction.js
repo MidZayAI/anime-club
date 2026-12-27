@@ -1,5 +1,5 @@
 // The rules of the auction draft. Everything is worked out from the room's seed and its log of bids, so every screen agrees.
-import {DB,rng,shuffle} from "./core.js";
+import {DB,DONE,rng,shuffle} from "./core.js";
 import {POWER,cost,fame,list,poolFor,ratingOf,slotScore} from "./market.js";
 
 // key, name, how much it counts. The first four are drafted first.
@@ -24,11 +24,11 @@ export const RULES={
 export const drawRule=(seen=[])=>{const left=Object.keys(RULES).filter(k=>!seen.includes(k));return shuffle(left.length?left:Object.keys(RULES))[0]};
 
 // Times in ms.
-export const T={rule:7500,flip:1500,settle:1200,gap:1400,first:12000,raise:8000,sold:1800,place:15000,genre:20000,named:3000,left:20000};
+export const T={rule:7500,flip:1500,settle:1200,gap:1400,first:12000,raise:8000,sold:1800,place:15000,genre:20000,named:3000,mystery:4400,turn:2000};
 export const clock=(rule,bids)=>rule==="speed"?5000:bids?T.raise:T.first;
 export const steps=rule=>rule==="speed"?[3,8]:[1,5];
 export const budget=rule=>rule==="broke"?60:100;
-export const tune={home:1.25,fit:12,tie:8};
+export const tune={home:1.25,fit:12,tie:8,last:2};
 export const homeBonus=rule=>rule==="home"?1.5:tune.home;
 export const catsFor=rule=>{const k=SLOTS.map(s=>s[0]);return rule==="mainfirst"?[...k.slice(4),...k.slice(0,4)]:k};
 const genreAt=rule=>rule==="mainfirst"?0:4;
@@ -38,40 +38,49 @@ export const startBid=id=>Math.max(1,Math.round(priceOf(id)*.6));
 export const genreScore=(id,g)=>DB.scores.genres[id]?.[g]??2;
 export const belongs=(id,g)=>DB.scores.genres[id]?.[g]!=null;
 export const baseScore=(id,slot,genre)=>slot==="genre"?genreScore(id,genre):slot==="anim"?.65*slotScore(id,"anim")+.35*slotScore(id,"art"):slotScore(id,slot);
+// Some people rate harder than others. A rating counts as the one that sits equally high on everyone's lists taken together.
+let scale=null;
+function fairScale(){
+  const rated=p=>p.rows.filter(r=>r.status===DONE&&r.score).map(r=>r.score),groups=DB.people.map(p=>[p.user,rated(p)]).filter(g=>g[1].length>=20);
+  const part=(l,f)=>l.filter(f).length/l.length,at=x=>{for(let v=1;v<10;v++)if(groups.reduce((s,[,l])=>s+part(l,y=>y<=v),0)/groups.length>=x)return v;return 10};
+  return Object.fromEntries(groups.map(([u,l])=>[u,[0,1,2,3,4,5,6,7,8,9,10].map(v=>!v?0:v===10?10:at(part(l,y=>y<v)+part(l,y=>y===v)/2))]))}
+export const fairly=(user,r)=>r&&((scale??=fairScale())[user]?.[r]??r);
+export const fairRating=(user,id)=>fairly(user,ratingOf(user,id));
 const RARE=a=>(a.p||0)<200000;
 const HOUSE={throwback:a=>a.y&&a.y<2010,movies:a=>a.ty==="Movie",gems:RARE};
 
 // What makes a card special, from prices and ratings everyone can see.
 export function special(id,lists){
   const f=DB.anime[id].f,owner=lists.find(u=>(DB.signatures[u]||[]).some(t=>DB.byTitle[t]?.f===f));if(owner)return{kind:"signature",owner};
-  const r=lists.map(u=>[u,ratingOf(u,id)||0]),love=r.filter(x=>x[1]>=8);if(love.length>1)return{kind:"shared",by:love.map(x=>x[0])};
+  const r=lists.map(u=>[u,ratingOf(u,id)||0]),love=r.filter(x=>fairly(x[0],x[1])>=8);if(love.length>1)return{kind:"shared",by:love.map(x=>x[0])};
   const ten=r.find(x=>x[1]===10);if(ten)return{kind:"ten",owner:ten[0]};if(priceOf(id)>=20)return{kind:"big"};
   const bad=r.find(x=>x[1]&&x[1]<=2);return bad?{kind:"flop",owner:bad[0],score:bad[1]}:{kind:""}}
 
-// Every show for the whole game, one per franchise. The genre category is dealt once genres are known.
+// Every show for the whole game, one per franchise. The last one in each round is the mystery show. The genre category is dealt once genres are known.
 const deals=new Map(),spare=new Map(),spareKey=meta=>meta.seed+meta.rule+list(meta.lists);
 export function deal(meta,genres){
   const lists=list(meta.lists),ready=lists.length&&list(meta.order).every(u=>genres?.[u]),key=meta.seed+meta.rule+lists+(ready?list(meta.order).map(u=>genres[u].g):"");if(deals.has(key))return deals.get(key);
   const n=lists.length,r=rng(meta.seed+"auction"),pool=new Map();
   for(const u of new Set(lists))for(const x of poolFor(u)){const o=pool.get(x.a.f)||{a:x.a,best:-1,by:new Set()};if(x.score>o.best){o.a=x.a;o.best=x.score}o.by.add(u);pool.set(x.a.f,o)}
-  const deck=shuffle([...pool.values()].sort((x,y)=>x.a.f-y.a.f),r),out={},cats=SLOTS.map(s=>s[0]).filter(k=>k!=="genre"),size=k=>n+1+(k==="anim"||k==="story"||k==="genre");
+  const deck=shuffle([...pool.values()].sort((x,y)=>x.a.f-y.a.f),r),out={},cats=SLOTS.map(s=>s[0]).filter(k=>k!=="genre"),size=k=>n+2+(k==="anim"||k==="story"||k==="genre");
+  const seen=new Set(),veil=(k,q)=>{const l=out[k]=shuffle(out[k],q);const last=l.length-1;if(seen.has(l[last])){const j=l.findIndex(id=>!seen.has(id));if(j>=0)[l[j],l[last]]=[l[last],l[j]]}};
   for(const k of cats)out[k]=[];
   const put=(k,test)=>{if(out[k].length>=size(k))return false;const i=deck.findIndex(test);if(i<0)return false;out[k].push(deck.splice(i,1)[0].a.id);return true};
   for(const k of["anim","story"])for(let i=0;i<2;i++)put(k,o=>baseScore(o.a.id,k)>=8&&priceOf(o.a.id)>=12)||put(k,o=>baseScore(o.a.id,k)>=7.5);
-  const spots=shuffle(cats,r);let s=0;const spot=test=>{for(let i=0;i<cats.length;i++)if(put(spots[s++%cats.length],test))return};
+  const spots=shuffle(cats,r);let s=0;const spot=test=>{for(let i=0;i<cats.length;i++){const k=spots[s++%cats.length];if(put(k,test)){seen.add(out[k].at(-1));return}}};
   for(const u of new Set(lists)){const t=shuffle(DB.signatures[u]||[],r).map(t=>DB.byTitle[t]?.f).find(f=>deck.some(o=>o.a.f===f));if(t)spot(o=>o.a.f===t)}
   spot(o=>special(o.a.id,lists).kind==="shared");
-  const house=meta.rule==="gems"?null:HOUSE[meta.rule];if(house)for(const k of cats)if(!out[k].some(id=>house(DB.anime[id])))put(k,o=>house(o.a));
-  const fill=k=>{for(let i=0;out[k].length<size(k)&&deck.length;i++){const u=lists[(i+s)%n];put(k,o=>o.by.has(u))||put(k,()=>true)}s++;out[k]=shuffle(out[k],r)};
-  cats.forEach(fill);
+  const house=meta.rule==="gems"?null:HOUSE[meta.rule];if(house)for(const k of cats)if(!out[k].some(id=>house(DB.anime[id]))&&put(k,o=>house(o.a)))seen.add(out[k].at(-1));
+  const fill=k=>{for(let i=0;out[k].length<size(k)&&deck.length;i++){const u=lists[(i+s)%n];put(k,o=>o.by.has(u))||put(k,()=>true)}s++};
+  cats.forEach(k=>{fill(k);veil(k,r)});
   spare.set(spareKey(meta),deck.map(o=>o.a.id));
-  if(ready){out.genre=[];const q=rng(meta.seed+"genre");for(const u of list(meta.order)){const g=genres[u].g,top=deck.filter(o=>belongs(o.a.id,g)).sort((x,y)=>genreScore(y.a.id,g)-genreScore(x.a.id,g)||x.a.id-y.a.id).slice(0,8),strong=top.filter(o=>genreScore(o.a.id,g)>=6),pick=shuffle(strong.length?strong:top,q)[0];if(pick)put("genre",o=>o===pick)}fill("genre")}
+  if(ready){out.genre=[];const q=rng(meta.seed+"genre");for(const u of list(meta.order)){const g=genres[u].g,top=deck.filter(o=>belongs(o.a.id,g)).sort((x,y)=>genreScore(y.a.id,g)-genreScore(x.a.id,g)||x.a.id-y.a.id).slice(0,8),strong=top.filter(o=>genreScore(o.a.id,g)>=6),pick=shuffle(strong.length?strong:top,q)[0];if(pick&&put("genre",o=>o===pick))seen.add(pick.a.id)}fill("genre");veil("genre",q)}
   deals.set(key,out);return out}
 
-// Where the game stands right now. phase: rule, genre, reveal, next, bid, place, left or over.
+// Where the game stands right now. phase: rule, genre, reveal, mystery, next, bid, place or over.
 export function read(state,now){
   const {meta}=state,order=list(meta.order),lists=list(meta.lists),rule=meta.rule,cats=catsFor(rule),genres=state.genres||{},dealt=deal(meta,genres),listOf=u=>lists[order.indexOf(u)];
-  const g={order,lists,rule,cats,genres,listOf,spare:spare.get(spareKey(meta))||[],builds:{},money:{},log:[],passed:[],cat:-1};
+  const g={order,lists,rule,cats,genres,listOf,spare:spare.get(spareKey(meta))||[],builds:{},money:{},log:[],cat:-1};
   for(const u of order){g.builds[u]=[];g.money[u]=budget(rule)}
   g.open=u=>SLOTS.map(s=>s[0]).filter(k=>!g.builds[u].some(p=>p.slot===k)&&(k!=="genre"||genres[u]));
   g.max=u=>g.money[u]-(SLOTS.length-g.builds[u].length-1);
@@ -80,30 +89,28 @@ export function read(state,now){
   for(let ci=0;ci<cats.length;ci++){
     const cat=cats[ci];
     if(ci===genreAt(rule)){if(!order.every(u=>genres[u]))return{...g,phase:"genre",since:t,until:t+T.genre,cat:ci};t=Math.max(t,...order.map(u=>genres[u].at||0))+T.named;if(now<t)return{...g,phase:"named",since:t-T.named,until:t,cat:ci}}
-    const ids=dealt[cat]||[];
-    for(let j=0;j<ids.length;j++){
-      if(order.every(u=>!g.open(u).length))break;
-      const key=`c${ci}_${j}`,rec=state.lots?.[key]||{},bids=list(rec.bids),top=bids.at(-1),id=ids[j],start=startBid(id),opens=t+(j?T.gap:ids.length*T.flip+T.settle);
-      const lot={key,id,start,bids,top,opens,j,ids,cat:ci,catKey:cat,special:special(id,lists)},able=u=>g.open(u).length>0&&g.max(u)>=(top?top.c+steps(rule)[0]:start),out=u=>!!rec.out?.[u]||!able(u);
-      if(!rec.sold){const rivals=order.filter(u=>u!==top?.uid&&!out(u));
-        return{...g,...lot,able,out,gaveUp:rec.out||{},rivals,phase:now<opens?(j?"next":"reveal"):"bid",since:j?t:opens-ids.length*T.flip-T.settle,until:(top?Math.max(top.at||now,opens):opens)+clock(rule,bids.length),settled:!rivals.length}}
-      const won=bids[(+rec.sold.n||0)-1],entry={...lot,uid:won?.uid,c:won?.c,at:rec.sold.at};g.log.push(entry);g.lastSold=entry;
-      if(!won){g.passed.push(id);t=(rec.sold.at||now)+300;continue}
+    const ids=dealt[cat]||[],got=new Set();
+    for(let j=0;j<ids.length&&got.size<order.length;j++){
+      const key=`c${ci}_${j}`,rec=state.lots?.[key]||{},bids=list(rec.bids),top=bids.at(-1),id=ids[j],need=order.filter(u=>!got.has(u)),hidden=j===ids.length-1;
+      // Everyone leaves with one show, so skipping stops when there are only just enough left.
+      // The last one without a show has no rival, so they pay double, except for the mystery show.
+      const must=ids.length-j<=need.length,alone=need.length===1,rich=need.reduce((a,b)=>g.max(b)>g.max(a)?b:a),start=Math.max(1,Math.min(alone&&!hidden?startBid(id)*tune.last:startBid(id),g.max(rich)));
+      const opens=t+(!j?(ids.length-1)*T.flip+T.settle:hidden?T.mystery:T.gap),forced=must&&!top;
+      const lot={key,id,start,bids,top,opens,j,ids,cat:ci,catKey:cat,special:special(id,lists),got,need,must,alone,hidden,forced,rich,veiled:!hidden||now<t+T.turn},able=u=>!got.has(u)&&g.max(u)>=(top?top.c+steps(rule)[0]:start),out=u=>(!forced&&!!rec.out?.[u])||!able(u);
+      if(!rec.sold){const rivals=need.filter(u=>u!==top?.uid&&!out(u));
+        return{...g,...lot,able,out,gaveUp:rec.out||{},rivals,phase:now<opens?(!j?"reveal":hidden?"mystery":"next"):"bid",since:t,until:(top?Math.max(top.at||now,opens):opens)+clock(rule,bids.length),settled:!rivals.length||(forced&&alone)}}
+      const won=bids[(+rec.sold.n||0)-1]||(must?{uid:rich,c:start}:null),entry={...lot,uid:won?.uid,c:won?.c,at:rec.sold.at};g.log.push(entry);g.lastSold=entry;
+      if(!won){t=(rec.sold.at||now)+300;continue}
+      got.add(won.uid);
       if(!rec.place)return{...g,...lot,phase:"place",uid:won.uid,c:won.c,since:rec.sold.at||now,until:(rec.sold.at||now)+T.sold+T.place};
       take(won.uid,id,won.c,rec.place.slot,cat,{ch:rec.place.ch,special:lot.special,bids:bids.length});t=(rec.place.at||now)+200}
   }
-  const left=list(state.left),used=new Set();let turn=0;
-  const next=()=>{for(let i=0;i<order.length;i++){const u=order[(turn+i)%order.length];if(g.open(u).length){turn+=i+1;return u}}};
-  for(const p of left){if(!p.id)continue;take(p.uid,p.id,1,p.slot,null,{ch:p.ch,special:special(p.id,lists),scrap:true});used.add(p.id);next();t=Math.max(t,p.at||0)}
-  turn=0;const need=order.filter(u=>g.open(u).length);if(!need.length)return{...g,phase:"over"};
-  // Whoever has the most empty slots picks next.
-  const uid=need.reduce((a,b)=>g.open(b).length>g.open(a).length?b:a);
-  return{...g,phase:"left",uid,n:left.length,since:t,until:t+T.left,stock:g.passed.filter(id=>!used.has(id))}}
+  return{...g,phase:"over"}}
 
 // The three genres that suit what someone has so far. With nothing placed yet, their list decides.
 export function suggest(g,u){
   const mine=g.builds[u].map(p=>p.id),user=g.listOf(u),sum=k=>mine.reduce((s,id)=>s+(belongs(id,k)?genreScore(id,k):0),0);
-  const taste=k=>poolFor(user).filter(r=>r.score>=8&&belongs(r.a.id,k)).length;
+  const taste=k=>poolFor(user).filter(r=>fairly(user,r.score)>=8&&belongs(r.a.id,k)).length;
   // Only offer genres with a strong show left for everyone who might choose it.
   const stocked=k=>g.spare.filter(id=>genreScore(id,k)>=6).length>=g.order.length;
   return Object.keys(GENRES).filter(stocked).map(k=>[k,sum(k)+taste(k)*.02,mine.filter(id=>belongs(id,k)).length]).sort((x,y)=>y[1]-x[1]).slice(0,3)}
@@ -112,13 +119,13 @@ export const autoSlot=(g,u,catKey)=>{const o=g.open(u);return o.includes(catKey)
 const flip=(rule,r)=>r&&(rule==="opposite"?11-r:r);
 // What one pick is worth, with every step kept so the reveal can show it.
 export function scorePick(g,u,p){
-  const user=g.listOf(u),a=DB.anime[p.id],r=ratingOf(user,p.id)||0,base=baseScore(p.id,p.slot,g.genres[u]?.g),rate=POWER[flip(g.rule,r)],s=p.special||{},notes=[];
-  let v=base+rate;if(rate)notes.push([rate,`${r}/10`]);
+  const user=g.listOf(u),a=DB.anime[p.id],r=ratingOf(user,p.id)||0,fair=fairly(user,r),base=baseScore(p.id,p.slot,g.genres[u]?.g),rate=POWER[flip(g.rule,fair)],s=p.special||{},notes=[];
+  let v=base+rate;if(rate)notes.push([rate,`${r}/10${fair!==r?` as ${fair}`:""}`]);
   const add=(n,why)=>{v+=n;notes.push([n,why])};
   if(s.kind==="signature")s.owner===user?add(1,"signature"):add(2,"stolen");else if(s.kind==="shared")add(1,"shared favorite");
   if(HOUSE[g.rule]?.(a))add(2,RULES[g.rule][0].toLowerCase());
-  if(g.rule==="bargains"&&p.c<=5&&!p.scrap)add(2,"bargain");
-  if(g.rule==="thieves"&&g.lists.some(x=>x!==user&&ratingOf(x,p.id)>=9))add(2,"stolen from a rival");
+  if(g.rule==="bargains"&&p.c<=5)add(2,"bargain");
+  if(g.rule==="thieves"&&g.lists.some(x=>x!==user&&fairRating(x,p.id)>=9))add(2,"stolen from a rival");
   v=Math.max(0,v);const times=[];if(p.home)times.push(homeBonus(g.rule));
   if(g.rule==="gobig"&&p===g.builds[u].reduce((m,x)=>x.c>m.c?x:m,p))times.push(2);
   const final=times.reduce((x,y)=>x*y,v);return{p,base,notes,times,final,worth:WORTH[p.slot],points:final*WORTH[p.slot]}}

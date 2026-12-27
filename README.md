@@ -26,8 +26,10 @@ To move to another project:
 `js/auction.js` holds the rules and `js/stage.js` the screens. Everything is worked out from the room's seed and its log of bids, so every screen agrees.
 
 - Eight slots in two halves. `SLOTS` sets their order and worth: Animation and Story x1.5, Main character/s, Ending and the genre slot x1.25, the rest x1.
-- Each category shows one more show than there are bidders; Animation, Story and the genre slot show two more. Animation and Story always include two well-known shows that score 8 or more there.
-- Bids start at about 60% of the solo price. The winner puts the show in any empty slot, and filling the current category multiplies it by 1.25 (`tune.home`).
+- Each round shows two more shows than there are bidders; Animation, Story and the genre round show three more. Animation and Story always include two well-known shows that score 8 or more there.
+- Everyone leaves each round with exactly one show, and the round ends when they all have one. The last show stays hidden until the round gets to it. If nobody bids when skipping would leave too few shows, the player with the most money gets it.
+- Bids start at about 60% of the solo price. The last player without a show pays double (`tune.last`), except for the mystery show. The winner puts the show in any empty slot, and filling the current category multiplies it by 1.25 (`tune.home`).
+- Ratings are compared with how that person usually rates (`fairly`), so someone who rates harder gets the same chances. Drafting alone uses the real rating.
 - Halfway, each player picks a genre (`GENRES`), which sets their genre slot and a bonus of up to 20 points.
 - One house rule per game (`RULES`). "Draft again" doesn't repeat one until all have been seen.
 - Signature shows are listed in `data/signatures.json`, by exact title. The owner gets +1, and a rival who wins it gets +2.
