@@ -153,8 +153,8 @@ def wear(r):  # dirt, dust, creases and scratches. Middle gray changes nothing, 
     for x0, y0, x1, y1 in ((-.05, .52, 1.05, .4), (.36, -.05, .31, 1.55), (.6, 1.55, 1.05, 1.02)): f = np.zeros_like(X); stroke(f, x0, y0, x1, y1, .0032, 1, .012); a += f * .36 * step(.3, .5, fbm(r, 40, 40, 2)); g = np.zeros_like(X); stroke(g, x0 + .006, y0 + .007, x1 + .006, y1 + .007, .006, 1, .012); a -= g * .14
     a += scratches(r, 95) * .3 + step(.7, .8, fbm(r, 130, 130, 2)) * .2 - step(.72, .8, fbm(r, 70, 70, 2)) * .2; return a + (fbm(r, 200, 200, 1) - .5) * .13
 def chip(r):  # a card shape with its edges eaten away
-    edge = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1.5 - Y)); corner = np.minimum.reduce([np.hypot(X - x, Y - y) - q for x, y, q in ((0, 0, .035), (1, 0, .1), (0, 1.5, .085), (1, 1.5, .03), (1.01, .83, .035), (-.01, .5, .03))])
-    return step(.004, .009, np.minimum(edge, corner) - np.maximum(fbm(r, 12, 12, 5) - .47, 0) * .1)
+    edge = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1.5 - Y)); corner = np.minimum.reduce([np.hypot(X - x, Y - y) - q for x, y, q in ((0, 0, .025), (1, 0, .06), (0, 1.5, .05), (1, 1.5, .02))])
+    return step(.004, .009, np.minimum(edge, corner) - np.maximum(fbm(r, 12, 12, 5) - .47, 0) * .05)
 
 
 THEMES = (water, spiral, slash, moon, stars, hatch, steel, petals, glass, hearts, scorch, hole, cracks, rust, wear, chip)
