@@ -2,9 +2,10 @@
 import {DB,h,num,store} from "./core.js";
 import {artFor,frame,smallCards} from "./frame.js";
 import {unlock} from "./clips.js";
+import {forget,heardBy,myHeard} from "./heard.js";
 import {leadOf} from "./ask.js";
 import {startPlaylist} from "./playlist.js";
-import {BASE,CLIPS,FULL,FILTERS,GROUPS,GRUDGE,KINDS,MIXES,MIX_SETS,SCORES,GAPS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,fam,poolOf,rulesFor,showsIn} from "./quiz.js";
+import {BASE,CLIPS,FULL,FILTERS,GROUPS,GRUDGE,KINDS,MIXES,MIX_SETS,SCORES,GAPS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,fam,poolOf,rulesFor,showsIn,sid} from "./quiz.js";
 
 export const WHEEL=6.5; // seconds: the house rule wheel before the first song
 export const mixCfg=()=>({...BASE,...PRESETS.mix[2],...store.get("club-mix-cfg2",{})}); // the playlist draft remembers its own settings
@@ -29,19 +30,20 @@ function settings(room,players,x){
     !mix&&h("div.set.kinds",{},h("h3",{},"Questions"),Object.entries(GROUPS).slice(0,bid?1:9).map(([name,l])=>h("div",{},h("p.small",{},name),h("div.chips-set",{role:"group","aria-label":name},l.map(k=>h("button",{"aria-pressed":String(cfg.kinds.includes(k)),onclick:()=>{const t=flip(cfg.kinds,k);t.length&&save({kinds:t})}},KINDS[k])))))),
     !mix&&chips("Songs",ROUNDS.map(n=>[n,n]),...pickOne("rounds").slice(1)),!bid&&chips("Clip length",CLIPS.map(n=>[n,n===FULL?"Full clip":`${n}s`]),...pickOne("clip").slice(1)),!bid&&cfg.clip===FULL&&h("p.small",{},"All 30 seconds play straight through. The faster you answer, the more you score."),!bid&&cfg.clip!==FULL&&chips("Time to answer",TIMES.map(n=>[n,`${n}s`]),...pickOne("time").slice(1)),
     !mix&&chips("Special cards",[[true,"On"],[false,"Off"]],...pickOne("cards").slice(1)),
-    !mix&&h("div.set",{},h("h3",{},"House rule"),h("select",{id:"song-rule","aria-label":"House rule",onchange:e=>save({rule:e.target.value})},[["none","Off"],["wheel","Spin the wheel"],...Object.entries(RULES).filter(([k])=>!bid||rulesHere.includes(k)||k===cfg.rule).map(([k,[t]])=>[k,t])].map(([k,t])=>h("option",{value:k,selected:cfg.rule===k},t))),RULES[cfg.rule]&&h("p.small",{},RULES[cfg.rule][1]))));
-  const pool=poolOf(players,cfg,cfg.rule),shows=showsIn(pool),can=cfg.rule==="none"||cfg.rule==="wheel"||rulesFor(players,cfg).includes(cfg.rule),ok=shows>=need&&can&&!alone;
-  const start=()=>{unlock();if(mix)return startPlaylist(room,players,cfg);const left=rulesFor(players,cfg),rule=cfg.rule==="wheel"?left[Math.floor(Math.random()*left.length)]||"none":cfg.rule,qs=buildRounds(players,cfg,rule,room.state.meta.seed);
+    !mix&&h("div.set",{},h("h3",{},"House rule"),h("select",{id:"song-rule","aria-label":"House rule",onchange:e=>save({rule:e.target.value})},[["none","Off"],["wheel","Spin the wheel"],...Object.entries(RULES).filter(([k])=>!bid||rulesHere.includes(k)||k===cfg.rule).map(([k,[t]])=>[k,t])].map(([k,t])=>h("option",{value:k,selected:cfg.rule===k},t))),RULES[cfg.rule]&&h("p.small",{},RULES[cfg.rule][1])),
+    !mix&&myHeard()&&h("div.set",{},h("h3",{},"Songs you've heard"),h("p.small",{},"About 4 of 5 songs in a game are new to everyone in the room. This browser remembers what you've heard."),h("button.forget",{onclick:()=>{if(!ui.sure){ui.sure=true;setTimeout(()=>{ui.sure=false;room.redraw()},4000)}else{ui.sure=false;forget()}room.redraw()}},ui.sure?"Sure? Tap again":"Forget what I've heard"))));
+  const pool=poolOf(players,cfg,cfg.rule),shows=showsIn(pool),can=cfg.rule==="none"||cfg.rule==="wheel"||rulesFor(players,cfg).includes(cfg.rule),ok=shows>=need&&can&&!alone,heard=mix?new Map():heardBy(players),fresh=pool.filter(s=>!heard.has(sid(s))).length;
+  const start=()=>{unlock();if(mix)return startPlaylist(room,players,cfg);const left=rulesFor(players,cfg),rule=cfg.rule==="wheel"?left[Math.floor(Math.random()*left.length)]||"none":cfg.rule,qs=buildRounds(players,cfg,rule,room.state.meta.seed,null,heard);
     room.put({"meta/rule":rule,"meta/qs":qs,"meta/round":0,"meta/reveal":false,"meta/roundAt":room.now()+(leadOf(qs[0])+(rule==="none"?0:WHEEL))*1000,"meta/phase":"play"})};
   const now=nowOf(cfg),games=Object.entries(PRESETS).filter(([,g])=>!g[2].mode||!room.solo);
-  const status=ok?`${num(pool.length)} songs from ${shows} shows match`:alone?(room.solo?"This one needs a friend":"Waiting for one more player"):!can?`${RULES[cfg.rule][0]} doesn't work with these settings or players.`:shows?`Only ${shows} ${shows===1?"show matches":"shows match"}, and you need ${need}. Loosen something.`:"Nothing matches. Loosen something.";
+  const status=ok&&fresh<pool.length?`${num(fresh)} of ${num(pool.length)} songs are new to ${players.length>1?"all of you":"you"}`:ok?`${num(pool.length)} songs from ${shows} shows match`:alone?(room.solo?"This one needs a friend":"Waiting for one more player"):!can?`${RULES[cfg.rule][0]} doesn't work with these settings or players.`:shows?`Only ${shows} ${shows===1?"show matches":"shows match"}, and you need ${need}. Loosen something.`:"Nothing matches. Loosen something.";
   return{bad:!ok&&!alone,status,start:h("button.go",{disabled:!ok,onclick:start},"Start"),
     inside:[mix&&h("div.set",{},h("h3",{},"Which kind of draft?"),h("div.mixes",{role:"group","aria-label":"Playlist draft"},Object.values(MIXES).map(([t,say,v])=>h("button",{"aria-pressed":String(same(v)),onclick:()=>save({...BASE,...v,...Object.fromEntries(SCORING.map(k=>[k,cfg[k]]))})},h("b",{},t),h("span",{},say))))),
       mix&&h("div.set.scoring",{},chips("Scoring",Object.entries(SCORES).map(([k,[t]])=>[k,t]),...pickOne("score").slice(1)),h("p.small",{},SCORES[cfg.score]?.[1]),cfg.score!=="old"&&chips("Gap between good and great songs",GAPS,...pickOne("gap").slice(1))),d],
     others:smallCards("Game",games.map(([k,[title,say,v]])=>({title,say,pic:art(k),on:k===now,go:()=>save(k==="mix"?mixCfg():{...BASE,...v})})))}}
 
 // Which game the settings are closest to: the one that matches exactly, or the one they started from
-const nowOf=cfg=>{if(cfg.mode)return cfg.mode;const like=(v,ks)=>ks.every(k=>JSON.stringify({...BASE,...v}[k])===JSON.stringify(cfg[k])),l=Object.entries(PRESETS).filter(([,g])=>!g[2].mode);
+const nowOf=cfg=>{if(cfg.mode)return cfg.mode;if(cfg.who==="open"&&cfg.tiers.length===4&&!cfg.labels.length&&cfg.kinds.length>5)return"all";const like=(v,ks)=>ks.every(k=>JSON.stringify({...BASE,...v}[k])===JSON.stringify(cfg[k])),l=Object.entries(PRESETS).filter(([k,g])=>!g[2].mode&&k!=="all");
   return l.find(([,g])=>like(g[2],Object.keys(BASE)))?.[0]||l.slice(1).find(([,g])=>like(g[2],Object.keys(g[2]).filter(k=>k!=="tiers"&&k!=="who")))?.[0]||"quick"};
 // Each game's picture: the best-known show with a song that fits it, never the same show twice
 let arts=null;
@@ -53,6 +55,8 @@ const minutes=(cfg,n)=>Math.max(2,Math.round((cfg.mode==="mix"?n*cfg.each*({rela
 
 // ---- the lobby itself
 export function lobby(room,later,x){
+  // Everyone puts what they've heard next to their name, so the host can pick songs that are new to the whole room
+  const me=room.me(),mine=myHeard();if(me&&(me.heard||"")!==mine&&!ui.sending){ui.sending=true;room.put({[`players/${room.uid}/heard`]:mine||null}).catch(()=>{}).finally(()=>setTimeout(()=>ui.sending=false,300))}
   const {meta}=room.state,cfg=cfgOf(meta),host=room.isHost(),players=room.players(),here=players.filter(p=>p.online),boss=players.find(p=>p.uid===meta.host),set=host?settings(room,here,x):null,now=nowOf(cfg),[title,say]=PRESETS[now],needs=cfg.mode?2:1;
   return frame(room,{color:"green",onclick:unlock,pic:art(now),title,say,
     facts:[["Time",`About ${minutes(cfg,Math.max(needs,here.length))} min`],["Players",needs>1?"2 or more":"Any number"],["To win",cfg.mode==="mix"?(here.length>2&&cfg.win==="votes"?"Best playlist":"Most points"):room.solo?"60% right":"Most points"]],

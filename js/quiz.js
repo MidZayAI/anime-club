@@ -1,11 +1,12 @@
 // The rules of the songs quiz: which songs can come up, what each round asks and how it scores. No screens here.
 import {DB,DONE,person,rng,shuffle} from "./core.js";
 import {list,ratingOf} from "./market.js";
+import {REST} from "./heard.js";
 
 export const TIERS=["","Easy","Medium","Hard","Brutal"];
 export const LABELS={iconic:"Iconic",critics:"Critics' choice",better:"Better than the show",under:"Underrated",deep:"Deep cut",overrated:"Overrated",overhated:"Overhated",hated:"Hated"};
 export const GRUDGE="grudge",FILTERS={...LABELS,[GRUDGE]:"From a show someone hates"};
-export const WHO={all:"Everyone has seen it",half:"At least half have",any:"Anyone has"};
+export const WHO={all:"Everyone has seen it",half:"At least half have",any:"Anyone has",open:"Doesn't matter"};
 export const KINDS={anime:"Name the anime",name:"Name the song or artist",who:"Whose show is it?",gave:"Who gave it that score?",char:"Which character?",year:"What year?",blur:"Blurry cover",back:"Backwards",speed:"Wrong speed",two:"Two at once",under:"Underwater"};
 export const GROUPS={Classic:["anime","name"],"About us":["who","gave"],Knowledge:["char","year","blur"],"Sound twists":["back","speed","two","under"]};
 // The daily quiz and bid on seconds stay with the first three, and the daily's songs depend on that.
@@ -17,7 +18,7 @@ const LADDER=[1,3,5,10,20];export const FULL=30; // the whole preview
 export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:Object.keys(KINDS),cards:true,rule:"none",mode:"",each:6,show:"full",big:"normal",hate:true,pace:"normal",bonus:true,goals:true,win:"points",score:"song",gap:1.8};
 // Online rooms drop empty lists and turn some into objects
 export const cfgOf=meta=>{const c={...BASE,...meta.cfg};for(const k of["tiers","genres","labels","kinds"])c[k]=list(meta.cfg?.[k]??BASE[k]);return c};
-export const PRESETS={quick:["Quick play","Songs most of you should know.",{}],party:["Party","15 songs, every kind of question and a house rule.",{tiers:[1,2,3],rounds:15,rule:"wheel"}],
+export const PRESETS={quick:["Quick play","Songs most of you should know.",{}],all:["All songs","Every song on the site, from easy to brutal.",{tiers:[1,2,3,4],who:"open"}],party:["Party","15 songs, every kind of question and a house rule.",{tiers:[1,2,3],rounds:15,rule:"wheel"}],
   bid:["Bid on seconds","Bid down how little you need to hear. The lowest bid has to name it.",{mode:"bid",kinds:["anime","name"],tiers:[1,2,3]}],
   mix:["Playlist draft","Spend $100 on songs. The best playlist wins, even if it's only one great song.",{mode:"mix",tiers:[1,2,3],who:"any"}],
   chaos:["Chaos","Backwards, wrong speed, two at once. Nothing sounds right.",{kinds:["back","speed","two","under","blur"]}],
@@ -62,7 +63,7 @@ export const hatedBy=(players,id)=>lists(players).filter(u=>{const r=ratingOf(u,
 export const tenOf=(players,id)=>lists(players).filter(u=>ratingOf(u,id)===10);
 
 export function poolOf(players,cfg,rule){
-  const sets=know(players),need=cfg.who==="all"?sets.length:cfg.who==="any"?1:Math.max(1,sets.length/2),hits=new Map(),n=f=>hits.get(f)??hits.set(f,sets.filter(s=>s.has(f)).length).get(f);
+  const sets=know(players),need=cfg.who==="open"?0:cfg.who==="all"?sets.length:cfg.who==="any"?1:Math.max(1,sets.length/2),hits=new Map(),n=f=>hits.get(f)??hits.set(f,sets.filter(s=>s.has(f)).length).get(f);
   const label=cfg.labels.length?s=>s.lb?.some(l=>cfg.labels.includes(l))||cfg.labels.includes(GRUDGE)&&hatedBy(players,s.id).length:()=>true;
   return DB.songs.filter(s=>{const a=DB.anime[s.id];return cfg.tiers.includes(s.lv)&&(!sets.length||n(a.f)>=need)&&(!cfg.from||a.y>=cfg.from)&&(!cfg.to||a.y<=cfg.to)&&(!cfg.genres.length||a.g.some(g=>cfg.genres.includes(g)))&&(rule!=="throwback"||a.y<2010)&&label(s)})}
 export const showsIn=pool=>new Set(pool.map(fam)).size;
@@ -86,16 +87,19 @@ const faces=id=>(DB.anime[id].ch||[]).map((c,i)=>({k:id+":"+i,id,n:c[0],g:c[2],f
 export const faceOf=k=>{const [id,i]=k.split(":"),[n,pic]=DB.anime[id].ch[i];return{n,pic:pic.replace("/medium/","/large/")}};
 let crowd=null,crowdOf=null;
 const everyone=()=>{if(crowdOf!==DB.songs){crowdOf=DB.songs;const seen=new Set();crowd=Object.keys(DB.anime).flatMap(faces).filter(c=>!seen.has(c.n)&&seen.add(c.n))}return crowd};
-const NOW=new Date().getFullYear();
+const NOW=new Date().getFullYear(),YEAR_GAPS=[1,1,2,3].flatMap((a,i,l)=>l.flatMap((b,j)=>l.flatMap((c,k)=>i!==j&&j!==k&&i!==k?[[a,b,c]]:[]))),YEAR_PLACES=[[35,24,20,21],[0,45,35,20],[0,0,85,15],[0,0,0,1]];
 
 function options(kind,s,pool,players,r){
   if(kind==="who"||kind==="gave")return[DB.people.map(p=>p.user),kind==="who"?topFan(s):null];
   if(kind==="char"){const c=shuffle(faces(s.id).slice(0,3),r)[0],names=new Set(Object.keys(DB.anime).filter(i=>DB.anime[i].f===fam(s)).flatMap(i=>DB.anime[i].ch||[]).map(x=>x[0])),near=everyone().filter(x=>x.g===c.g&&DB.anime[x.id].f!==fam(s)&&!names.has(x.n)).map(x=>[x,Math.abs(Math.log(x.fans/c.fans))]).sort((a,b)=>a[1]-b[1]).slice(0,40).map(x=>x[0]),out=[c],used=new Set();
     for(const x of shuffle(near,r)){const f=DB.anime[x.id].f;if(out.length<4&&!used.has(f)){used.add(f);out.push(x)}}return[out.map(x=>x.k),c.k]}
-  if(kind==="year"){const y=DB.anime[s.id].y,gaps=shuffle([1,1,2,3],r).slice(0,3),at=l=>{let x=y-gaps.slice(0,l).reduce((a,b)=>a+b,0);return[x,...gaps.map(g=>x+=g)]},all=shuffle([0,1,2,3],r).map(at),l=all.find(x=>x[3]<=NOW)||at(3);return[l,y]}
+  // Four years close together. The places are weighed so that each is right about as often: the newest songs can't be early in the list, so older ones are a little more.
+  if(kind==="year"){const y=DB.anime[s.id].y,at=(g,l)=>{let x=y-g.slice(0,l).reduce((a,b)=>a+b,0);return[x,...g.map(d=>x+=d)]},sets=[0,1,2,3].map(l=>YEAR_GAPS.map(g=>at(g,l)).filter(x=>x[3]<=NOW||l===3)),first=sets.findIndex(x=>x.length),w=YEAR_PLACES[first];
+    let p=r()*w.reduce((a,b)=>a+b,0),l=first;while(l<3&&(p-=w[l])>=0)l++;return[sets[l][Math.floor(r()*sets[l].length)],y]}
   if(kind==="anime"){
     const f=fam(s),g=new Set(DB.anime[f].g),same=sameSong(s),sets=know(players),all=[...new Set(DB.songs.map(fam))],known=all.filter(x=>sets.filter(k=>k.has(x)).length>=Math.max(1,sets.length/2));
-    const bank=(known.length>=12?known:all.sort((a,b)=>DB.anime[b].p-DB.anime[a].p).slice(0,80)).filter(x=>x!==f&&!same.has(x));
+    const fresh=known.includes(f)?known:all.filter(x=>!known.includes(x)); // a show nobody here knows gets other shows nobody knows, or it would stand out
+    const bank=(fresh.length>=12?fresh:all.sort((a,b)=>DB.anime[b].p-DB.anime[a].p).slice(0,80)).filter(x=>x!==f&&!same.has(x));
     return[[f,...shuffle(bank,r).map(x=>[x,DB.anime[x].g.filter(k=>g.has(k)).length+r()*3]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])],f]}
   // Titles and artists: the same show's other songs first, then songs that are about as well known
   const get=kind==="title"?x=>x.n:x=>x.by,ok=kind==="title"?()=>true:x=>!credited.test(x.by),f=fam(s),near=x=>Math.abs(x.ease-s.ease)+Math.abs((DB.anime[x.id].y||2015)-(DB.anime[s.id].y||2015))*2+r()*25;
@@ -105,9 +109,20 @@ function options(kind,s,pool,players,r){
 
 // Everything about a game is decided here, once, by the host. Each round: s song, q question, o options, a which option is right, c card, x its multiplier.
 // Some have more: s2 the second song (then a and the answers are two bits, one for each right option), n the score somebody gave, v the wrong speed.
-export function buildRounds(players,cfg,rule,seed,only){
+// heard: {song: games ago}, see heard.js. Without it every show has the same chance.
+/* One list of songs for each show, the ones to play first at the front: n shows for this game, then the rest. About one in five is a song heard before, the longest ago first.
+   The others are new. Shows and songs from the last few games wait until there's nothing else. */
+function byMemory(lists,heard,n,r){
+  const ago=s=>heard.get(sid(s))??Infinity,seen=new Map();for(const [id,a] of heard){const s=songOf(id);if(s&&!(seen.get(fam(s))<=a))seen.set(fam(s),a)}
+  const tired=l=>seen.get(fam(l[0]))<REST,fresh=l=>l.filter(s=>ago(s)===Infinity),oldest=l=>l.slice().sort((a,b)=>ago(b)-ago(a))[0];
+  const old=lists.filter(l=>!tired(l)&&l.some(s=>ago(s)<Infinity)).map(l=>[oldest(l.filter(s=>ago(s)<Infinity))]).sort((a,b)=>ago(b[0])-ago(a[0])).slice(0,Math.round(n/5)),used=new Set(old.map(l=>fam(l[0])));
+  // Shows with more new songs left come up a bit more, so the last ones aren't all from the same few shows
+  const left=lists.filter(l=>!used.has(fam(l[0]))),news=left.filter(l=>!tired(l)&&fresh(l).length).map(l=>[fresh(l),r()**(1/Math.sqrt(fresh(l).length))]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]),got=new Set(news.map(l=>fam(l[0])));
+  const rest=left.filter(l=>!got.has(fam(l[0]))).map(l=>[fresh(l)[0]||oldest(l)]).sort((a,b)=>Math.min(ago(b[0]),1e6)-Math.min(ago(a[0]),1e6)||seen.get(fam(b[0]))-seen.get(fam(a[0])));
+  const next=[...news,...rest];return[...shuffle([...old,...next.slice(0,n-old.length)],r),...next.slice(n-old.length)]}
+export function buildRounds(players,cfg,rule,seed,only,heard){
   const r=rng(seed),pool=poolOf(players,cfg,rule),shows=new Map();for(const s of shuffle(pool,r))shows.get(fam(s))?.push(s)??shows.set(fam(s),[s]);
-  let order=only||shuffle([...shows.values()],r);
+  let order=only||shuffle([...shows.values()],r);if(heard?.size)order=byMemory(order,heard,cfg.rounds,r);
   if(rule==="opposite"){const bad=order.filter(l=>l.some(s=>hatedBy(players,s.id).length)).slice(0,Math.ceil(cfg.rounds*.4)).map(l=>[l.find(s=>hatedBy(players,s.id).length)]),used=new Set(bad.map(l=>fam(l[0])));order=[...bad,...order.filter(l=>!used.has(fam(l[0])))]}
   const picks=order.slice(0,cfg.rounds),seen=new Set(),n=picks.length,share=cfg.kinds.includes("anime")?.2:1/cfg.kinds.length,plan=new Map();
   const can={name:s=>askTitle(s)||askArtist(s),who:s=>!!topFan(s)};
@@ -131,8 +146,8 @@ export const clipSteps=(cfg,rule)=>cfg.clip===FULL?[FULL]:LADDER.filter(x=>x>=(r
 export const limitOf=(cfg,rule)=>(cfg.clip===FULL?FULL:cfg.time)/(rule==="rush"?2:1);
 // Blurry covers and underwater songs play straight through, for 20 seconds or more
 export const stepsOf=(cfg,rule,q)=>early(q)?[FULL]:clipSteps(cfg,rule),timeOf=(cfg,rule,q)=>early(q)?rule==="rush"?10:Math.max(20,limitOf(cfg,rule)):limitOf(cfg,rule);
-// 1 for right, a half for one of two shows or one year off
-export const judge=(q,o)=>o==null?0:o===q.a?1:q.q==="two"?(o&q.a?.5:0):q.q==="year"?(Math.abs(q.o[o]-q.o[q.a])===1?.5:0):0;
+// 1 for right, a half for one of two shows
+export const judge=(q,o)=>o==null?0:o===q.a?1:q.q==="two"?(o&q.a?.5:0):0;
 // Full clips are all about speed: 1,000 points right away, falling fast at first, down to 200.
 export const speedy=x=>Math.round((200+800*(1-Math.max(0,Math.min(1,x)))**2)/10)*10;
 export const STEAL=200;

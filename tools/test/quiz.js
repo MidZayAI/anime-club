@@ -2,9 +2,9 @@
 const Q=await import("/js/quiz.js"),{DB,loadRest}=await import("/js/core.js"),{ratingOf}=await import("/js/market.js");await loadRest();
 const bad=new Set(),say=(ok,t)=>ok||bad.add(t),P=l=>l.map(list=>({list,name:list})),names=DB.people.map(p=>p.user),guest={name:"Guest",list:"",knows:""},one=l=>l[Math.floor(Math.random()*l.length)],some=l=>l.filter(()=>Math.random()<.5);
 const rooms=[P(names.slice(0,1)),P(names.slice(0,2)),P(names.slice(1,3)),P(names),[...P(names.slice(0,1)),guest],[guest]],kinds={},cards={};let games=0,blocked=0,glitch=[];
-const key=s=>Q.flat(s.n),guess={},faceGap=[];let i=0;
+const pc=x=>Math.round(100*x),key=s=>Q.flat(s.n),guess={},faceGap=[];let i=0;
 while(games<1200&&i<4000){i++;
-  const players=one(rooms),presets=Object.values(Q.PRESETS).map(p=>p[2]),x=Math.random()<.5?one(presets):{tiers:some([1,2,3,4]),who:one(["all","half","any"]),labels:Math.random()<.3?some(Object.keys(Q.FILTERS)):[],genres:Math.random()<.3?[one(["Romance","Action","Comedy"])]:[],from:one([0,0,2000,2015]),to:one([0,0,2020])};
+  const players=one(rooms),presets=Object.values(Q.PRESETS).map(p=>p[2]),x=Math.random()<.5?one(presets):{tiers:some([1,2,3,4]),who:one(["all","half","any","open"]),labels:Math.random()<.3?some(Object.keys(Q.FILTERS)):[],genres:Math.random()<.3?[one(["Romance","Action","Comedy"])]:[],from:one([0,0,2000,2015]),to:one([0,0,2020])};
   const cfg={...Q.BASE,...x,rounds:one(Q.ROUNDS),kinds:one([Object.keys(Q.KINDS),Object.keys(Q.KINDS),["anime","name","who"],["name"],["anime"],["who","anime"],["name","who"],["back","speed","two","under","blur"],["anime","char"],["year"],["gave","two","anime"],["char","blur"]])};if(!cfg.tiers.length)cfg.tiers=[1];
   const left=Q.rulesFor(players,cfg),rule=Math.random()<.6&&left.length?one(left):"none",pool=Q.poolOf(players,cfg,rule);if(Q.showsIn(pool)<cfg.rounds){blocked++;continue}
   const qs=Q.buildRounds(players,cfg,rule,"s"+i),ids=new Set(pool.map(Q.sid));games++;
@@ -42,12 +42,21 @@ const lastSeen=new Map();let repeats=0;for(let d=0;d<30;d++){const day=new Date(
 say(repeats<15,`${repeats} daily songs repeat within a month`);
 // Full clip: speed decides. Never more for a slower answer, 1,000 at once and 200 at the end, and each second costs more early on
 {const f=[...Array(31)].map((_,t)=>Q.speedy(t/30));say(f[0]===1000&&f[30]===200&&f.every((x,i)=>!i||x<=f[i-1])&&f[0]-f[5]>f[10]-f[15]&&f[10]-f[15]>f[20]-f[25],"full clip points: "+f);say(Q.clipSteps({clip:Q.FULL},"none").length===1&&Q.limitOf({clip:Q.FULL,time:15},"none")===30,"a full clip isn't one 30-second step")}
-// Guessing has to stay a bad idea, half points included. And the half-right rule: half the points, and a streak neither grows nor breaks.
-const lucky=Object.fromEntries(Object.entries(guess).map(([k,[a,b]])=>[k,Math.round(100*a/b)]));for(const k in lucky)say(lucky[k]<=(k==="two"?50:42),`guessing "${k}" gives ${lucky[k]}%`);
+// Guessing has to stay a bad idea, the half for two at once included. And the half-right rule: half the points, and a streak neither grows nor breaks.
+const lucky=Object.fromEntries(Object.entries(guess).map(([k,[a,b]])=>[k,Math.round(100*a/b)]));for(const k in lucky)say(lucky[k]<=(k==="two"?50:34),`guessing "${k}" gives ${lucky[k]}%`);
 faceGap.sort((a,b)=>a-b);say(faceGap[faceGap.length*.9|0]<25,`faces ${faceGap[faceGap.length*.9|0]} times as famous as each other`);
 {const qs=Q.buildRounds(P(names),{...Q.BASE,kinds:["two","anime"],who:"any"},"none","half"),i=qs.findIndex(q=>q.q==="two"),bit=qs[i].a&-qs[i].a,other=[1,2,4,8].find(x=>!(x&qs[i].a)),run=o=>Q.scoreGame({cfg:{...Q.BASE},qs:[qs[i]],rule:"none",phase:"done"},{a:{list:"",name:"a"}},[{a:{o,t:3,k:0}}])[0].a;const h2=run(bit|other),f=run(qs[i].a),z=run(15^qs[i].a);say(h2.near&&!h2.ok&&Math.abs(h2.why[0][1]*2-f.why[0][1])<=10&&!z.pts&&!z.near,`half points: ${JSON.stringify([h2,f,z])}`)}
+// One year off is wrong. Each of the four places is right about as often.
+{const place=[0,0,0,0];let n=0;for(let g=0;g<300;g++)for(const q of Q.buildRounds(P(names),{...Q.BASE,kinds:["year"],tiers:[1,2,3,4],who:"any",rounds:20},"none","yr"+g)){place[q.a]++;n++;say(q.o.every((_,i)=>Q.judge(q,i)===(i===q.a?1:0)),"a wrong year gives points")}for(const x of place)say(x/n>.2&&x/n<.3,`the right year's places: ${place.map(x=>pc(x/n))}`)}
+// The memory: about 4 in 5 songs new to everyone, nothing from the last three games, no game too short, and the whole list gets its turn
+const H=await import("/js/heard.js"),memory={};const learn=(t,ids)=>[...t.split("|").map(g=>g.split(",").filter(x=>x&&!ids.includes(x)).join(",")),ids.join(",")].filter(Boolean).join("|");
+for(const [k,n,p] of[["quick",25,names],["bangers",25,names.slice(0,2)],["hate",25,names.slice(0,1)],["chaos",25,names],["all",130,names.slice(0,1)]]){const cfg={...Q.BASE,...Q.PRESETS[k][2]},own=names.map(()=>""),ever=new Set(),size=Q.poolOf(P(p),cfg,"none").length;let fresh=0,of=0;
+  for(let g=0;g<n;g++){const pl=P(p).map((x,i)=>({...x,heard:own[i]})),h=H.heardBy(pl),qs=Q.buildRounds(pl,cfg,"none",k+g,null,h),left=size-ever.size;say(qs.length===cfg.rounds,`${k}: ${qs.length} songs`);
+    if(left>size/3&&g>3){fresh+=qs.filter(q=>!h.has(q.s)).length;of+=qs.length}for(const q of qs){say(!(h.get(q.s)<3)||left<30,`${k}: a song came back within three games`)}
+    const ids=qs.flatMap(q=>[q.s,q.s2]).filter(Boolean);ids.forEach(x=>ever.add(x));for(const i in p)if(i==="0"||g%3)own[i]=learn(own[i],ids)}
+  memory[k]=`${pc(fresh/of)}% new, heard ${ever.size} of ${size}`;say(fresh/of>.72&&fresh/of<.88,`${k}: ${pc(fresh/of)}% new songs`);if(k==="all")say(size===DB.songs.length&&ever.size>size*.8,`all songs: heard ${ever.size} of ${size}`)}
 // A glitched song never costs points: not with a wrong answer on Careful, not after a missed bid, whatever the multiplier (old games can still have -1)
 for(const x of[...Q.GLITCH,-1]){const q={...Q.buildRounds(P(names),{...Q.BASE,kinds:["anime"],who:"any"},"none","neg")[0],c:"glitch",x},pl={a:{list:"",name:"a"},b:{list:"",name:"b"}};
   for(const o of[q.a,(q.a+1)%4]){const ans=[{a:{o,t:2,k:0}}],n=Q.scoreGame({cfg:Q.BASE,qs:[q],rule:"careful",phase:"done"},pl,ans)[0].a,b=Q.scoreGame({cfg:{...Q.BASE,mode:"bid"},qs:[q],rule:"none",phase:"done",roundAt:0},pl,ans,[{bids:[{uid:"a",c:16,at:1}],sold:{at:2,n:"1"}}])[0].a;say(n.pts>=0&&b.pts>=0&&(o===q.a||n.pts===0&&b.pts===0),`glitch x${x} gave ${n.pts} and ${b.pts}`)}}
 const mean=glitch.reduce((a,b)=>a+b,0)/glitch.length;say(Math.min(...glitch)>=0&&mean>1&&mean<1.5,`glitched cards average x${mean.toFixed(2)}, lowest x${Math.min(...glitch)}`);say(games>300,`only ${games} games`);
-return{bad:[...bad].slice(0,12),info:`${games} games, ${blocked} blocked, ${JSON.stringify(kinds)}, better player wins ${JSON.stringify(wins)}; bids: ${JSON.stringify(bidding)}; ${repeats} daily repeats; glitch x${mean.toFixed(2)}; guessing ${JSON.stringify(lucky)}`}
+return{bad:[...bad].slice(0,12),info:`${games} games, ${blocked} blocked, ${JSON.stringify(kinds)}, better player wins ${JSON.stringify(wins)}; bids: ${JSON.stringify(bidding)}; ${repeats} daily repeats; glitch x${mean.toFixed(2)}; guessing ${JSON.stringify(lucky)}; memory ${JSON.stringify(memory)}`}
