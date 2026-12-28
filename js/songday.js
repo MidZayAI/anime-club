@@ -77,7 +77,6 @@ export function dayPanel(){
   const box=h("div",{});let got=null;
   const fill=state=>{got=state??got;const who=person(store.get("club-list",""))?.user,day=today(),old=who&&saved(who)?.meta,on=old?.day===day&&old.v===V,won=winners(dayBefore(day));
     box.replaceChildren(h("div.g2.wide",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Today's 10 songs"),h("p.lead",{},`${dayName(day)}. Everyone gets the same songs and one try.`),h("p",{},"Four easy, three medium, two hard and one brutal, in any order. You have 15 seconds for each."),
-        h("div.stack",{style:"gap:8px"},h("b",{},"You are"),h("div.row",{role:"group","aria-label":"You are"},DB.people.map(p=>h("button",{"aria-pressed":String(p.user===who),onclick:()=>{store.set("club-list",p.user);fill()}},p.user)))),
         h("div.row",{},h("a.btn.go",{href:"#songday"+(who?"-"+who:"")},who&&(scoreOf(day,who)||on&&old.phase==="done")?"See today's results":on&&old.phase==="play"?"Continue daily quiz":"Play daily quiz"))),
       h("div.stack",{},...[got===false&&h("p",{},"Couldn't load your friends' scores. You can still play, and your score is sent once you're back online."),got===null?h("p",{},"Loading scores…"):ranking(day,who),
         won.length>0&&h("p",{},h("b",{},"Yesterday: "),`${won.map(x=>x.by).join(" and ")} won with ${num(won[0].pts)} points.`)].filter(Boolean))))};

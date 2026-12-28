@@ -68,14 +68,24 @@ export async function watchGallery(cb){const b=await backend(false);return b.wat
 const PALETTE=["#7a3cff","#00a878","#ff8a00","#d6249f","#0092c8","#8a6a00"];
 export const seatColor=p=>DB.people.find(x=>x.user===p.list)?.color||PALETTE[[...(p.uid||p.name)].reduce((s,c)=>s+c.charCodeAt(0),0)%PALETTE.length];
 
-// Name picker shown to anyone who opened a room but hasn't joined yet.
-export function joinForm(room,{guestText}){
-  const taken=new Set(room.players().filter(p=>p.online).map(p=>p.list));let list=store.get("club-list","");if(taken.has(list))list="";
+// Who you are, picked once and remembered in this browser: {list,name}, or null if you never chose.
+export const whoAmI=()=>{const l=store.get("club-list",""),n=store.get("club-name","");return DB.people.some(p=>p.user===l)?{list:l,name:l}:store.get("club-guest",false)&&n?{list:"",name:n}:null};
+const setMe=(list,name)=>{store.set("club-list",list);store.set("club-guest",!list);if(!list)store.set("club-name",name)};
+const whoButton=(p,o={},...k)=>h("button.who-btn",{style:`background:${p.color};color:${p.on}`,...o},p.user,...k);
+// The strip at the top of the songs page. cb runs after a change.
+export function whoBar(cb){
+  const box=h("div.who-bar",{role:"group","aria-label":"Who you are"});let open=false;
+  const pick=(l,n)=>{setMe(l,n);open=false;fill();cb?.()},guest=()=>{const i=h("input",{id:"bar-name",maxlength:20,placeholder:"Guest name",autocomplete:"off","aria-label":"Guest name",value:store.get("club-name","")});return h("form.row",{onsubmit:e=>{e.preventDefault();const n=i.value.trim();n&&pick("",n)}},i,h("button",{},"Play as guest"))};
+  const fill=()=>{const w=whoAmI();box.replaceChildren(...(w&&!open?[h("span",{},"Playing as"),h("b.q-in",{style:`--c:${seatColor(w)};--on:${DB.people.find(p=>p.user===w.list)?.on||"#fff"}`},w.name),h("button",{onclick:()=>{open=true;fill()}},"Switch")]:[h("b",{},"Who are you?"),...DB.people.map(p=>whoButton(p,{onclick:()=>pick(p.user,p.user)})),guest()]))};
+  fill();return box}
+// Name picker shown to anyone who opened a room but hasn't joined yet, or wants to switch. done runs after joining.
+export function joinForm(room,{guestText,done}){
+  const taken=new Set(room.players().filter(p=>p.online&&p.uid!==room.uid).map(p=>p.list));
   const name=h("input",{id:"guest-name",maxlength:20,placeholder:"Your name",autocomplete:"off",value:store.get("club-name","")});
   const err=h("p.err",{role:"alert"});
-  const go=(l,n)=>{store.set("club-list",l);if(!l)store.set("club-name",n);room.join({name:n,list:l}).catch(()=>err.textContent="Couldn't join. Check your connection and try again.")};
+  const go=(l,n)=>{setMe(l,n);room.join({name:n,list:l}).then(done,()=>err.textContent="Couldn't join. Check your connection and try again.")};
   return h("div.stack",{},h("h2",{},"Who are you?"),
-    h("div.row",{},DB.people.map(p=>h("button",{disabled:taken.has(p.user),style:`background:${p.color};color:${p.on}`,onclick:()=>go(p.user,p.user)},p.user))),
+    h("div.row",{},DB.people.map(p=>whoButton(p,{disabled:taken.has(p.user),onclick:()=>go(p.user,p.user)},taken.has(p.user)&&h("small",{},"Already here")))),
     h("p.mute",{},guestText),
     h("form.row",{onsubmit:e=>{e.preventDefault();const n=name.value.trim();n?go("",n):err.textContent="Type a name first."}},h("div",{style:"flex:1 1 180px"},name),h("button",{},"Join as guest")),err);
 }

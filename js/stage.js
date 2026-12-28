@@ -134,7 +134,7 @@ function duties(room,g){
   else if(g.phase==="pick")late(g.until,g.key+"pick"+g.k,()=>({[`left/${g.key}_${g.k}`]:{uid:g.uid,id:autoPick(g,g.uid),at}}));
   else if(g.phase==="place")late(g.until,g.key+"place"+g.k,()=>{const slot=autoSlot(g,g.uid,g.catKey);return{[`left/${g.key}_${g.k}p`]:{id:g.id,slot,at,...(slot==="lead"&&DB.anime[g.id].ch?.length?{ch:[0]}:{})}}});
   else if(g.phase==="genre")late(g.until,"genre",()=>Object.fromEntries(g.order.filter(u=>!g.genres[u]).map(u=>[`genres/${u}`,{g:suggest(g,u)[0][0],at}])));
-  else if(g.phase==="over"&&room.state.meta.phase==="play"&&room.isHost()&&ui.duty!=="over"){ui.duty="over";room.put({"meta/phase":g.solo?"done":"vote"}).catch(()=>ui.duty="")}}
+  else if(g.phase==="over"&&room.state.meta.phase==="play"&&room.isHost()&&!(ui.duty==="over"&&Date.now()-ui.dutyAt<3000)){ui.duty="over";ui.dutyAt=Date.now();room.put({"meta/phase":g.solo?"done":"vote"}).catch(()=>{})}}
 
 // Which shows came up in this browser's last three games, so the next game can bring others.
 function noteRecent(seed,ids){const l=store.get("club-recent",[]),now=l.find(x=>x.seed===seed)||{seed,f:[]};now.f=[...new Set([...now.f,...ids.map(id=>DB.anime[id].f)])];store.set("club-recent",[now,...l.filter(x=>x.seed!==seed)].slice(0,3))}

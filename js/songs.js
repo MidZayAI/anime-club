@@ -1,34 +1,33 @@
 // The songs quiz on screen: settings, clips, rounds, the showdown and rating the songs. The rules are in quiz.js.
-import {DB,block,h,num,paint,person,store,tone,pic} from "./core.js";
-import {createRoom,invite,joinForm,seatColor} from "./room.js";
+import {DB,block,h,num,paint,person,store,pic} from "./core.js";
+import {createRoom,joinForm,seatColor,whoAmI,whoBar} from "./room.js";
 import {list,ratingOf} from "./market.js";
 import {sfx} from "./sound.js";
 import {carryOn,cue,hush,link,loop,pause,play,playing,relock,twist,unlock,warm} from "./clips.js";
-import {ASK,LEAD,answer,askOf,blurry,bonus,cls,front,leadOf,look,shapes,times} from "./ask.js";
+import {ASK,answer,blurry,bonus,cls,front,leadOf,look,shapes,times} from "./ask.js";
 import {running,story} from "./wrapped.js";
-import {playlistRoom,startPlaylist} from "./playlist.js";
+import {playlistRoom} from "./playlist.js";
 import {calm,confetti} from "./motion.js";
 import {cosmos} from "./stage.js";
-import {BASE,BID,CLIPS,FULL,FILTERS,GROUPS,GRUDGE,KINDS,LABELS,MIXES,MIX_SETS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,faceOf,fam,lotOf,moments,poolOf,rulesFor,scoreGame,showsIn,sid,songOf,standings,stepsOf,tenOf,timeOf,title,twisted,worth} from "./quiz.js";
+import {BASE,BID,FULL,LABELS,RULES,TIERS,cfgOf,faceOf,fam,lotOf,moments,scoreGame,sid,songOf,standings,stepsOf,tenOf,timeOf,title,twisted,worth} from "./quiz.js";
 import {copyShare,dayPanel,ranking,resultOf,saveDay,shareText} from "./songday.js";
 import {groupLabel,rate,rater,ratings,watchRatings} from "./taste.js";
 import {songCard} from "./songcard.js";
 import {specOf} from "./spec.js";
+import {lobby,mixCfg} from "./lobby.js";
 // Three loved songs whose shows are great at different things, for the picture next to the playlist draft
 const adSongs=()=>{const l=[];for(const s of DB.songs.slice().sort((a,b)=>b.love-a.love)){const x=specOf(s.id);if(x.level===4&&!l.some(o=>specOf(o.id).k===x.k||o.id===s.id))l.push(s);if(l.length===3)break}return l};
 
-const WHEEL=6.5; // seconds: the house rule wheel before the first song
 const youtube=s=>h("a",{href:"https://www.youtube.com/results?search_query="+encodeURIComponent(`${s.n} ${s.by}`),target:"_blank",rel:"noopener"},"YouTube");
 const ruleOn=m=>RULES[m.rule]?m.rule:"";
 
-const mixCfg=()=>({...BASE,...PRESETS.mix[2],...store.get("club-mix-cfg",{})}); // the playlist draft remembers its own settings
 export function songsHome(go){
   const err=h("p.err",{role:"alert"}),code=h("input",{id:"song-code",maxlength:4,class:"letters",placeholder:"ABCD",autocomplete:"off"});
   const make=(solo,cfg)=>{unlock();const saved=store.get("club-songs-cfg2",null),first=store.get("club-songs-cfg",BASE),old=saved||(first.mode?first:{...first,kinds:BASE.kinds});createRoom("songs",{cfg:cfg||(solo&&old.mode?BASE:old.mode==="mix"?mixCfg():old)},solo).then(go,()=>err.textContent="Couldn't make a room. Check your connection.")};
   if(!DB.songs.length)return{fill(){},nodes:[block("green",h("h1",{},"Songs quiz"),h("p.lead",{},"No songs loaded yet. Run tools/songs.py to build the list."))]};
   const step=(t,d)=>h("div.card-l",{"data-in":"pop"},h("h2",{},t),h("p",{},d));
-  const day=dayPanel();
-  return{fill:day.fill,nodes:[block("green",h("div.stack.center",{},h("h1",{"data-in":""},"Songs quiz"),h("p.lead",{},`Everyone hears the same clip. Be the first to know it. ${num(DB.songs.length)} songs from shows your group has finished.`),
+  const day=dayPanel(),bar=whoBar(()=>day.fill());
+  return{fill:day.fill,nodes:[block("green",h("div.stack.center",{},bar,h("h1",{"data-in":""},"Songs quiz"),h("p.lead",{},`Everyone hears the same clip. Be the first to know it. ${num(DB.songs.length)} songs from shows your group has finished.`),
       h("div.row",{style:"margin-top:12px"},h("button.go",{onclick:()=>make(false)},"Start a room"),h("button.go",{onclick:()=>make(true)},"Play alone")),
       h("form.row",{onsubmit:e=>{e.preventDefault();const c=code.value.trim().toUpperCase();unlock();/^[A-Z]{4}$/.test(c)?go(c):err.textContent="Room codes are 4 letters."}},h("label",{for:"song-code"},"Have a code?"),code,h("button",{},"Join")),err)),
     day.node,block("#14121f",h("div.g2.wide.mix-ad",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Playlist draft"),h("p.lead",{},"Every song comes in with its show's full art. Outbid your friends with your $100, then put your playlist up against theirs, song by song."),h("p",{},"Iconic songs and your friends' favorites get an entrance before the bidding starts. At the end you put your songs in order for the face-off. With three or more players, the room picks the best playlist."),h("div.row",{},h("button.go",{onclick:()=>make(false,mixCfg())},"Start a playlist draft"))),h("div.ad-fan",{"aria-hidden":"true"},adSongs().map((s,i)=>h("div",{style:`--i:${i-1}`},songCard({s:sid(s)})))))),
@@ -38,35 +37,6 @@ export function songsHome(go){
 
 export {hush};
 const ui={};
-// ---- settings
-const YEARS=[1980,1990,2000,2005,2010,2015,2020,2024];
-const GENRE_LIST=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mystery","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Suspense","Ecchi"];
-const sentence=(c,rule)=>[c.mode==="bid"&&"Bid on seconds",c.mode==="mix"&&`Playlist draft, ${c.each} songs for each player`,c.mode==="mix"&&MIX_SETS.slice(1).filter(([k])=>c[k]!==BASE[k]).map(([k,t,l])=>`${t.toLowerCase()}: ${String(l.find(x=>x[0]===c[k])?.[1]).toLowerCase()}`).join(", "),c.tiers.map(t=>TIERS[t]).join(", "),c.mode!=="mix"&&`${c.rounds} songs`,!c.mode&&c.kinds.length<6&&c.kinds.map(k=>KINDS[k]).join(", "),!c.mode&&(c.clip===FULL?"full clips":`${c.clip}-second clips`),!c.mode&&c.clip!==FULL&&`${c.time} seconds to answer`,c.labels.length&&c.labels.map(l=>FILTERS[l]).join(", "),c.genres.length&&c.genres.join(", "),(c.from||c.to)&&`${c.from||"any year"} to ${c.to||"now"}`,rule==="wheel"?"a random house rule":RULES[rule]&&RULES[rule][0]].filter(Boolean).join(" · ");
-function settings(room,players){
-  const cfg=cfgOf(room.state.meta),save=x=>{const next={...cfg,...x};store.set("club-songs-cfg2",next);if(next.mode==="mix")store.set("club-mix-cfg",next);room.put({"meta/cfg":next})},flip=(l,x)=>l.includes(x)?l.filter(y=>y!==x):[...l,x],same=p=>JSON.stringify({...BASE,...p})===JSON.stringify(Object.fromEntries(Object.keys(BASE).map(k=>[k,cfg[k]])));
-  const chips=(name,all,on,pick)=>h("div.set",{},h("h3",{},name),h("div.chips-set",{role:"group","aria-label":name},all.map(([k,t])=>h("button",{"aria-pressed":String(on(k)),onclick:()=>pick(k)},t)))),pickOne=(k,all)=>[all,x=>cfg[k]===x,x=>save({[k]:x})];
-  const year=(k,t)=>h("label",{},t,h("select",{id:"year-"+k,onchange:e=>save({[k]:+e.target.value})},h("option",{value:0},k==="from"?"Any":"Now"),YEARS.map(y=>h("option",{value:y,selected:cfg[k]===y},y))));
-  if(cfg.mode==="mix")watching??=watchRatings(()=>ui.redraw?.()).catch(()=>watching=null); // the draft needs everyone's ratings when it starts
-  const mix=cfg.mode==="mix",bid=!!cfg.mode,alone=bid&&players.length<2,need=mix?cfg.each*players.length+players.length:cfg.rounds,rulesHere=[...rulesFor(players,cfg)];
-  const d=h("details.custom",{open:!!ui.custom,ontoggle:e=>ui.custom=e.target.open},h("summary",{},"Customize"),h("div.sets",{},
-    chips("How hard to recognize",[1,2,3,4].map(k=>[k,TIERS[k]]),k=>cfg.tiers.includes(k),k=>{const t=flip(cfg.tiers,k).sort();t.length&&save({tiers:t})}),
-    !room.solo&&chips("Who has seen the show",Object.entries(WHO),...pickOne("who").slice(1)),
-    chips("Only songs that are",Object.entries(FILTERS).filter(([k])=>k===GRUDGE||DB.songs.some(s=>s.lb?.includes(k))),k=>cfg.labels.includes(k),k=>save({labels:flip(cfg.labels,k)})),
-    chips("Only from these genres",GENRE_LIST.map(g=>[g,g]),k=>cfg.genres.includes(k),k=>save({genres:flip(cfg.genres,k)})),
-    h("div.set",{},h("h3",{},"Years"),h("div.row",{},year("from","From"),year("to","To"))),
-    mix&&MIX_SETS.map(([k,t,l])=>chips(t,l,...pickOne(k).slice(1))),
-    !mix&&h("div.set.kinds",{},h("h3",{},"Questions"),Object.entries(GROUPS).slice(0,bid?1:9).map(([name,l])=>h("div",{},h("p.small",{},name),h("div.chips-set",{role:"group","aria-label":name},l.map(k=>h("button",{"aria-pressed":String(cfg.kinds.includes(k)),onclick:()=>{const t=flip(cfg.kinds,k);t.length&&save({kinds:t})}},KINDS[k])))))),
-    !mix&&chips("Songs",ROUNDS.map(n=>[n,n]),...pickOne("rounds").slice(1)),!bid&&chips("Clip length",CLIPS.map(n=>[n,n===FULL?"Full clip":`${n}s`]),...pickOne("clip").slice(1)),!bid&&cfg.clip===FULL&&h("p.small",{},"All 30 seconds play straight through. The faster you answer, the more you score."),!bid&&cfg.clip!==FULL&&chips("Time to answer",TIMES.map(n=>[n,`${n}s`]),...pickOne("time").slice(1)),
-    !mix&&chips("Special cards",[[true,"On"],[false,"Off"]],...pickOne("cards").slice(1)),
-    !mix&&h("div.set",{},h("h3",{},"House rule"),h("select",{id:"song-rule","aria-label":"House rule",onchange:e=>save({rule:e.target.value})},[["none","Off"],["wheel","Spin the wheel"],...Object.entries(RULES).filter(([k])=>!bid||rulesHere.includes(k)||k===cfg.rule).map(([k,[t]])=>[k,t])].map(([k,t])=>h("option",{value:k,selected:cfg.rule===k},t))),RULES[cfg.rule]&&h("p.small",{},RULES[cfg.rule][1]))));
-  const pool=poolOf(players,cfg,cfg.rule),shows=showsIn(pool),can=cfg.rule==="none"||cfg.rule==="wheel"||rulesFor(players,cfg).includes(cfg.rule),ok=shows>=need&&can&&!alone;
-  const start=()=>{unlock();if(mix)return startPlaylist(room,players,cfg);const left=rulesFor(players,cfg),rule=cfg.rule==="wheel"?left[Math.floor(Math.random()*left.length)]||"none":cfg.rule,qs=buildRounds(players,cfg,rule,room.state.meta.seed);
-    room.put({"meta/rule":rule,"meta/qs":qs,"meta/round":0,"meta/reveal":false,"meta/roundAt":room.now()+(leadOf(qs[0])+(rule==="none"?0:WHEEL))*1000,"meta/phase":"play"})};
-  return h("div.stack",{},h("div.presets",{role:"group","aria-label":"Game"},Object.entries(PRESETS).filter(([,x])=>!x[2].mode||!room.solo).map(([k,[t,say,x]])=>h("button.preset",{"aria-pressed":String(k==="mix"?mix:same(x)),onclick:()=>save(k==="mix"?mixCfg():{...BASE,...x})},h("b",{},t),h("span",{},say)))),
-    mix&&h("div.set",{},h("h3",{},"Which kind of draft?"),h("div.presets.mixes",{role:"group","aria-label":"Playlist draft"},Object.values(MIXES).map(([t,say,x])=>h("button.preset",{"aria-pressed":String(same(x)),onclick:()=>save({...BASE,...x})},h("b",{},t),h("span",{},say))))),d,
-    h("p.match"+(ok?"":".short"),{role:"status"},ok?`${num(pool.length)} songs from ${shows} shows match`:alone?`${PRESETS[cfg.mode][0]} needs at least 2 players.`:!can?`${RULES[cfg.rule][0]} doesn't work with these settings or players.`:shows?`Only ${shows} ${shows===1?"show matches":"shows match"}, and you need ${need}. Loosen something.`:"Nothing matches. Loosen something."),
-    h("button.go",{disabled:!ok,onclick:start},"Start"))}
-
 // ---- the house rule wheel
 function wheel(room,later){
   const {meta}=room.state,names=Object.keys(RULES),over=meta.roundAt-leadOf(list(meta.qs)[0])*1000,end=over-3400,w=h("h1",{id:"wheel"},""),say=h("p.lead",{style:"min-height:3.2em"},"");let shown=-1;
@@ -132,19 +102,21 @@ function bidding(room,later,{q,song,show,lot,rounds,table,here,rule}){
 export function songRoom(room,later){
   const s=room.state,{meta}=s,me=room.me(),host=room.isHost(),players=room.players(),here=players.filter(p=>p.online),cfg=cfgOf(meta);
   if(ui.room!==room.code+meta.seed)Object.assign(ui,{room:room.code+meta.seed,round:-1,step:0,played:false,msg:"",bad:false,redraw:null});
-  const lobby=(...k)=>{const b=block("green",...k);b.onclick=unlock;return b};
-  if(!me)return lobby(h("div.g2.wide",{},h("div",{},h("h1",{},room.solo?"Play alone":"Songs quiz"),h("p.lead",{},room.solo?"Get 60% right to win.":`${here.length} in the room`)),joinForm(room,{guestText:"No list here? Join as a guest and tick the shows you know."})));
+  const green=(...k)=>{const b=block("green",...k);b.onclick=unlock;return b},watch=()=>watching??=watchRatings(()=>ui.redraw?.()).catch(()=>watching=null);
+  // Someone who has picked a name before goes straight in, unless it's taken here or the game has started
+  const known=whoAmI();if(!me&&meta.phase==="lobby"&&known&&ui.tried!==room.code&&!here.some(p=>p.list?p.list===known.list:p.name===known.name)){ui.tried=room.code;ui.joining=true;room.join(known).catch(()=>{}).finally(()=>{ui.joining=false;room.redraw()})}
+  if(!me&&ui.joining)return green(h("h1",{},"Songs quiz"),h("p.lead",{},`Joining as ${known?.name}…`));
+  if(!me)return green(h("div.g2.wide",{},h("div",{},h("h1",{},room.solo?"Play alone":"Songs quiz"),h("p.lead",{},room.solo?"Get 60% right to win.":`${here.length} in the room`)),joinForm(room,{guestText:"No list here? Join as a guest and tick the shows you know."})));
   if(meta.phase==="lobby"){
     const known=new Set(String(me.knows||"").split(",").filter(Boolean).map(Number)),shows=[...new Set(DB.songs.map(fam))].sort((a,b)=>DB.anime[b].p-DB.anime[a].p).slice(0,120);
-    return[lobby(h("div.g2.wide",{},room.solo?h("div",{},h("h1",{},"Play alone"),h("p.lead",{},"Get 60% right to win.")):h("div.stack",{},invite(room),h("div.board",{},players.map(p=>h("div",{},h("span",{style:paint(seatColor(p))},h("span.dot"),p.name,p.online?"":" (left)"))))),
-      host?settings(room,here):h("div.stack",{},h("h2",{},"Waiting for the host to start"),h("p",{},sentence(cfg,cfg.rule))))),
+    return[lobby(room,later,{watch}),
       !me.list&&block("yellow",h("h2.title",{},"Which of these do you know?"),h("div.known",{"data-keep":"known"},shows.map(f=>h("label",{},h("input",{type:"checkbox",checked:known.has(f),onchange:e=>{e.target.checked?known.add(f):known.delete(f);room.put({[`players/${room.uid}/knows`]:[...known].join(",")})}}),title(f)))))];
   }
-  if(meta.phase==="ready")return lobby(h("div.stack.center",{},h("h1",{},"Today's 10 songs"),h("p.lead",{},"One try, 15 seconds for each song. The faster you answer, the more you score."),h("p",{},"Take a break between songs if you like. During a song, the clock keeps running even if you leave."),
+  if(meta.phase==="ready")return green(h("div.stack.center",{},h("h1",{},"Today's 10 songs"),h("p.lead",{},"One try, 15 seconds for each song. The faster you answer, the more you score."),h("p",{},"Take a break between songs if you like. During a song, the clock keeps running even if you leave."),
     h("button.go",{onclick:()=>{unlock();room.put({"meta/phase":"play","meta/roundAt":room.now()+leadOf(list(meta.qs)[0])*1000})}},"Start")));
   const qs=list(meta.qs);
   if(qs.some(q=>!songOf(q.s)||q.s2&&!songOf(q.s2)||cfg.mode!=="mix"&&!ASK[q.q]))return block("yellow",h("h1",{},"The site was updated"),h("p.lead",{},"Refresh to get the newest songs and rejoin this game."),h("p",{style:"margin-top:20px"},h("button.go",{onclick:()=>location.reload()},"Refresh")));
-  if(cfg.mode==="mix")return playlistRoom(room,later,{songList:()=>songList(room,[]),again:async()=>{const c=await createRoom("songs",{cfg},room.solo);room.put({"meta/next":c})},onRated:f=>ui.redraw=f,watch:()=>watching??=watchRatings(()=>ui.redraw?.()).catch(()=>watching=null)});
+  if(cfg.mode==="mix")return playlistRoom(room,later,{songList:()=>songList(room,[]),again:async()=>{const c=await createRoom("songs",{cfg},room.solo);room.put({"meta/next":c})},onRated:f=>ui.redraw=f,watch});
   if(meta.phase==="done")return ending(room,later,async()=>{const c=await createRoom("songs",{cfg},room.solo);if(!room.solo)room.put({"meta/next":c})});
   armed.add(meta.seed);
   const r=meta.round,rule=ruleOn(meta);if(r===0&&rule&&!meta.reveal&&room.now()<meta.roundAt-leadOf(list(meta.qs)[0])*1000)return wheel(room,later);
