@@ -1,5 +1,5 @@
 // The entrances in the playlist draft: how a song comes in before the bidding opens. The song is already playing.
-// Big songs (q.e) have their own, in three versions (q.v). All the others come in the way their show earned it: one scene for each specialty in spec.js (q.w), longer and louder the better the show is at it (q.l).
+// Big songs (q.e) have their own, in three versions (q.v). All the others get one of ten scenes (q.w, spec.js). It's only a look, and says nothing about how good the song is.
 import {DB,h,tone,paint} from "./core.js";
 import {seatColor} from "./room.js";
 import {sfx} from "./sound.js";
@@ -7,7 +7,6 @@ import {calm} from "./motion.js";
 import {cosmos} from "./stage.js";
 import {wave} from "./clips.js";
 import {songOf} from "./quiz.js";
-import {SPEC} from "./spec.js";
 import {artOf,textureOf} from "./songcard.js";
 
 // The bidding screen's color: the show's own, dark enough for white text. It stays the same until the next song.
@@ -87,9 +86,9 @@ export function entrance({q,key,age,len,hit,players,later,skip,extra}){
     h("div.ent-in",{},backdrop(q),inside,h("i.ent-grain",hidden),h("p.ent-song",{},h("b",{},song.n),h("span",{},a.t))),h("i.ent-black",{"aria-hidden":"true"}),kind==="main"&&hit>2000&&h("div.ent-count",{"aria-hidden":"true"},[3,2,1].map((n,i)=>h("b",{style:`--i:${i}`},n))),h("i.ent-flash",{"aria-hidden":"true"}),last,foot)}
 
 function scene({q,key,age,len,later,extra}){
-  const song=songOf(q.s),a=DB.anime[song.id],k=len/3400,x={q,a,src:artOf(a.id)},[name]=SPEC[q.w];
-  if(heard!==key){heard=key;if(age<900){const id=setTimeout(()=>sfx.arrive(q.w,q.l,q.k),Math.max(0,120-age));later(id)}}
-  return h(`section.ent.scn.scn-${q.w}.lv${q.l}.${textureOf(a.id)}`+(len<2000?".quick":""),{...tone("#0b0914"),style:`${tone("#0b0914").style};--c:${a.col||"#7a6cff"};--on:#fff;--late:${-Math.max(0,Math.round(age))}ms;--hit:0ms;--len-ms:${Math.round(len)}ms;--k:${k.toFixed(3)};--t:${-(Date.now()%60000)}ms;--next:${hueOf(q)};${vars(q,a)}`},
-    h("div.ent-in",{},SCENES[q.w](x),q.l>2&&h("i.sn-sweep",hidden),q.l>3&&h("span.drift",hidden,many(7,n=>h("i",{style:`--s:${n}`}))),h("i.ent-grain",hidden),
-      h("div.sn-title",{},h("span.sc-spec",{},name,h("b",{},DB.scores.shows[a.id][DB.scores.slots.indexOf(q.w)].toFixed(1))),h("h1",{role:"status",style:`--fit:${song.n.length>30?.55:song.n.length>18?.72:1}`},song.n),h("p",{},song.by),h("p.sn-show",{},a.t))),
-    q.l>2&&h("i.ent-flash",hidden),h("i.ent-wipe",hidden),h("div.ent-foot",{},extra))}
+  const song=songOf(q.s),a=DB.anime[song.id],k=len/3400,x={q,a,src:artOf(a.id)};
+  if(heard!==key){heard=key;if(age<900){const id=setTimeout(()=>sfx.arrive(q.w,2,q.k),Math.max(0,120-age));later(id)}}
+  return h(`section.ent.scn.scn-${q.w}.lv3.${textureOf(a.id)}`+(len<2000?".quick":""),{...tone("#0b0914"),style:`${tone("#0b0914").style};--c:${a.col||"#7a6cff"};--on:#fff;--late:${-Math.max(0,Math.round(age))}ms;--hit:0ms;--len-ms:${Math.round(len)}ms;--k:${k.toFixed(3)};--t:${-(Date.now()%60000)}ms;--next:${hueOf(q)};${vars(q,a)}`},
+    h("div.ent-in",{},SCENES[q.w](x),h("i.sn-sweep",hidden),h("i.ent-grain",hidden),
+      h("div.sn-title",{},h("h1",{role:"status",style:`--fit:${song.n.length>30?.55:song.n.length>18?.72:1}`},song.n),h("p",{},song.by),h("p.sn-show",{},a.t))),
+    h("i.ent-flash",hidden),h("i.ent-wipe",hidden),h("div.ent-foot",{},extra))}

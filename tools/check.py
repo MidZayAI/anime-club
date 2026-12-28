@@ -230,7 +230,7 @@ SONG_SET = "const e=T.$('#song-rule');e.value='%s';e.dispatchEvent(new Event('ch
 def songs(r):  # three players, every kind of question, a house rule, clips that won't load for one, then rating
     a, b, c = Tab(r, "a", DESK), Tab(r, "b", PHONE, block=("*deezer*", "*itunes*")), Tab(r, "c", PHONE); a.go("songs"); a.shot("home")
     a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); code = a.js("return location.hash.slice(6)")
-    for t, who in ((b, "sgout"), (c, "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}')")
+    for t, who in ((b, "sgout"), (c, "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}');await T.until(()=>T.$('.board')?.innerText.includes('{who}'))")
     a.js("await T.tap('Party');T.$('.custom').open=true;await T.W(200)"); a.shot("settings"); a.js(SONG_SET % "loaded")
     a.js("await T.tap('Start')"); [t.js("T.mode='normal'") for t in (a, b, c)]
     r.watch([a, b, c], ("results",), limit=200)
@@ -251,7 +251,7 @@ def songbid(leave):
     def f(r):  # bidding on seconds with three players. leave: the host closes the page mid-game
         a, b, c = Tab(r, "a", DESK), Tab(r, "b", PHONE), Tab(r, "c", PHONE, block=("*deezer*", "*itunes*") if not leave else ()); a.go("songs")
         a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); code = a.js("return location.hash.slice(6)")
-        for t, who in ((b, "sgout"), (c, "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}')")
+        for t, who in ((b, "sgout"), (c, "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}');await T.until(()=>T.$('.board')?.innerText.includes('{who}'))")
         a.js("await T.until(()=>/JomDom/.test(T.$('.board').innerText)&&/sgout/.test(T.$('.board').innerText));await T.tap('Bid on seconds');T.$('.custom').open=true;await T.W(200)"); a.shot("settings"); a.js("await T.tap('Start')"); [t.js("T.mode='normal'") for t in (a, b, c)]; rest = [a, b, c]
         if leave: b.js("await T.until(()=>T.log.filter(x=>x==='bid').length>=3,150000)"); a.go("stats"); rest = [b, c]
         r.watch(rest, ("results",), limit=200)
@@ -283,7 +283,7 @@ def songfull(r):  # full clips: no replays, the song goes on through the reveal,
     a.reload(); err(a.js("return JSON.parse(localStorage['club-volume']).music") == .3, "the volume is forgotten"); a.js("T.mode='normal'"); r.watch([a], ("results",))
 def songkinds(r):  # every new kind of question: one player's clips are blocked, one refreshes in the middle
     a, b, c = Tab(r, "a", DESK), Tab(r, "b", PHONE), Tab(r, "c", PHONE, block=("*deezer*", "*itunes*", "*dzcdn*", "*mzstatic*")); a.go("songs"); a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); code = a.js("return location.hash.slice(6)")
-    for t, who in ((b, "sgout"), (c, "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}')")
+    for t, who in ((b, "sgout"), (c, "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}');await T.until(()=>T.$('.board')?.innerText.includes('{who}'))")
     a.js("await T.until(()=>/JomDom/.test(T.$('.board').innerText)&&/sgout/.test(T.$('.board').innerText));await T.tap('Chaos');T.$('.custom').open=true;await T.W(200)"); a.shot("settings"); b.shot("lobby")
     a.js("for(const x of['Which character','What year','Who gave'])await T.tap(x);[...document.querySelectorAll('.custom button')].find(b=>b.innerText.trim()==='15').click();await T.W(300);await T.tap('Start')"); [t.js("T.mode='normal'") for t in (a, b, c)]; done = []
     def on(tabs):
@@ -334,22 +334,22 @@ def mix(part):  # the playlist draft's rules and formula: nobody ends up empty, 
         for e in out["bad"]: r.errors.append(("", e))
     return f
 def songmix(how):
-    def f(r):  # a whole playlist draft. three: with votes and one player's clips blocked. two: only the formula. leave: the host closes the page. none: nobody bids
+    def f(r):  # a whole playlist draft. three: with votes and one player's clips blocked. two: only points. leave: the host closes the page. none: nobody bids
         n = 2 if how in ("two", "none") else 3
         tabs = [Tab(r, "a", DESK), Tab(r, "b", PHONE), Tab(r, "c", PHONE, how == "leave", block=("*deezer*", "*itunes*") if how == "three" else ())][:n]; a, b = tabs[:2]; a.go("songs")
         a.js("await T.tap('Start a playlist draft');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); code = a.js("return location.hash.slice(6)")
-        for t, who in zip(tabs[1:], ("sgout", "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}')")
-        a.js("await T.until(()=>T.$$('.board .name,.board p,.board li,.board>*').length>=%d&&/%s/.test(T.$('.board').innerText));T.$('.custom').open=true;await T.W(200)" % (n, "JomDom" if n == 3 else "sgout")); a.shot("settings"); a.js("await T.tap('Start')")
+        for t, who in zip(tabs[1:], ("sgout", "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}');await T.until(()=>T.$('.board')?.innerText.includes('{who}'))")
+        a.js("await T.until(()=>T.$$('.board .name,.board p,.board li,.board>*').length>=%d&&/%s/.test(T.$('.board').innerText));T.$('.custom').open=true;await T.W(200)" % (n, "JomDom" if n == 3 else "sgout")); a.js("await T.tap('Votes, with');await T.W(200)") if how == "three" else None; a.shot("settings"); a.js("await T.tap('Start')")
         for t in tabs: t.js(f"T.mode='{'low' if how == 'none' else 'normal'}'")
         rest = tabs
         if how == "leave": b.js("await T.until(()=>T.log.filter(x=>x==='bid').length>=2,60000)"); a.go("stats"); rest = tabs[1:]
-        if how in ("two", "none"):  # in the face-off: a refresh lands in the same place, and it goes on when the host closes the page
-            b.js("await T.until(()=>/^mix-duel/.test(T.phase()),200000)")
-            if how == "two": b.go("room-" + code); b.js("await T.until(()=>/^mix-(duel|sum|crown)|results/.test(T.phase()),9000)")
+        if how in ("two", "none"):  # in the countdown: a refresh lands in the same place, and it goes on when the host closes the page
+            b.js("await T.until(()=>/^mix-(title|count|best)/.test(T.phase()),200000)")
+            if how == "two": b.go("room-" + code); b.js("await T.until(()=>/^mix-(title|count|best|sum|crown)|results/.test(T.phase()),9000)")
             else: a.go("stats"); rest = [b]
         r.watch(rest, ("results",), limit=260); [t.js("await testReal(900)") for t in rest]; [t.shot("end") for t in rest]
         out = json.loads(b.js(ROOM + """const X=await import('/js/mix.js'),l=X.rankMix(s.meta,s.players,s.lots,s.votes),t=X.tableOf(s.meta,s.lots),v=Object.entries(s.votes||{}),shown=[...document.querySelectorAll('.ballot h2')].map(x=>x.innerText);
-          const bad=[];if(v.some(([a,b])=>a===b))bad.push('someone voted for their own playlist');if(shown.join()!==l.l.map(x=>x.p.name).join())bad.push('the page shows '+shown+' but the order is '+l.l.map(x=>x.p.name));if(Object.values(t.money).some(m=>m<0))bad.push('someone overspent');if(l.l.some(x=>!x.songs.length))bad.push('an empty playlist');const again=X.scoreAll(s.meta,s.players,s.lots,s.builds);for(const x of l.l)if(Math.abs(again[x.uid].total-x.total)>.01||again[x.uid].order.join()!==x.songs.map(y=>y.r).join())bad.push('the saved result is not what the order gives');if(l.vote&&!v.length)bad.push('nobody picked a playlist');if(!document.querySelector('h1').innerText.startsWith(l.l[0].p.name))bad.push('wrong winner in the title');
+          const bad=[];if(v.some(([a,b])=>a===b))bad.push('someone voted for their own playlist');if(shown.join()!==l.l.map(x=>x.p.name).join())bad.push('the page shows '+shown+' but the order is '+l.l.map(x=>x.p.name));if(Object.values(t.money).some(m=>m<0))bad.push('someone overspent');if(l.l.some(x=>!x.songs.length))bad.push('an empty playlist');const again=X.scoreAll(s.meta,s.players,s.lots);for(const x of l.l)if(Math.abs(again[x.uid].total-x.total)>.01||again[x.uid].order.join()!==x.songs.map(y=>y.r).join())bad.push('the saved result is not what the order gives');if(l.vote&&!v.length)bad.push('nobody picked a playlist');if(!document.querySelector('h1').innerText.startsWith(l.l[0].p.name))bad.push('wrong winner in the title');
           return JSON.stringify([bad,l.l.map(x=>x.p.name+' '+x.songs.length+' songs $'+(100-x.left)+' '+x.votes+'v '+x.total).join(', ')])"""))
         r.info = out[1]
         for e in out[0]: r.errors.append(("b", e))

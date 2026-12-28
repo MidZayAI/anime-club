@@ -12,12 +12,11 @@ import {cosmos} from "./stage.js";
 import {BASE,BID,FULL,LABELS,RULES,TIERS,cfgOf,faceOf,fam,lotOf,moments,scoreGame,sid,songOf,standings,stepsOf,tenOf,timeOf,title,twisted,worth} from "./quiz.js";
 import {copyShare,dayPanel,ranking,resultOf,saveDay,shareText} from "./songday.js";
 import {groupLabel,rate,rater,ratings,watchRatings} from "./taste.js";
-import {songCard} from "./songcard.js";
-import {specOf} from "./spec.js";
+import {songCard,textureOf} from "./songcard.js";
 import {lobby,mixCfg} from "./lobby.js";
 import {slipIn} from "./frame.js";
 // Three loved songs whose shows are great at different things, for the picture next to the playlist draft
-const adSongs=()=>{const l=[];for(const s of DB.songs.slice().sort((a,b)=>b.love-a.love)){const x=specOf(s.id);if(x.level===4&&!l.some(o=>specOf(o.id).k===x.k||o.id===s.id))l.push(s);if(l.length===3)break}return l};
+const adSongs=()=>{const l=[];for(const s of DB.songs.slice().sort((a,b)=>b.love-a.love)){if(!l.some(o=>textureOf(o.id)===textureOf(s.id)||o.id===s.id))l.push(s);if(l.length===3)break}return l};
 
 const youtube=s=>h("a",{href:"https://www.youtube.com/results?search_query="+encodeURIComponent(`${s.n} ${s.by}`),target:"_blank",rel:"noopener"},"YouTube");
 const ruleOn=m=>RULES[m.rule]?m.rule:"";
@@ -31,7 +30,7 @@ export function songsHome(go){
   return{fill:day.fill,nodes:[block("green",h("div.stack.center",{},bar,h("h1",{"data-in":""},"Songs quiz"),h("p.lead",{},`Everyone hears the same clip. Be the first to know it. ${num(DB.songs.length)} songs from shows your group has finished.`),
       h("div.row",{style:"margin-top:12px"},h("button.go",{onclick:()=>make(false)},"Start a room"),h("button.go",{onclick:()=>make(true)},"Play alone")),
       h("form.row",{onsubmit:e=>{e.preventDefault();const c=code.value.trim().toUpperCase();unlock();/^[A-Z]{4}$/.test(c)?go(c):err.textContent="Room codes are 4 letters."}},h("label",{for:"song-code"},"Have a code?"),code,h("button",{},"Join")),err)),
-    day.node,block("#14121f",h("div.g2.wide.mix-ad",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Playlist draft"),h("p.lead",{},"Every song comes in with its show's full art. Outbid your friends with your $100, then put your playlist up against theirs, song by song."),h("p",{},"Iconic songs and your friends' favorites get an entrance before the bidding starts. At the end you put your songs in order for the face-off. With three or more players, the room picks the best playlist."),h("div.row",{},h("button.go",{onclick:()=>make(false,mixCfg())},"Start a playlist draft"))),h("div.ad-fan",{"aria-hidden":"true"},adSongs().map((s,i)=>h("div",{style:`--i:${i-1}`},songCard({s:sid(s)})))))),
+    day.node,block("#14121f",h("div.g2.wide.mix-ad",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Playlist draft"),h("p.lead",{},"Every song comes in with its show's full art. Outbid your friends with your $100, then see whose playlist has the better songs. One great song can beat six ordinary ones."),h("p",{},"Iconic songs and your friends' favorites get an entrance before the bidding starts. How good a song really is comes out once it's sold. Rate the songs at the end: your group's ratings decide what they're worth next time."),h("div.row",{},h("button.go",{onclick:()=>make(false,mixCfg())},"Start a playlist draft"))),h("div.ad-fan",{"aria-hidden":"true"},adSongs().map((s,i)=>h("div",{style:`--i:${i-1}`},songCard({s:sid(s)},{lv:4})))))),
     block("pink",h("div.g3",{},step("Eleven kinds of questions","Name the anime, the singer or the year. Spot the character. Then try it backwards, underwater or two songs at once."),step("Steal their favorites","Beat someone to a song from their own 10/10 show and take 200 extra points."),step("Rate every song","Give each song a 1 to 10 at the end. Your taste builds up on your Stats page."))),
     block("cream",h("p",{},"Clips are 30-second previews from Deezer and Apple Music. They pick the part of the song, so you may get the chorus rather than the start."))]};
 }
@@ -53,13 +52,14 @@ const armed=new Set(),shown=new Map(); // only a game that was played here gets 
 // Ratings by list players are kept for good. Guests' ratings stay in the room.
 const opinion=(room,u,p,id)=>(p.list?ratings()[p.list]?.[id]:0)||p.rates?.[id]||0;
 let watching=null;
-function songList(room,played){
+// some: how many songs to show at first
+function songList(room,played,some=99){
   const {meta,players}=room.state,me=room.me();watching??=watchRatings(()=>ui.redraw?.()).catch(()=>watching=null);
   const rounds=played||scoreGame(meta,players,room.state.answers,room.state.lots),qs=list(meta.qs),left=qs.filter(q=>!opinion(room,room.uid,me,q.s)).length;
   return block("cream",h("h2.title",{},"Rate the songs"),h("p.lead",{style:"margin-bottom:20px"},left?`${left} left. Skip any you like.`:me.list?"All rated. See your taste on your ":"All rated.",!left&&me.list&&h("a",{href:"#stats-"+me.list},"Stats page"),!left&&me.list&&"."),
-    h("div.rate-list",{},qs.map((q,i)=>{const s=songOf(q.s),mine=opinion(room,room.uid,me,q.s),others=[...Object.entries(players).filter(([u])=>u!==room.uid).map(([u,p])=>[p.name,seatColor({uid:u,...p}),opinion(room,u,p,q.s)]),...DB.people.filter(p=>p.user!==me.list&&!Object.values(players).some(x=>x.list===p.user)).map(p=>[p.user,p.color,ratings()[p.user]?.[q.s]||0])].filter(x=>x[2]);
+    h("div.rate-list",{},(ui.allSongs===meta.seed?qs:qs.slice(0,some)).map((q,i)=>{const s=songOf(q.s),mine=opinion(room,room.uid,me,q.s),others=[...Object.entries(players).filter(([u])=>u!==room.uid).map(([u,p])=>[p.name,seatColor({uid:u,...p}),opinion(room,u,p,q.s)]),...DB.people.filter(p=>p.user!==me.list&&!Object.values(players).some(x=>x.list===p.user)).map(p=>[p.user,p.color,ratings()[p.user]?.[q.s]||0])].filter(x=>x[2]);
       const save=n=>{sfx.slot();if(me.list)rate(me.list,q.s,n);room.put({[`players/${room.uid}/rates/${q.s}`]:n}).catch(()=>{});room.redraw()},say=mine?groupLabel(q.s):"";
-      return h("div.rate-row",{},pic(DB.anime[s.id]),h("div",{},h("h3",{},rounds[i]?.[room.uid]?.ok?h("span",{"aria-label":"You got it"},"✓ "):"",s.n),h("p.small.mute",{},`${s.by}. ${DB.anime[s.id].t}. `,youtube(s)),say&&h("p.small",{},h("b",{},say))),h("button",{"data-quiet":"","aria-label":"Play "+s.n,onclick:e=>{const b=e.currentTarget;play(q.s,30).catch(()=>b.textContent="No clip")}},"Play"),rater(q.s,mine,others,save,s.n))})))}
+      return h("div.rate-row",{},pic(DB.anime[s.id]),h("div",{},h("h3",{},rounds[i]?.[room.uid]?.ok?h("span",{"aria-label":"You got it"},"✓ "):"",s.n),h("p.small.mute",{},`${s.by}. ${DB.anime[s.id].t}. `,youtube(s)),say&&h("p.small",{},h("b",{},say))),h("button",{"data-quiet":"","aria-label":"Play "+s.n,onclick:e=>{const b=e.currentTarget;play(q.s,30).catch(()=>b.textContent="No clip")}},"Play"),rater(q.s,mine,others,save,s.n))})),ui.allSongs!==meta.seed&&qs.length>some&&h("p",{style:"margin-top:20px"},h("button.more-songs",{"data-quiet":"",onclick:()=>{ui.allSongs=meta.seed;room.redraw()}},`Show the other ${qs.length-some}`)))}
 
 function ending(room,later,again){
   const s=room.state,{meta,players}=s,rounds=scoreGame(meta,players,s.answers,s.lots),table=standings(meta,players,s.answers,s.lots),qs=list(meta.qs),you=table.find(t=>t.uid===room.uid),top=table[0],tie=table[1]&&top.pts===table[1].pts,won=room.solo?you.right>=Math.ceil(qs.length*.6):top.uid===room.uid;
@@ -115,7 +115,7 @@ export function songRoom(room,later){
     h("button.go",{onclick:()=>{unlock();room.put({"meta/phase":"play","meta/roundAt":room.now()+leadOf(list(meta.qs)[0])*1000})}},"Start")));
   const qs=list(meta.qs);
   if(qs.some(q=>!songOf(q.s)||q.s2&&!songOf(q.s2)||cfg.mode!=="mix"&&!ASK[q.q]))return block("yellow",h("h1",{},"The site was updated"),h("p.lead",{},"Refresh to get the newest songs and rejoin this game."),h("p",{style:"margin-top:20px"},h("button.go",{onclick:()=>location.reload()},"Refresh")));
-  if(cfg.mode==="mix")return playlistRoom(room,later,{songList:()=>songList(room,[]),again:async()=>{const c=await createRoom("songs",{cfg},room.solo);room.put({"meta/next":c})},onRated:f=>ui.redraw=f,watch});
+  if(cfg.mode==="mix")return playlistRoom(room,later,{songList:()=>songList(room,[],6),again:async()=>{const c=await createRoom("songs",{cfg},room.solo);room.put({"meta/next":c})},onRated:f=>ui.redraw=f,watch});
   if(meta.phase==="done")return ending(room,later,async()=>{const c=await createRoom("songs",{cfg},room.solo);if(!room.solo)room.put({"meta/next":c})});
   armed.add(meta.seed);
   const r=meta.round,rule=ruleOn(meta);if(r===0&&rule&&!meta.reveal&&room.now()<meta.roundAt-leadOf(list(meta.qs)[0])*1000)return wheel(room,later);
