@@ -262,7 +262,7 @@ def songbid(leave):
     return f
 # A finished game to look at the ending with: three players, ten songs, every bonus
 STORY = """const Q=await import('/js/quiz.js'),D=await import('/js/core.js');await D.loadRest();const names=['yMarsss','sgout','JomDom'],ids=['a','b','c'],players={};ids.forEach((u,i)=>players[u]={uid:u,name:names[i],list:names[i],online:true,at:i+1});
-  const cfg={...Q.BASE,rounds:10,who:'any',tiers:[1,2,3]},qs=Q.buildRounds(Object.values(players),cfg,'none','story'),answers=qs.map((q,i)=>Object.fromEntries(ids.map((u,j)=>[u,{o:i===8||(i+j)%%3===0?(q.a+1)%%q.o.length:q.a,t:2+j*.6+i*.1,k:0}])));qs.forEach((q,i)=>{q.c=['','gold','prism','glitch'][i%%4]||null;q.x=[1,1.5,2,-1][i%%4]});
+  const cfg={...Q.BASE,rounds:10,who:'any',tiers:[1,2,3]},qs=Q.buildRounds(Object.values(players),cfg,'none','story'),answers=qs.map((q,i)=>Object.fromEntries(ids.map((u,j)=>[u,{o:i===8||(i+j)%%3===0?(q.a+1)%%q.o.length:q.a,t:2+j*.6+i*.1,k:0}])));qs.forEach((q,i)=>{q.c=['','gold','prism','glitch'][i%%4]||null;q.x=[1,1.5,2,.5][i%%4]});
   localStorage['club:rooms/STRY']=JSON.stringify({meta:{game:'songs',phase:'done',seed:'story',cfg,rule:'none',qs,round:9,reveal:true,roundAt:Date.now()-9000,recap:{i:%d,at:Date.now()},host:'a',createdAt:1,at:1},players,answers});"""
 def songstory(r):  # the ending: the host steps forward and back for everyone, it goes on by itself, survives a refresh and a leaving host, and respects reduced motion
     a, b = Tab(r, "a", DESK, speed=1), Tab(r, "b", PHONE, speed=1); err = lambda t, ok, what: ok or r.errors.append((t.seat, what)); at = "return JSON.parse(localStorage['club:rooms/STRY']).meta.recap.i"

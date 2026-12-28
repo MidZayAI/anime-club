@@ -36,7 +36,7 @@ export function lotOf(meta,lots,r){
   const l=lots?.[r]||{},bids=list(l.bids).slice(0,l.sold?+l.sold.n||0:99),top=bids.at(-1);
   return{bids,out:Object.keys(l.out||{}),sold:l.sold,uid:top?.uid,secs:top?secsOf(top.c):0,ends:top?top.at+BID.next:meta.roundAt+BID.first,at:l.sold?l.sold.at+BID.lead:Infinity}}
 export const CARDS={gold:["Gold",1/6,1.5],prism:["Prismatic",1/12,2],glitch:["Glitched",1/8]};
-export const GLITCH=[-1,0,.5,1.5,2,3];
+export const GLITCH=[.5,0,.5,1.5,2,3]; // a glitched song can pay nothing, but it never costs points
 
 export const sid=s=>s.dz?"d"+s.dz:"a"+s.ap;
 let byId=null,from=null;
@@ -130,6 +130,8 @@ export const judge=(q,o)=>o==null?0:o===q.a?1:q.q==="two"?(o&q.a?.5:0):q.q==="ye
 export const speedy=x=>Math.round((200+800*(1-Math.max(0,Math.min(1,x)))**2)/10)*10;
 export const STEAL=200;
 
+const spare=(q,why)=>{const n=why.reduce((s,x)=>s+x[1],0);if(q.c==="glitch"&&n<0)why.push(["Glitched, nothing lost",-n])};
+
 /* Every player's points, worked out from the answers alone, so all screens agree.
    answers[round][uid] = {o: option, t: seconds, k: longer clips used}. Returns rounds of {uid: {ok, pts, run, why: [[text, points]]}}. */
 export function scoreGame(meta,players,answers,lots){
@@ -140,7 +142,7 @@ export function scoreGame(meta,players,answers,lots){
     // One player answers for the lowest bid. If they miss, they lose half the points and the others share them all. Without that loss, blind guesses at 1 second win too often. With no bids, everyone answers for less.
     if(cfg.mode==="bid"){const lot=lotOf(meta,lots,i),w=lot.uid,v=worth(lot.secs),hit=w&&got[w]?.o===q.a;
       for(const u of uids){const why=[],ok=w?u===w&&hit:right.includes(u);if(!w){if(ok)why.push(["Right answer",OPEN])}else if(u===w)why.push(ok?[`Right with ${lot.secs} ${lot.secs===1?"second":"seconds"}`,v]:["Missed it",-Math.round(v/20)*10]);else if(!hit)why.push([`${players[w]?.name||"The bidder"} missed it`,Math.round(v/Math.max(1,uids.length-1)/10)*10]);
-        if(why.length){let now=why[0][1];const times=(m,t)=>{if(m!==1){const d=Math.round(now*(m-1)/10)*10;why.push([t,d]);now+=d}};if(q.c)times(q.x,`${CARDS[q.c][0]} x${q.x}`);if(double)times(2,"Opposite day x2");if(now>0&&meta.rule==="comeback"&&uids.length>1&&last.length<uids.length&&last.includes(u))times(2,"Comeback x2")}
+        if(why.length){let now=why[0][1];const times=(m,t)=>{if(m!==1){const d=Math.round(now*(m-1)/10)*10;why.push([t,d]);now+=d}};if(q.c&&(now>0||q.c!=="glitch"))times(q.x,`${CARDS[q.c][0]} x${q.x}`);if(double)times(2,"Opposite day x2");if(now>0&&meta.rule==="comeback"&&uids.length>1&&last.length<uids.length&&last.includes(u))times(2,"Comeback x2");spare(q,why)}
         const sat=!!w&&u!==w;if(!sat)run[u]=ok?run[u]+1:0;out[u]={ok,pts:why.reduce((s,x)=>s+x[1],0),run:run[u],why,t:got[u]?.t,answered:!!got[u],sat,secs:u===w?lot.secs:0,missed:u===w&&!hit,v}}
       for(const u of uids)sum[u]+=out[u].pts;return out}
     for(const u of uids){const a=got[u],ok=a?.o===q.a,near=!ok&&judge(q,a?.o)===.5,why=[];if(ok)run[u]++;else if(!near)run[u]=0;
@@ -150,7 +152,7 @@ export function scoreGame(meta,players,answers,lots){
         let now=why.reduce((s,x)=>s+x[1],0);const times=(m,t)=>{if(m!==1){const d=Math.round(now*(m-1)/10)*10;why.push([t,d]);now+=d}};
         if(q.c)times(q.x,`${CARDS[q.c][0]} x${q.x}`);if(double)times(2,"Opposite day x2");if(meta.rule==="comeback"&&uids.length>1&&last.length<uids.length&&last.includes(u))times(2,"Comeback x2")}
       else if(a&&meta.rule==="careful")why.push(["Wrong answer",-300]);
-      const pts=why.reduce((s,x)=>s+x[1],0);out[u]={ok,near,pts,run:run[u],why,t:a?.t,answered:!!a}}
+      spare(q,why);const pts=why.reduce((s,x)=>s+x[1],0);out[u]={ok,near,pts,run:run[u],why,t:a?.t,answered:!!a}}
     for(const u of uids)sum[u]+=out[u].pts;
     return out})}
 export function standings(meta,players,answers,lots){

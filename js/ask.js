@@ -19,7 +19,7 @@ export const look=q=>tone(LOOKS[q.c]||ASK[q.q][1]),cls=q=>`.ask.is-${ASK[q.q][2]
 export const times=(q,open)=>q.c&&h("div.q-times."+q.c+(open?".open":""),{role:"img","aria-label":`${CARDS[q.c][0]} song, ${q.c==="glitch"&&!open?"bonus unknown":"times "+q.x}`},h("b",{},q.c==="glitch"&&!open?"x?":"x"+q.x),h("span",{},CARDS[q.c][0]));
 export const shapes=q=>h("div.shapes",{"aria-hidden":"true","data-n":q?.n,style:`--t:${-(Date.now()%120000)}ms`},h("i"),h("i"),h("i"),h("i"));
 
-const SAY={gold:"This song is worth half as much again",prism:"This song is worth double",glitch:"Anything from minus the points to triple"};
+const SAY={gold:"This song is worth half as much again",prism:"This song is worth double",glitch:"Anything from nothing to triple. You can't lose points"};
 let heard="";
 // Between the last round and the countdown. Returns nothing once it's over.
 export function bonus(room,q,later){
