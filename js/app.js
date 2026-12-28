@@ -1,8 +1,9 @@
 import {DB,block,h,isOld,load,loadRest,pageColor} from "./core.js";
-import {homePage,statsPage,versusPage} from "./stats.js";
+import {fillTaste,homePage,statsPage,versusPage} from "./stats.js";
 import {openRoom,warm,watchGallery} from "./room.js";
 import {draftHome,draftRoom,galleryPage} from "./draft.js";
 import {enter,playedPage,seeGallery,watchBoard,whoPage} from "./solo.js";
+import {watchRatings} from "./taste.js";
 import {hush,songRoom,songsHome} from "./songs.js";
 import {isMuted,setMuted} from "./sound.js";
 import {animate,still} from "./motion.js";
@@ -41,7 +42,7 @@ async function route(){
   const tab={stats:"stats",versus:"versus",draft:"draft",daily:"draft",practice:"draft",gallery:"draft",songs:"songs"}[page];
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   scrollTo({top:0,behavior:"instant"});
-  if(page==="stats")return open(statsPage(arg));
+  if(page==="stats"){open(statsPage(arg));loadRest().then(()=>{if(my!==visit)return;fillTaste();return watchRatings(()=>my===visit&&fillTaste()).then(stop=>my===visit?leave=stop:stop())}).catch(()=>{});return}
   if(page==="versus")return open(versusPage());
   if(page==="draft"){const d=draftHome(goRoom),w=watchBoard(()=>my===visit&&d.fill(true));open(d.nodes);leave=w.stop;
     w.first.then(ok=>my===visit&&d.fill(ok));loadRest().then(()=>my===visit&&d.fill()).catch(()=>{});return}
@@ -50,7 +51,7 @@ async function route(){
   if(page==="songs"){warm();return open(songsHome(goRoom))}
   if(page==="gallery"){wait();try{const stop=await watchGallery(g=>my===visit&&(seeGallery(g),scene?show(galleryPage(g)):(scene="g",open(galleryPage(g)))));my===visit?leave=stop:stop()}catch{fail()}return}
   const draw=room=>{if(my!==visit)return;if(held){owed=()=>draw(room);return}const s=room.state;
-    if(!s?.meta)return show(block("yellow",h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{style:"margin-top:24px"},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Song rooms"))));
+    if(!s?.meta)return show(block("yellow",h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{style:"margin-top:24px"},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Songs quiz"))));
     const me=room.me();
     if(s.meta.next){if(document.querySelector(".showdown")){room.redraw=()=>draw(room);return} // let the ending play out first
       if(me)follow={list:me.list||"",name:me.name,knows:me.knows||""};return goRoom(s.meta.next)}

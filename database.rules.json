@@ -63,6 +63,12 @@
         }
       }
     },
+    "ratings": {
+      ".read": "auth != null",
+      "$who": {
+        "$song": { ".write": "auth != null && $who.matches(/^[A-Za-z0-9_-]{2,20}$/) && $song.matches(/^[da][0-9]{1,14}$/)", ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10" }
+      }
+    },
     "gallery": {
       ".read": "auth != null",
       "$id": { ".write": "auth != null && !data.exists() && newData.exists() && $id.endsWith(auth.uid)" }

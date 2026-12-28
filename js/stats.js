@@ -1,4 +1,5 @@
 import {DB,DONE,DROPPED,avg,block,cover,favorites,h,num,paint,person,pic,tone} from "./core.js";
+import {tasteBlock} from "./taste.js";
 import {count as countUp,recap,versusRecap} from "./recap.js";
 
 const AUDIENCE=new Set(["Shounen","Seinen","Shoujo","Josei","Kids","Award Winning"]);
@@ -56,10 +57,13 @@ export function homePage(){
   const pairs=DB.people.flatMap((p,i)=>DB.people.slice(i+1).map(q=>({p,q,n:versus(p,q).match}))).sort((a,b)=>b.n-a.n),top=pairs[0];
   return[h("section.duo",{style:`--n:${all.length}`},all.map(side),top&&h("a.badge",{href:"#versus"},all.length===2?`${top.n}% taste match`:`Closest match: ${top.p.user} and ${top.q.user}, ${top.n}%`)),
     h("section.block.reel",{...tone("cream"),"data-drift":"","aria-hidden":"true"},row(reel.slice(0,18)),row(reel.slice(18))),
-    h("section.doors",{},[["#draft","Anime draft","Build the perfect anime out of shows you've finished. Play the daily draft for a spot in the ranking, or bid against your friends.","yellow"],["#songs","Song rooms","Hear the clip, name the anime. Only songs from shows your group has finished.","green"],["#gallery","Gallery","Every anime your group has built.","pink"]]
+    h("section.doors",{},[["#draft","Anime draft","Build the perfect anime out of shows you've finished. Play the daily draft for a spot in the ranking, or bid against your friends.","yellow"],["#songs","Songs quiz","Know it from one second of the song? Beat your friends to it, then rate every song.","green"],["#gallery","Gallery","Every anime your group has built.","pink"]]
       .map(([href,t,d,c])=>h("a.block.door",{href,...tone(c)},h("h2",{"data-in":""},t),h("p",{},d)))),
     block("cream",h("h2.title",{"data-in":""},"Club awards"),h("div.g3",{},awards(all).map(a=>h("div.award",{style:paint(a.p.color),"data-in":"pop"},h("p",{},a.t),h("h3",{},a.p.user),h("p",{},a.say)))))];
 }
+// Needs the songs and ratings, which arrive a little later
+const tasteHere=user=>{const b=tasteBlock(user);b.id="taste";b.dataset.user=user;return b};
+export const fillTaste=()=>{const b=document.getElementById("taste");if(b)b.replaceWith(tasteHere(b.dataset.user))};
 export function statsPage(user){
   const p=person(user)||DB.people[0],s=profile(p),maxG=s.genres[0]?.n||1,other=p.color==="#ff4d5e"?"cobalt":"coral";
   const take=t=>h("div.fight",{"data-in":""},pic(t.a),h("div",{},h("h3",{},t.a.t),h("p.mute.small",{},`MyAnimeList says ${t.a.m.toFixed(1)}`)),h("b.solo",{},t.score));
@@ -71,6 +75,7 @@ export function statsPage(user){
       part("Most likely to be dropped",bars(s.drops.slice(0,8).map(g=>({...g,v:g.rate})),Math.max(...s.drops.map(g=>g.rate),.01),g=>Math.round(g.rate*100)+"%")))),
     block("green",h("div.g2.wide",{},part("Liked it more than everyone",s.takes.slice(0,5).map(take)),part("Liked it less than everyone",s.takes.slice(-5).reverse().map(take)))),
     block("pink",h("div.g2.wide",{},part("Favorite studios",bars(s.studios.slice(0,6).map(g=>({...g,v:g.avg})),10,g=>`${g.avg.toFixed(1)} from ${g.n}`)),part("By decade",bars(s.decades.slice(-6).map(g=>({...g,v:g.avg})),10,g=>`${g.avg.toFixed(1)} from ${g.n}`)))),
+    tasteHere(p.user),
     s.tens.length>0&&block(other,h("h2.title",{"data-in":""},"The 10s"),h("div.wall",{},s.tens.map(r=>cover(r.a)))),
     block("cream",h("p",{},"Seasons and films count separately, the way MyAnimeList lists them. Studios need at least 4 scored entries, decades at least 5, and dropped genres at least 3."))];
 }

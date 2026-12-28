@@ -1,0 +1,31 @@
+{
+"about": "What published lists and Claude say about songs. Edit freely, then run: python -X utf8 tools/song_facts.py. Songs are written as on MyAnimeList; songs we don't have are ignored.",
+"best": {
+ "SlashFilm": ["Battlecry","Guren no Yumiya","Idol","Silhouette","unravel","Gurenge","The Rumbling","KAIKAIKITAN","again","Zankoku na Tenshi no Thesis","We Are!","Cha-La Head-Cha-La","Tank!","Limit-Break x Survivor","Genkai Toppa x Survivor"],
+ "CBR": ["Battlecry","Bloody Stream","Uragiri no Yuuyake","Duvet","Lum no Love Song","Hohoemi no Bakudan","D-tecnolife","Re:Re:"],
+ "GameRant": ["THE HERO !! ~Okoreru Kobushi ni Hi wo Tsukero~","Bling-Bang-Bang-Born","Inferno","KICK BACK","Butter-Fly","Kaijuu","shareR","99.9","Zankyou Zanka","Go EXCEED!!"],
+ "RouteNote": ["Zankoku na Tenshi no Thesis","Idol","unravel","KICK BACK","Blue Bird","Gurenge","SPECIALZ","Tank!","again","We Are!","Silhouette","Cha-La Head-Cha-La","Guren no Yumiya","Shinzou wo Sasageyo!","KAIKAIKITAN","Otonoke","Bling-Bang-Bang-Born","Ao no Sumika","Butter-Fly","Moonlight Densetsu","crossing field","the WORLD","COLORS","Haruka Kanata","THE HERO !! ~Okoreru Kobushi ni Hi wo Tsukero~","departure!","Inferno","Touch Off","AIZO","Hikariare"],
+ "Japan's 2020 vote": ["Zankoku na Tenshi no Thesis","Gurenge","Butter-Fly","only my railgun","Guren no Yumiya","God knows...","Inferno","Moonlight Densetsu","Cha-La Head-Cha-La","Snow halation"],
+ "Anime! Anime! poll": ["This game","Guren no Yumiya","abnormalize","Tank!","Kyouran Hey Kids!!","Gekidou","*Asterisk","Goya no Machiawase","X-encounter","Golden Time Lover"]
+},
+"under": {"CBR": ["Welcome to Chaos","TOP","abnormalize","PAPERMOON","ambiguous","flashback","Deal with the devil","*Asterisk","R★O★C★K★S","Flyers"]},
+"better": {"Fiction Horizon": ["Bouken Desho Desho?","Goya no Machiawase","Kawaki wo Ameku","Kaen","Wild Side","Resonance","Flyers"]},
+"worst": {"Fiction Horizon": ["What's up, people?!"]},
+"won": ["History Maker","Peace Sign","KISS OF DEATH","99.9","Wild Side","Boku no Sensou","The Rumbling","Ao no Sumika","Otonoke","On the Way","You Only Live Once","Ishukan Communication","Akatsuki no Requiem","Chikatto Chika Chika♡","LOST IN PARADISE","Shirogane","Kigeki","Akari","request","I","Idol","IRIS OUT"],
+"nominated": ["99","Re:Re:","Here","Shadow and Truth","Shinzou wo Sasageyo!","The Other Side of the Wall","Deal with the devil","Fiction","Fighting Gold","Inferno","Kawaki wo Ameku","Kiss Me","MUKANJYO","Touch Off","DADDY! DADDY! DO! feat. Airi Suzuki","Easy Breezy","G.P.","KAIKAIKITAN","PHOENIX","Ai no Supreme!","Cry Baby","Kaibutsu","ODDTAXI","VIVID VICE","Chikichiki Banban","Mixed Nuts","Hadaka no Yuusha","This Fffire","Zankyou Zanka","innocent arrogance","KICK BACK","Song of the Dead","W●RK","Abyss","Bling-Bang-Bang-Born","Fatal","LEveL","HUGs","Mirage","ReawakeR (feat. Felix of Stray Kids)","THE REVO","ninelie","Pipo Password","Refrain Boy","STYX HELIX","behind","Hikari, Hikari","Kafune","Kirameku Hamabe","Step Up LOVE","Fly Me to the Star","Ref:rain","Spiky Seeds","Hold Me Now","Sayonara Gokko","Stand By Me","Torches","veil","D.D.D.D","The Great Pretender","last dance","Night Running","Infinity","Shougeki","Yasashii Suisei","Akuma no Ko","Heart wa Oteage","Koi no Yukue","Yofukashi no Uta","COLOR","Hawatari 2-oku Centi","Koi Kogare","Mephisto","Burning","Kamakura STYLE","Nobody","TAIDADA","Beautiful Colors","Doukashiteru","Kawaii Kaiwai","UN-APEX","My Nonfiction","Seishun Complex","Yuusha","In Bloom","JANE DOE","Watch Me!"],
+"namesakes": [["Again","Fruits Basket"],["Fiction","Smoking Behind"],["Haruka Kanata","Bleach"],["Koi no Yukue","Amagami"],["LEVEL","Genius Prince"]],
+"calls": [
+ ["Gurenge","Demon Slayer","overrated","Played everywhere for years, so many fans are tired of it"],
+ ["Homura","Demon Slayer","overrated","A record-breaking hit that fans often rank below the show's other songs"],
+ ["Bling-Bang-Bang-Born","Mashle","overrated","A dance trend made it huge, and plenty of people got sick of it"],
+ ["crossing field","Sword Art Online","overrated","Everyone knows it, and it gets called generic as often as it gets called a classic"],
+ ["Red Swan","Attack on Titan","overhated","Fans turned on it for not sounding like Attack on Titan, but it's a good song"],
+ ["Munou","Tokyo Ghoul","overhated","Its real crime was having to follow unravel"],
+ ["SPECIALZ","Jujutsu Kaisen","overhated","Mocked when it came out, then it grew on nearly everyone"],
+ ["Seijaku no Apostle","One-Punch Man","overhated","It paid for the second season's bad name"],
+ ["What's up, people?!","Death Note","overhated","On a list of the worst openings, yet listeners like it more than most"],
+ ["Kawaki wo Ameku","Domestic Girlfriend","better",""],
+ ["asphyxia","Tokyo Ghoul:re","better",""],
+ ["katharsis","Tokyo Ghoul:re","better",""]
+]
+}

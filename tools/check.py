@@ -226,12 +226,30 @@ def solo(r):  # the daily draft on two devices, practice in the middle of it, th
     me(b, "sgout"); b.go("draft"); b.js("await testReal(500)"); b.shot("draft-page"); err("b", b.js("return !!T.B(\"See today's results\")&&T.$$('.ranking .points').length===2"), "the draft page doesn't show the results")
     b.go("gallery"); err("b", b.js("return T.$$('#app .poster').length") >= 2, "daily builds are missing from the Gallery")
     r.info = f"{da['meta']['rule']}, " + ", ".join(f"{x['by']} {x['final']}" for x in out["rank"]["same"])
-def songs(r):
-    a, b = Tab(r, "a", DESK), Tab(r, "b", PHONE, block=("*deezer*",)); a.go("songs"); a.shot("home")  # b can't reach the clips and gets hints
-    a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); b.go("room-" + a.js("return location.hash.slice(6)"))
-    b.js("await T.tap('sgout')"); a.js("T.mode='normal'"); b.js("T.mode='normal'"); a.js("await T.tap('Start')")
-    r.watch([a, b], ("results",))
-    if b.js("return T.log.filter(x=>x==='answer').length") < 9: r.errors.append(("b", "couldn't answer the songs"))
+SONG_SET = "const e=T.$('#song-rule');e.value='%s';e.dispatchEvent(new Event('change'));await T.W(300)"
+def songs(r):  # three players, every kind of question, a house rule, clips that won't load for one, then rating
+    a, b, c = Tab(r, "a", DESK), Tab(r, "b", PHONE, block=("*deezer*", "*itunes*")), Tab(r, "c", PHONE); a.go("songs"); a.shot("home")
+    a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); code = a.js("return location.hash.slice(6)")
+    for t, who in ((b, "sgout"), (c, "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}')")
+    a.js("await T.tap('Party');T.$('.custom').open=true;await T.W(200)"); a.shot("settings"); a.js(SONG_SET % "loaded")
+    a.js("await T.tap('Start')"); [t.js("T.mode='normal'") for t in (a, b, c)]
+    r.watch([a, b, c], ("results",), limit=200)
+    for t in (a, b, c):
+        if t.js("return T.log.filter(x=>x==='answer').length") < 13: r.errors.append((t.seat, "couldn't answer the songs"))
+    b.js("T.mode='off';T.$('.rater button:nth-child(9)').click();await T.W(300)"); c.js("T.mode='off';await T.until(()=>/1 other has rated/.test(T.$('.rate-list').innerText));T.$('.rater button:nth-child(2)').click();await T.until(()=>/sgout 9/.test(T.$('.rate-row').innerText)&&/Splits the room/.test(T.$('.rate-row').innerText))")
+    for t in (a, b, c): t.js("T.$('.rate-list').scrollIntoView()"); t.shot("rating")
+    bad = a.js(ROOM + """const Q=await import('/js/quiz.js'),l=Q.standings(s.meta,s.players,s.answers),shown=[...document.querySelectorAll('.board b')].map(x=>+x.innerText.replace(/[^0-9-]/g,''));return l.map(x=>x.pts).join()===shown.join()?'':'board says '+shown+' but the answers give '+l.map(x=>x.pts)""")
+    if bad: r.errors.append(("a", bad))
+    c.go("stats-JomDom"); c.js("await T.until(()=>/1 rated so far/.test(T.$('#taste')?.innerText||''))")
+def songsolo(r):  # alone with the wheel, one song at a time, and someone leaving mid-game
+    a = Tab(r, "a", PHONE); a.go("songs"); a.js("await T.tap('Play alone');await T.tap('sgout');await T.tap('Quick play');T.$('.custom').open=true;await T.W(200)"); a.shot("settings"); a.js(SONG_SET % "wheel" + ";await T.tap('Start');T.mode='normal'")
+    r.watch([a], ("results",))
+def songleave(r):  # the host leaves and the other player carries on
+    a, b = Tab(r, "a", DESK), Tab(r, "b", PHONE); a.go("songs"); a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); b.go("room-" + a.js("return location.hash.slice(6)")); b.js("await T.tap('JomDom')")
+    a.js("await T.tap('Quick play');await T.tap('Start');T.mode='normal'"); b.js("T.mode='normal';await T.until(()=>T.log.filter(x=>x==='answer').length>=3,60000)"); a.go("stats"); r.watch([b], ("results",))
+def quiz(r):  # the rules, in thousands of games: one right answer, no repeats, settings respected, fair cards and rules
+    t = Tab(r); t.go("songs"); out = t.js((ROOT / "tools/test/quiz.js").read_text("utf-8"), timeout=120); r.info = out["info"]
+    for e in out["bad"]: r.errors.append(("", e))
 def pages(r):
     for seat, size, calm in (("a", DESK, False), ("b", PHONE, False), ("c", DESK, True)):
         t = Tab(r, seat, size, calm, speed=1)
@@ -329,7 +347,7 @@ def sums(r):  # points shown have to add up, labels have to follow the ratings, 
     if not 40 <= g["wins"] <= 58: r.errors.append(("", f"going for glitched cards wins {g['wins']}%"))
     r.info = f"{s['cards']} cards add up, {s['neg']} below zero; {l['by']}; going for glitched cards wins {g['wins']}% ({g['took']} against {g['avoided']} a game)"
 
-ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
+ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "quiz": quiz, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):

@@ -16,7 +16,7 @@ Plain HTML, CSS and JavaScript.
 1. Ask them first: their scores and drops become public here.
 2. Add their username and a color to `friends.json`. `style` is the seal on their signature cards, drawn in `style.css`: `ink` is a flame, `stage` a star, `crystal` a gem. Without one there is only the frame in their color.
 3. Run `python tools/update.py` (about 2 minutes), then `python -X utf8 tools/reviews.py` (about 6 minutes the first time).
-4. For songs, add openings and endings to `tools/extra_songs.json` and run `python -X utf8 tools/songs.py extra`. Each one is kept only if Wikipedia and Deezer agree with it.
+4. For songs, run `python -X utf8 tools/songs.py`, then `python -X utf8 tools/song_facts.py`. The first looks up only songs that are new (Deezer, then Apple's Japanese store, guess rates, YouTube) and keeps them in `tools/song_data.json`. The second works out difficulty and labels without the internet, so run it again after editing `tools/song_notes.json`.
 5. Publish as above.
 
 ## Online rooms (Firebase)
@@ -77,3 +77,12 @@ Genre scores come from `tools/genres.txt`: one line per show, with a letter for 
 - `js/motion.js` adds scroll effects through `data-in` and `data-count`. Pages show everything without it, and it stays off when someone prefers reduced motion.
 - `js/sound.js` plays the sound effects from `audio/sounds.mp3`. They never play over a song clip.
 - `python -X utf8 tools/sounds.py <folder>` builds that file. Cards, chips and knocks are recordings from [Kenney's](https://kenney.nl/assets/category:Audio) Casino Audio, Impact Sounds and Interface Sounds (public domain, CC0). The chimes, bells and booms are made by the script.
+
+## Songs quiz
+
+`js/quiz.js` holds the rules, `js/songs.js` the screens and `js/taste.js` the ratings. The host decides every round once (`buildRounds`), and points are worked out from the answers alone (`scoreGame`), so all screens agree.
+
+- **Difficulty** is how well known a song is (`ease`, 0 to 100): mostly its guess rate in Anime Music Quiz, then YouTube views, Deezer rank and the show's popularity. The tiers split the list 27, 30, 25 and 18 percent, from easy to brutal.
+- **Labels** judge the song apart from its show. The rules are in `tools/song_facts.py`; published lists, awards and hand-made calls are in `tools/song_notes.json`. Songs without enough evidence get none.
+- **Ratings** are saved under `ratings/<player>/<song>`. That needs the `ratings` part of `database.rules.json` to be published. Until then they wait in the player's own browser and are sent later.
+- Songs are `d` plus a Deezer id or `a` plus an Apple id. Changing one loses its ratings.

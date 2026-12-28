@@ -1,9 +1,12 @@
-"""Build data/songs.json: openings and endings of completed shows, matched to original recordings on Deezer.
+"""Collect the openings and endings of every show the group has finished, and where to hear each one.
 
-Run after update.py:  python tools/songs.py
-Credits come from MyAnimeList's show pages (cached in tools/.cache). Only a Deezer track id is stored; the site asks for a fresh preview link when it plays.
+Run after update.py:  python -X utf8 tools/songs.py     then:  python -X utf8 tools/song_facts.py
+Everything found is kept in tools/song_data.json, so a second run only looks up songs that are new. It saves as it goes: stop it any time.
+  credits        MyAnimeList's show pages (cached in tools/.cache)
+  where to hear  Deezer, then Apple's Japanese store. Only ids are kept; the site asks for a fresh 30-second preview when it plays.
+  how known      guess rates from anisongdb.com, YouTube views and likes, Deezer's rank
 """
-import difflib, html, json, re, subprocess, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import difflib, gzip, html, json, re, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from update import HEADERS, ROOT, fetch
 
@@ -52,18 +55,17 @@ def credits(mal):
     if file.exists():
         rows = json.loads(file.read_text("utf-8"))
     else:
-        page = page_text(f"https://myanimelist.net/anime/{mal}/x")
+        page = re.sub(r"<script.*?</script>", " ", page_text(f"https://myanimelist.net/anime/{mal}/x"), flags=re.S)  # newer pages have scripts in the list
+        end = page.find("js-theme-songs ending")
         rows = []
-        for kind, cls in (("OP", "opnening"), ("ED", "ending")):
-            block = re.search(r"js-theme-songs " + cls + r'"(.*?)(?:<div class="di-tc|js-theme-songs|<h2>|$)', page, re.S)
-            for td in re.findall(r'<td width="84%">(.*?)</td>', block[1] if block else "", re.S):
-                text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", td))).strip()
-                if " by " in text:
-                    rows.append([kind, text])
+        for m in re.finditer(r'<td width="84%">(.*?)</td>', page, re.S):
+            text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", m[1])).replace("\xa0", " ")).strip()
+            if " by " in text:
+                rows.append(["ED" if -1 < end < m.start() else "OP", text])
         file.write_text(json.dumps(rows, ensure_ascii=False), "utf-8")
-        time.sleep(.6)
+        time.sleep(1.2)
     for kind, text in rows:
-        m = re.match(r'(?:#?\w+: ?)?"(.+)" ?by (.+)$', text)
+        m = re.match(r'(?:#?\w+: ?)?["“](.+)["”] ?by (.+)$', text)
         if not m:
             continue
         title, artist = m[1], re.sub(r" ?\((eps?|TV|episodes?)\b.*$", "", m[2], flags=re.I)
@@ -83,24 +85,88 @@ def page_text(url):
             time.sleep(6 * (attempt + 1))
 
 
-def match(s):
-    names = [n for n in (s["by"], re.split(r" feat\.? | ft\.? | x | & |, | with ", s["by"])[0], s["bj"]) if n]
-    titles = [t for t in (s["n"], s["nj"]) if t]
-    for q in dict.fromkeys(f"{t} {n}" for t in titles for n in names[1:]):
-        best = None
-        for d in deezer(q):
-            if not d.get("preview") or not same_artist(d["artist"]["name"], names):
-                continue
-            if norm(d["title"]) in WRONG:
-                continue
-            if BAD.search(d["title"]) and not BAD.search(s["n"]):
-                continue
-            score = max(like(d["title"], t) for t in titles)
-            if score >= .8 and (best is None or score > best[0] + .01):
-                best = (score, d)
-        if best:
-            return {k: s[k] for k in ("id", "k", "n", "by", "lv")} | {"dz": best[1]["id"], "as": f'{best[1]["title"]} / {best[1]["artist"]["name"]}'}
-    return None
+def names_of(s):
+    voices = re.findall(r"\((?:CV: ?)?([A-Z][\w-]+ [A-Z][\w-]+)\)", s["by"])
+    return [n for n in (s["by"], re.split(r" feat\.? | ft\.? | x | & |, | with | a\.k\.a ", s["by"])[0], s["bj"]) if n] + voices
+
+
+def closest(found, s, title, artist):
+    """The search result that has the right title and artist, and isn't a cover, live or remixed version."""
+    names, titles, best = names_of(s), [t for t in (s["n"], s["nj"]) if t], None
+    for d in found:
+        if not same_artist(artist(d), names) or norm(title(d)) in WRONG or (BAD.search(title(d)) and not BAD.search(s["n"])):
+            continue
+        score = max(like(title(d), t) for t in titles)
+        if score >= .8 and (best is None or score > best[0] + .01):
+            best = (score, d)
+    return best and best[1]
+
+
+def on_deezer(s):
+    for q in dict.fromkeys(f"{t} {n}" for t in (s["n"], s["nj"]) if t for n in names_of(s)[1:3]):
+        d = closest([d for d in deezer(q) if d.get("preview")], s, lambda d: d["title"], lambda d: d["artist"]["name"])
+        if d:
+            return {"dz": d["id"], "rank": d.get("rank"), "as": f'{d["title"]} / {d["artist"]["name"]}'}
+
+
+def on_apple(s, show):
+    """Apple allows about 20 searches a minute."""
+    for q in dict.fromkeys((f"{s['nj'] or s['n']} {s['bj'] or names_of(s)[1]}", f"{s['n']} {show.split(':')[0]}")):
+        time.sleep(2.8)
+        found = fetch("https://itunes.apple.com/search?" + urllib.parse.urlencode({"term": q, "country": "jp", "entity": "song", "limit": 25}))["results"]
+        d = closest([d for d in found if d.get("previewUrl")], s, lambda d: d["trackName"], lambda d: d["artistName"])
+        if d:
+            return {"ap": d["trackId"], "as": f'{d["trackName"]} / {d["artistName"]}'}
+
+
+def guess_rates(songs, anime):
+    """How often players of Anime Music Quiz name each song. Only the numbers are used."""
+    ids, rows, by = sorted({s["id"] for s in songs}), [], {}
+    for i in range(0, len(ids), 60):
+        body = json.dumps({"mal_ids": ids[i:i + 60], "ignore_duplicate": False, "opening_filter": True, "ending_filter": True, "insert_filter": False}).encode()
+        with urllib.request.urlopen(urllib.request.Request("https://anisongdb.com/api/mal_ids_request", body, {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"}), timeout=40) as r:
+            rows += json.loads(r.read())
+        time.sleep(1.5)
+    for d in rows:
+        mal = d["linked_ids"]["myanimelist"]
+        for k in (("show", mal), ("all", anime.get(str(mal), {}).get("f"))):
+            by.setdefault(k, []).append(d)
+    for s in songs:
+        for pool in (by.get(("show", s["id"]), []), by.get(("all", anime[str(s["id"])]["f"]), [])):
+            best = max(pool, key=lambda d: (like(d["songName"], s["n"]), d["songDifficulty"] or 0), default=None)
+            alone = best and sum(same_artist(d["songArtist"], [s["by"]]) for d in pool) == 1 and same_artist(best["songArtist"], [s["by"]])
+            if best and like(best["songName"], s["n"]) >= (.4 if alone else .75):
+                s["rate"] = best["songDifficulty"]
+                break
+
+
+NOT_IT = re.compile(r"cover|reaction|nightcore|1 hour|10 hours|piano|guitar|tutorial|remix|弾いてみた|歌ってみた|ピアノ|slowed", re.I)
+
+
+def youtube(s):
+    """Views and likes of the most watched video that names the song."""
+    def get(url):
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en", "Accept-Encoding": "gzip"}), timeout=25) as r:
+            raw = r.read()
+            return (gzip.decompress(raw) if r.headers.get("Content-Encoding") == "gzip" else raw).decode("utf-8", "replace")
+    number, found = lambda t: int(re.sub(r"\D", "", t) or 0), []
+
+    def walk(o):
+        v = o.get("videoRenderer") if isinstance(o, dict) else None
+        if v and "viewCountText" in v:
+            found.append((number(v["viewCountText"].get("simpleText", "")), v["videoId"], "".join(t["text"] for t in v["title"]["runs"])))
+        for x in o.values() if isinstance(o, dict) else o if isinstance(o, list) else ():
+            walk(x)
+    page = get("https://www.youtube.com/results?search_query=" + urllib.parse.quote(f"{s['nj'] or s['n']} {s['bj'] or s['by'][:50]}"))
+    data = re.search(r"var ytInitialData = (\{.*?\});</script>", page, re.S)
+    walk(json.loads(data[1]) if data else {})
+    keys = [k for t in (s["n"], s["nj"]) if len(k := norm(t)) > 1]
+    good = [v for v in found[:14] if any(k in norm(re.sub(r"[()\[\]]| - ", "", v[2])) for k in keys) and not NOT_IT.search(v[2])]
+    if not good:
+        return {"views": 0}
+    views, video, _ = max(good)
+    likes = re.search(r"like this video along with ([\d,]+)", get("https://www.youtube.com/watch?v=" + video)) if views >= 3e5 else None
+    return {"views": views} | ({"likes": number(likes[1])} if likes else {})
 
 
 def tidy(by):
@@ -114,65 +180,48 @@ def tidy(by):
     return by.strip()
 
 
-def wiki_agrees(title, show):
-    """True when an English Wikipedia page that mentions the show also mentions the song."""
-    q = urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": f'"{title}" "{show}"', "srlimit": 3, "format": "json"})
-    # curl, because some Windows Python installs hold an expired certificate for Wikipedia
-    for wait in (5, 40):
-        time.sleep(wait)
-        out = subprocess.run(["curl", "-sS", "-m", "20", "-A", "anime-club-song-check", "https://en.wikipedia.org/w/api.php?" + q], capture_output=True).stdout
-        if out.startswith(b"{"):
-            return bool(json.loads(out)["query"]["search"])
-    raise ConnectionError("Wikipedia isn't answering. What was found so far is saved; run this again later.")
-
-
-def extra():
-    """Add tools/extra_songs.json to the songs already saved, without reading any show pages. Each needs Wikipedia and Deezer to agree."""
-    anime = json.loads((ROOT / "data/anime.json").read_text("utf-8"))
-    songs = json.loads((ROOT / "data/songs.json").read_text("utf-8"))
-    have = {(anime[str(s["id"])]["f"], norm(s["n"])) for s in songs}
-    try:
-        for mal, kind, title, artist in json.loads((ROOT / "tools/extra_songs.json").read_text("utf-8")):
-            a = anime.get(str(mal))
-            if not a or (a["f"], norm(title)) in have:
-                continue
-            name = re.split(r":| Season| the Movie", a["t"])[0]
-            level = min(3, (1 if a["p"] > 900_000 else 2 if a["p"] > 300_000 else 3) + (kind == "ED"))
-            hit = wiki_agrees(title, name) and match({"id": mal, "k": kind, "n": title, "nj": "", "by": artist, "bj": "", "lv": level})
-            print("added " if hit else "SKIP  ", name, "|", title, "|", hit and hit["as"], flush=True)
-            if hit:
-                songs.append(hit)
-    except ConnectionError as e:
-        print(e)
-    songs.sort(key=lambda s: s["id"])
-    (ROOT / "data/songs.json").write_text("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in songs) + "\n]\n", "utf-8")
-    print(len(songs), "songs")
-
-
 def main():
     anime = json.loads((ROOT / "data/anime.json").read_text("utf-8"))
     people = json.loads((ROOT / "data/people.json").read_text("utf-8"))["people"]
-    ids = sorted({str(r[0]) for p in people for r in p["list"] if r[1] == 2 and "x" not in anime[str(r[0])]}, key=int)
-    songs, seen = [], set()
-    for n, mal in enumerate(ids):
-        count = {"OP": 0, "ED": 0}
+    file = ROOT / "tools/song_data.json"
+    songs = json.loads(file.read_text("utf-8")) if file.exists() else []
+    save = lambda: file.write_text("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in songs) + "\n]\n", "utf-8")
+    key = lambda mal, title: (anime[str(mal)]["f"], norm(title) or title)
+    have = {key(s["id"], s["n"]) for s in songs}
+    for mal in sorted({r[0] for p in people for r in p["list"] if r[1] == 2 and "x" not in anime[str(r[0])]}):
         for kind, title, title_ja, artist, artist_ja in credits(mal):
-            key = (anime[mal]["f"], norm(title) or title)
-            if key in seen or count[kind] >= (4 if kind == "OP" else 2):
-                continue
-            seen.add(key); count[kind] += 1
-            fame = anime[mal]["p"]
-            level = (1 if fame > 900_000 else 2 if fame > 300_000 else 3) + (kind == "ED")
-            songs.append({"id": int(mal), "k": kind, "n": title, "nj": title_ja, "by": artist, "bj": artist_ja, "lv": min(level, 3)})
-        if n % 50 == 49:
-            print(f"credits {n + 1}/{len(ids)}", flush=True)
-    print(len(songs), "songs from", len({s["id"] for s in songs}), "shows", flush=True)
-    with ThreadPoolExecutor(6) as pool:
-        done = [{**s, "by": tidy(s["by"])} for s in pool.map(match, songs) if s]
-    (ROOT / "data/songs.json").write_text("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in done) + "\n]\n", "utf-8")
-    print(len(done), "matched on Deezer,", len({anime[str(s['id'])]['f'] for s in done}), "franchises, levels", [sum(s["lv"] == n for s in done) for n in (1, 2, 3)])
+            if key(mal, title) not in have:
+                have.add(key(mal, title))
+                songs.append({"id": mal, "k": kind, "n": title, "nj": title_ja, "by": artist, "bj": artist_ja})
+    save()
+    print(len(songs), "songs credited", flush=True)
+
+    def each(name, todo, look, workers):
+        """Look something up for every song that doesn't have it yet. A song that failed is tried again next time."""
+        failed = []
+
+        def one(s):
+            try:
+                s.update(look(s) or {})
+                s.setdefault("tried", []).append(name)
+            except Exception as e:
+                failed.append(repr(e)[:80])
+        for i in range(0, len(todo), 60):
+            with ThreadPoolExecutor(workers) as pool:
+                list(pool.map(one, todo[i:i + 60]))
+            save()
+        print(f"{name}: {len(todo)} looked up, {len(failed)} failed {failed[:2]}", flush=True)
+    new = lambda name: [s for s in songs if name not in s.get("tried", [])]
+    each("deezer", [s for s in new("deezer") if not s.get("dz")], on_deezer, 6)
+    each("apple", [s for s in new("apple") if not s.get("dz") and not s.get("ap")], lambda s: on_apple(s, anime[str(s["id"])]["t"]), 1)
+    each("youtube", new("youtube"), youtube, 3)
+    if any("rate" not in s and "rates" not in s.get("tried", []) for s in songs):
+        guess_rates(songs, anime)
+        for s in songs:
+            s["tried"] = sorted({*s.get("tried", []), "rates"})
+    save()
+    print(sum(1 for s in songs if s.get("dz") or s.get("ap")), "can be played")
 
 
 if __name__ == "__main__":
-    import sys
-    extra() if sys.argv[1:] == ["extra"] else main()
+    main()
