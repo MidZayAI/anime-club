@@ -9,11 +9,12 @@ export const WHO={all:"Everyone has seen it",half:"At least half have",any:"Anyo
 export const KINDS={anime:"Name the anime",name:"Name the song or artist",who:"Whose show is it?"};
 export const CLIPS=[1,3,5,10],TIMES=[10,15,30],ROUNDS=[5,10,15,20];
 const LADDER=[1,3,5,10,20];
-export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:["anime","name","who"],cards:true,rule:"none",mode:""};
+export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:["anime","name","who"],cards:true,rule:"none",mode:"",each:4};
 // Online rooms drop empty lists and turn some into objects
 export const cfgOf=meta=>{const c={...BASE,...meta.cfg};for(const k of["tiers","genres","labels","kinds"])c[k]=list(meta.cfg?.[k]??BASE[k]);return c};
 export const PRESETS={quick:["Quick play","Songs most of you should know.",{}],party:["Party","15 songs, every special card and a house rule.",{tiers:[1,2,3],rounds:15,rule:"wheel"}],
   bid:["Bid on seconds","Bid down how little you need to hear. The lowest bid has to name it.",{mode:"bid",kinds:["anime","name"],tiers:[1,2,3]}],
+  mix:["Playlist draft","Bid $100 on songs you hear but can't see. The room votes for the best playlist.",{mode:"mix",tiers:[1,2,3],who:"any"}],
   deep:["Deep cuts","Hard songs and long clips.",{tiers:[3,4],clip:10,who:"any"}],bangers:["Only bangers","Iconic, award-winning and underrated.",{tiers:[1,2,3,4],labels:["iconic","critics","better","under"],who:"any"}],
   hate:["Songs you hate","Bad reputations, and shows one of you gave 4 or less.",{tiers:[1,2,3,4],labels:["overrated","overhated","hated",GRUDGE],who:"any"}]};
 // name, what it does, needs friends
@@ -44,7 +45,7 @@ const twin=s=>flat(s.n)+"|"+flat(s.by).slice(0,8);
 const knownBy=p=>{const s=new Set(p.list?(person(p.list)?.rows||[]).filter(r=>r.status===DONE).map(r=>r.a.f):String(p.knows||"").split(",").filter(Boolean).map(Number));return s.size?s:null};
 const memo=new WeakMap(),know=players=>memo.get(players)??memo.set(players,players.map(knownBy).filter(Boolean)).get(players);
 const lists=players=>[...new Set(players.map(p=>p.list).filter(Boolean))];
-const hatedBy=(players,id)=>lists(players).filter(u=>{const r=ratingOf(u,id);return r&&r<=4});
+export const hatedBy=(players,id)=>lists(players).filter(u=>{const r=ratingOf(u,id);return r&&r<=4});
 export const tenOf=(players,id)=>lists(players).filter(u=>ratingOf(u,id)===10);
 
 export function poolOf(players,cfg,rule){
@@ -53,7 +54,7 @@ export function poolOf(players,cfg,rule){
   return DB.songs.filter(s=>{const a=DB.anime[s.id];return cfg.tiers.includes(s.lv)&&(!sets.length||n(a.f)>=need)&&(!cfg.from||a.y>=cfg.from)&&(!cfg.to||a.y<=cfg.to)&&(!cfg.genres.length||a.g.some(g=>cfg.genres.includes(g)))&&(rule!=="throwback"||a.y<2010)&&label(s)})}
 export const showsIn=pool=>new Set(pool.map(fam)).size;
 // Rules that can work with these players and settings
-export const rulesFor=(players,cfg)=>Object.keys(RULES).filter(k=>(cfg.mode!=="bid"||BID_RULES.includes(k))&&(k!=="comeback"||players.length>1)&&(k!=="throwback"||showsIn(poolOf(players,cfg,k))>=cfg.rounds)&&(k!=="opposite"||showsIn(poolOf(players,cfg).filter(s=>hatedBy(players,s.id).length))>=3)&&(k!=="blink"||cfg.clip>1));
+export const rulesFor=(players,cfg)=>Object.keys(RULES).filter(k=>cfg.mode!=="mix"&&(cfg.mode!=="bid"||BID_RULES.includes(k))&&(k!=="comeback"||players.length>1)&&(k!=="throwback"||showsIn(poolOf(players,cfg,k))>=cfg.rounds)&&(k!=="opposite"||showsIn(poolOf(players,cfg).filter(s=>hatedBy(players,s.id).length))>=3)&&(k!=="blink"||cfg.clip>1));
 
 // ---- what a song can be asked about
 const scored=id=>DB.people.map(p=>[p.user,ratingOf(p.user,id)||0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);

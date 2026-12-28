@@ -2,7 +2,9 @@
 import {DB,block,h,num,paint,person,store,tone,pic} from "./core.js";
 import {createRoom,invite,joinForm,seatColor} from "./room.js";
 import {list,ratingOf} from "./market.js";
-import {quietWhen,sfx} from "./sound.js";
+import {sfx} from "./sound.js";
+import {audio,cue,hush,link,play,playing,relock,unlock} from "./clips.js";
+import {playlistRoom,startPlaylist} from "./playlist.js";
 import {calm,confetti} from "./motion.js";
 import {cosmos} from "./stage.js";
 import {BASE,BID,CARDS,CLIPS,FILTERS,GRUDGE,KINDS,LABELS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,clipSteps,fam,limitOf,lotOf,moments,poolOf,rulesFor,scoreGame,showsIn,sid,songOf,standings,tenOf,title,worth} from "./quiz.js";
@@ -10,62 +12,50 @@ import {copyShare,dayPanel,ranking,resultOf,saveDay,shareText} from "./songday.j
 import {groupLabel,rate,rater,ratings,watchRatings} from "./taste.js";
 
 const LEAD=4,WHEEL=6.5; // seconds: countdown before a clip, and the house rule wheel before the first one
-// ---- audio: one player, unlocked by a tap. Links to clips run out after a while, so each song gets a fresh one from Deezer or Apple.
-const audio=new Audio();audio.preload="auto";let stopAt=null,unlocked=false;
-quietWhen(()=>stopAt!=null&&!audio.paused); // no sound effects over a clip
-for(const e of ["playing","pause","ended"])audio.addEventListener(e,()=>document.querySelector(".card")?.classList.toggle("live",stopAt!=null&&!audio.paused));
-audio.addEventListener("timeupdate",()=>{if(stopAt!=null&&audio.currentTime>=stopAt)audio.pause()});
-const SILENCE="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
-export function unlock(){if(unlocked)return;unlocked=true;audio.src=SILENCE;audio.play().catch(()=>{})}
-const links=new Map();
-function link(id){const old=links.get(id);if(old&&Date.now()-old.t<6e5)return old.p;
-  const deezer=id[0]==="d",n=id.slice(1),p=new Promise((ok,no)=>{const cb="clip"+n+Math.random().toString(36).slice(2,7),s=document.createElement("script"),end=()=>{clearTimeout(t);delete window[cb];s.remove()},t=setTimeout(()=>{end();window[cb]=()=>{};no(Error("slow"))},9000);
-    window[cb]=d=>{end();const u=deezer?d.preview:d.results?.[0]?.previewUrl;u?ok(u):no(Error("no preview"))};s.onerror=()=>{end();no(Error("blocked"))};s.src=deezer?`https://api.deezer.com/track/${n}?output=jsonp&callback=${cb}`:`https://itunes.apple.com/lookup?id=${n}&country=jp&callback=${cb}`;document.head.append(s)});
-  links.set(id,{t:Date.now(),p});p.catch(()=>links.delete(id));return p}
-async function cue(id){const url=await link(id);if(audio.src!==url){audio.src=url;audio.load()}}
-async function play(id,secs){await cue(id);stopAt=secs;audio.currentTime=0;await audio.play()}
-export function hush(){audio.pause();stopAt=null}
 const youtube=s=>h("a",{href:"https://www.youtube.com/results?search_query="+encodeURIComponent(`${s.n} ${s.by}`),target:"_blank",rel:"noopener"},"YouTube");
 const ruleOn=m=>RULES[m.rule]?m.rule:"";
 
 export function songsHome(go){
   const err=h("p.err",{role:"alert"}),code=h("input",{id:"song-code",maxlength:4,class:"letters",placeholder:"ABCD",autocomplete:"off"});
-  const make=solo=>{unlock();createRoom("songs",{cfg:store.get("club-songs-cfg",BASE)},solo).then(go,()=>err.textContent="Couldn't make a room. Check your connection.")};
+  const make=(solo,cfg)=>{unlock();const old=store.get("club-songs-cfg",BASE);createRoom("songs",{cfg:cfg||(solo&&old.mode?BASE:old)},solo).then(go,()=>err.textContent="Couldn't make a room. Check your connection.")};
   if(!DB.songs.length)return{fill(){},nodes:[block("green",h("h1",{},"Songs quiz"),h("p.lead",{},"No songs loaded yet. Run tools/songs.py to build the list."))]};
   const step=(t,d)=>h("div.card-l",{"data-in":"pop"},h("h2",{},t),h("p",{},d));
   const day=dayPanel();
   return{fill:day.fill,nodes:[block("green",h("div.stack.center",{},h("h1",{"data-in":""},"Songs quiz"),h("p.lead",{},`Everyone hears the same clip. Be the first to know it. ${num(DB.songs.length)} songs from shows your group has finished.`),
       h("div.row",{style:"margin-top:12px"},h("button.go",{onclick:()=>make(false)},"Start a room"),h("button.go",{onclick:()=>make(true)},"Play alone")),
       h("form.row",{onsubmit:e=>{e.preventDefault();const c=code.value.trim().toUpperCase();unlock();/^[A-Z]{4}$/.test(c)?go(c):err.textContent="Room codes are 4 letters."}},h("label",{for:"song-code"},"Have a code?"),code,h("button",{},"Join")),err)),
-    day.node,block("pink",h("div.g3",{},step("Three kinds of questions","Name the anime, name the song or its artist, or say which of you rated the show highest."),step("Steal their favorites","Beat someone to a song from their own 10/10 show and take 200 extra points."),step("Rate every song","Give each song a 1 to 10 at the end. Your taste builds up on your Stats page."))),
+    day.node,block("#14121f",h("div.g2.wide.mix-ad",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Blind playlist draft"),h("p.lead",{},"You hear a song but don't see its name. Win it with your $100, and it opens up in front of everyone."),h("p",{},"Your playlist is as long as the songs you win. At the end, the room votes in secret for the best one."),h("div.row",{},h("button.go",{onclick:()=>make(false,{...BASE,...PRESETS.mix[2]})},"Start a playlist draft"))),h("div.mix-disc",{"aria-hidden":"true"},h("i"),h("b",{},"?")))),
+    block("pink",h("div.g3",{},step("Three kinds of questions","Name the anime, name the song or its artist, or say which of you rated the show highest."),step("Steal their favorites","Beat someone to a song from their own 10/10 show and take 200 extra points."),step("Rate every song","Give each song a 1 to 10 at the end. Your taste builds up on your Stats page."))),
     block("cream",h("p",{},"Clips are 30-second previews from Deezer and Apple Music. They pick the part of the song, so you may get the chorus rather than the start."))]};
 }
 
+export {hush};
 const ui={};
 // ---- settings
 const YEARS=[1980,1990,2000,2005,2010,2015,2020,2024];
 const GENRE_LIST=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mystery","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Suspense","Ecchi"];
-const sentence=(c,rule)=>[c.mode==="bid"&&"Bid on seconds",c.tiers.map(t=>TIERS[t]).join(", "),`${c.rounds} songs`,c.mode!=="bid"&&`${c.clip}-second clips`,c.mode!=="bid"&&`${c.time} seconds to answer`,c.labels.length&&c.labels.map(l=>FILTERS[l]).join(", "),c.genres.length&&c.genres.join(", "),(c.from||c.to)&&`${c.from||"any year"} to ${c.to||"now"}`,rule==="wheel"?"a random house rule":RULES[rule]&&RULES[rule][0]].filter(Boolean).join(" · ");
+const sentence=(c,rule)=>[c.mode==="bid"&&"Bid on seconds",c.mode==="mix"&&`Playlist draft, ${c.each} songs for each player`,c.tiers.map(t=>TIERS[t]).join(", "),c.mode!=="mix"&&`${c.rounds} songs`,!c.mode&&`${c.clip}-second clips`,!c.mode&&`${c.time} seconds to answer`,c.labels.length&&c.labels.map(l=>FILTERS[l]).join(", "),c.genres.length&&c.genres.join(", "),(c.from||c.to)&&`${c.from||"any year"} to ${c.to||"now"}`,rule==="wheel"?"a random house rule":RULES[rule]&&RULES[rule][0]].filter(Boolean).join(" · ");
 function settings(room,players){
   const cfg=cfgOf(room.state.meta),save=x=>{const next={...cfg,...x};store.set("club-songs-cfg",next);room.put({"meta/cfg":next})},flip=(l,x)=>l.includes(x)?l.filter(y=>y!==x):[...l,x],same=p=>JSON.stringify({...BASE,...p})===JSON.stringify(Object.fromEntries(Object.keys(BASE).map(k=>[k,cfg[k]])));
   const chips=(name,all,on,pick)=>h("div.set",{},h("h3",{},name),h("div.chips-set",{role:"group","aria-label":name},all.map(([k,t])=>h("button",{"aria-pressed":String(on(k)),onclick:()=>pick(k)},t)))),pickOne=(k,all)=>[all,x=>cfg[k]===x,x=>save({[k]:x})];
   const year=(k,t)=>h("label",{},t,h("select",{id:"year-"+k,onchange:e=>save({[k]:+e.target.value})},h("option",{value:0},k==="from"?"Any":"Now"),YEARS.map(y=>h("option",{value:y,selected:cfg[k]===y},y))));
-  const bid=cfg.mode==="bid",alone=bid&&players.length<2,rulesHere=[...rulesFor(players,cfg)];
+  const mix=cfg.mode==="mix",bid=!!cfg.mode,alone=bid&&players.length<2,need=mix?cfg.each*players.length+players.length:cfg.rounds,rulesHere=[...rulesFor(players,cfg)];
   const d=h("details.custom",{open:!!ui.custom,ontoggle:e=>ui.custom=e.target.open},h("summary",{},"Customize"),h("div.sets",{},
     chips("How hard to recognize",[1,2,3,4].map(k=>[k,TIERS[k]]),k=>cfg.tiers.includes(k),k=>{const t=flip(cfg.tiers,k).sort();t.length&&save({tiers:t})}),
     !room.solo&&chips("Who has seen the show",Object.entries(WHO),...pickOne("who").slice(1)),
     chips("Only songs that are",Object.entries(FILTERS).filter(([k])=>k===GRUDGE||DB.songs.some(s=>s.lb?.includes(k))),k=>cfg.labels.includes(k),k=>save({labels:flip(cfg.labels,k)})),
     chips("Only from these genres",GENRE_LIST.map(g=>[g,g]),k=>cfg.genres.includes(k),k=>save({genres:flip(cfg.genres,k)})),
     h("div.set",{},h("h3",{},"Years"),h("div.row",{},year("from","From"),year("to","To"))),
-    chips("Questions",Object.entries(KINDS).filter(([k])=>!bid||k!=="who"),k=>cfg.kinds.includes(k),k=>{const t=flip(cfg.kinds,k);t.length&&save({kinds:t})}),
-    chips("Songs",ROUNDS.map(n=>[n,n]),...pickOne("rounds").slice(1)),!bid&&chips("First clip",CLIPS.map(n=>[n,`${n}s`]),...pickOne("clip").slice(1)),!bid&&chips("Time to answer",TIMES.map(n=>[n,`${n}s`]),...pickOne("time").slice(1)),
-    chips("Special cards",[[true,"On"],[false,"Off"]],...pickOne("cards").slice(1)),
-    h("div.set",{},h("h3",{},"House rule"),h("select",{id:"song-rule","aria-label":"House rule",onchange:e=>save({rule:e.target.value})},[["none","Off"],["wheel","Spin the wheel"],...Object.entries(RULES).filter(([k])=>!bid||rulesHere.includes(k)||k===cfg.rule).map(([k,[t]])=>[k,t])].map(([k,t])=>h("option",{value:k,selected:cfg.rule===k},t))),RULES[cfg.rule]&&h("p.small",{},RULES[cfg.rule][1]))));
-  const pool=poolOf(players,cfg,cfg.rule),shows=showsIn(pool),can=cfg.rule==="none"||cfg.rule==="wheel"||rulesFor(players,cfg).includes(cfg.rule),ok=shows>=cfg.rounds&&can&&!alone;
-  const start=()=>{unlock();const left=rulesFor(players,cfg),rule=cfg.rule==="wheel"?left[Math.floor(Math.random()*left.length)]||"none":cfg.rule;
+    mix&&chips("Songs for each player",[4,5,6].map(n=>[n,n]),...pickOne("each").slice(1)),
+    !mix&&chips("Questions",Object.entries(KINDS).filter(([k])=>!bid||k!=="who"),k=>cfg.kinds.includes(k),k=>{const t=flip(cfg.kinds,k);t.length&&save({kinds:t})}),
+    !mix&&chips("Songs",ROUNDS.map(n=>[n,n]),...pickOne("rounds").slice(1)),!bid&&chips("First clip",CLIPS.map(n=>[n,`${n}s`]),...pickOne("clip").slice(1)),!bid&&chips("Time to answer",TIMES.map(n=>[n,`${n}s`]),...pickOne("time").slice(1)),
+    !mix&&chips("Special cards",[[true,"On"],[false,"Off"]],...pickOne("cards").slice(1)),
+    !mix&&h("div.set",{},h("h3",{},"House rule"),h("select",{id:"song-rule","aria-label":"House rule",onchange:e=>save({rule:e.target.value})},[["none","Off"],["wheel","Spin the wheel"],...Object.entries(RULES).filter(([k])=>!bid||rulesHere.includes(k)||k===cfg.rule).map(([k,[t]])=>[k,t])].map(([k,t])=>h("option",{value:k,selected:cfg.rule===k},t))),RULES[cfg.rule]&&h("p.small",{},RULES[cfg.rule][1]))));
+  const pool=poolOf(players,cfg,cfg.rule),shows=showsIn(pool),can=cfg.rule==="none"||cfg.rule==="wheel"||rulesFor(players,cfg).includes(cfg.rule),ok=shows>=need&&can&&!alone;
+  const start=()=>{unlock();if(mix)return startPlaylist(room,players,cfg);const left=rulesFor(players,cfg),rule=cfg.rule==="wheel"?left[Math.floor(Math.random()*left.length)]||"none":cfg.rule;
     room.put({"meta/rule":rule,"meta/qs":buildRounds(players,cfg,rule,room.state.meta.seed),"meta/round":0,"meta/reveal":false,"meta/roundAt":room.now()+(LEAD+(rule==="none"?0:WHEEL))*1000,"meta/phase":"play"})};
-  return h("div.stack",{},h("div.presets",{role:"group","aria-label":"Game"},Object.entries(PRESETS).filter(([k])=>k!=="bid"||!room.solo).map(([k,[t,say,x]])=>h("button.preset",{"aria-pressed":String(same(x)),onclick:()=>save({...BASE,...x})},h("b",{},t),h("span",{},say)))),d,
-    h("p.match"+(ok?"":".short"),{role:"status"},ok?`${num(pool.length)} songs from ${shows} shows match`:alone?"Bid on seconds needs at least 2 players.":!can?`${RULES[cfg.rule][0]} doesn't work with these settings or players.`:shows?`Only ${shows} ${shows===1?"show matches":"shows match"}, and you need ${cfg.rounds}. Loosen something.`:"Nothing matches. Loosen something."),
+  return h("div.stack",{},h("div.presets",{role:"group","aria-label":"Game"},Object.entries(PRESETS).filter(([,x])=>!x[2].mode||!room.solo).map(([k,[t,say,x]])=>h("button.preset",{"aria-pressed":String(same(x)),onclick:()=>save({...BASE,...x})},h("b",{},t),h("span",{},say)))),d,
+    h("p.match"+(ok?"":".short"),{role:"status"},ok?`${num(pool.length)} songs from ${shows} shows match`:alone?`${PRESETS[cfg.mode][0]} needs at least 2 players.`:!can?`${RULES[cfg.rule][0]} doesn't work with these settings or players.`:shows?`Only ${shows} ${shows===1?"show matches":"shows match"}, and you need ${need}. Loosen something.`:"Nothing matches. Loosen something."),
     h("button.go",{disabled:!ok,onclick:start},"Start"))}
 
 // ---- the house rule wheel
@@ -96,9 +86,9 @@ function race(room,rounds,done){
 // Ratings by list players are kept for good. Guests' ratings stay in the room.
 const opinion=(room,u,p,id)=>(p.list?ratings()[p.list]?.[id]:0)||p.rates?.[id]||0;
 let watching=null;
-function songList(room){
+function songList(room,played){
   const {meta,players}=room.state,me=room.me();watching??=watchRatings(()=>ui.redraw?.()).catch(()=>watching=null);
-  const rounds=scoreGame(meta,players,room.state.answers,room.state.lots),qs=list(meta.qs),left=qs.filter(q=>!opinion(room,room.uid,me,q.s)).length;
+  const rounds=played||scoreGame(meta,players,room.state.answers,room.state.lots),qs=list(meta.qs),left=qs.filter(q=>!opinion(room,room.uid,me,q.s)).length;
   return block("cream",h("h2.title",{},"Rate the songs"),h("p.lead",{style:"margin-bottom:20px"},left?`${left} left. Skip any you like.`:me.list?"All rated. See your taste on your ":"All rated.",!left&&me.list&&h("a",{href:"#stats-"+me.list},"Stats page"),!left&&me.list&&"."),
     h("div.rate-list",{},qs.map((q,i)=>{const s=songOf(q.s),mine=opinion(room,room.uid,me,q.s),others=[...Object.entries(players).filter(([u])=>u!==room.uid).map(([u,p])=>[p.name,seatColor({uid:u,...p}),opinion(room,u,p,q.s)]),...DB.people.filter(p=>p.user!==me.list&&!Object.values(players).some(x=>x.list===p.user)).map(p=>[p.user,p.color,ratings()[p.user]?.[q.s]||0])].filter(x=>x[2]);
       const save=n=>{sfx.slot();if(me.list)rate(me.list,q.s,n);room.put({[`players/${room.uid}/rates/${q.s}`]:n}).catch(()=>{});room.redraw()},say=mine?groupLabel(q.s):"";
@@ -159,6 +149,7 @@ export function songRoom(room,later){
     h("button.go",{onclick:()=>{unlock();room.put({"meta/phase":"play","meta/roundAt":room.now()+LEAD*1000})}},"Start")));
   const qs=list(meta.qs);
   if(qs.some(q=>!songOf(q.s)))return block("yellow",h("h1",{},"The site was updated"),h("p.lead",{},"Refresh to get the newest songs and rejoin this game."),h("p",{style:"margin-top:20px"},h("button.go",{onclick:()=>location.reload()},"Refresh")));
+  if(cfg.mode==="mix")return playlistRoom(room,later,{songList:()=>songList(room,[]),again:async()=>{const c=await createRoom("songs",{cfg},room.solo);room.put({"meta/next":c})},onRated:f=>ui.redraw=f});
   if(meta.phase==="done")return ending(room,async()=>{const c=await createRoom("songs",{cfg},room.solo);if(!room.solo)room.put({"meta/next":c})});
   armed.add(meta.seed);
   const r=meta.round,rule=ruleOn(meta);if(r===0&&rule&&!meta.reveal&&room.now()<meta.roundAt-LEAD*1000)return wheel(room,later);
@@ -184,14 +175,14 @@ export function songRoom(room,later){
   const back=reveal&&h("div.face.back"+(tens.length?".loved":""),{style:show.col?`--art:${show.col}`:""},show.b&&h("img.banner",{src:show.b,alt:""}),tens.length>0&&cosmos(true),pic(show,{src:show.l||show.c,lazy:false}),
     h("div.info",{},h("div.pts",{role:"status"},got.ok||got.pts?`${got.pts>0?"+":""}${num(got.pts)}`:got.sat?`${boss?.name} got it`:mine?"Not this time":"Too slow"),h("h2",{},song.n),h("p.kick",{},song.by),h("p",{},`${show.t}${show.y?`, ${show.y}`:""}`),
       h("div.row",{},badge,tens.length>0&&h("span.lab.ten",{},`${tens.join(" and ")}'s 10/10`),marks.map(l=>h("span.lab."+l,{},LABELS[l]))),song.why&&h("p.small",{},song.why+"."),q.q==="who"&&h("div.row",{},scores.map(([p,n])=>h("span.by",{},h("span.dot",{style:paint(p.color)}),`${p.user} ${n}`))),got.why.length>1&&h("p.small",{},got.why.map(([w,n])=>`${w} ${n>0?"+":""}${num(n)}`).join(", ")))); 
-  const hint=q.q==="title"||q.q==="artist"?show.t:null,card=h("div.card.q-"+q.q+(q.c?"."+q.c:"")+(reveal?".turned":"")+(stopAt!=null&&!audio.paused?".live":""),{style:`--late:${reveal?Math.max(-9e5,ui.turned-Date.now()):0}ms`},h("div",{},
+  const hint=q.q==="title"||q.q==="artist"?show.t:null,card=h("div.card.q-"+q.q+(q.c?"."+q.c:"")+(reveal?".turned":"")+(playing()?".live":""),{style:`--late:${reveal?Math.max(-9e5,ui.turned-Date.now()):0}ms`},h("div",{},
     h("div.face.front",{"aria-hidden":reveal?"true":null},h("div.sky"),h("div.row.center",{},h("p.kick",{},hint?`From ${hint}`:q.q==="who"?"Who rated this show highest?":`Song ${r+1} of ${qs.length}`),badge),bid&&!reveal&&h("p.lead.who-bid",{},lot.uid?`${boss?.name} has ${steps[0]} ${steps[0]===1?"second":"seconds"} for ${num(worth(steps[0]))} points`:"Nobody bid, so everyone answers for 300 points"),h("div.kind",{},ASK[q.q][0]),count,h("div.eq",{"aria-hidden":"true"},Array.from({length:22},(_,i)=>h("i",{style:`--n:${i*7%11}`})))),back));
   const row=[rule&&RULES[rule][0],you?.run>1&&`${you.run} in a row`].filter(Boolean).join(" · ");
   const clue=q.q==="title"?`by ${song.by}`:q.q==="artist"?`called "${song.n}"`:`"${song.n}" by ${song.by}`;
   return[h("section.block",tone(ASK[q.q][1]),h("div.wrap.play",{},track(room,rounds,row),card,!reveal&&h("div.time",{},bar),
       ui.bad&&!reveal&&h("p.panel",{},`This clip won't play here, so here's a hint: it's ${clue}.`),
       h("div.opts"+(q.q==="who"?".three":""),{},buttons),
-      h("div.act",{},ui.msg==="tap"&&h("button.go",{onclick:()=>{unlocked=true;start().then(()=>room.redraw())}},"Tap to turn on sound"),
+      h("div.act",{},ui.msg==="tap"&&h("button.go",{onclick:()=>{relock();start().then(()=>room.redraw())}},"Tap to turn on sound"),
         !reveal&&!mine&&ui.msg!=="tap"&&[can&&h("button",{"data-quiet":"",onclick:start},`Replay ${steps[ui.step]}s`),can&&steps[ui.step+1]&&h("button",{"data-quiet":"",onclick:()=>{ui.step++;start();room.redraw()}},`Hear ${steps[ui.step+1]}s for 200 fewer points`)],
         !reveal&&(mine||!can)&&h("p.kick",{},room.solo?"":can?"Waiting for the others":`If ${boss?.name} misses, you share the points.`),
         reveal&&h("button",{"data-quiet":"",style:"min-height:54px",onclick:()=>play(q.s,30).catch(()=>{})},"Play the song"),
