@@ -64,6 +64,12 @@ export const sfx={
     play("boom",{v:1.2,at:1.7});play("crack",{v:.45,at:1.7,rate:.7});[-12,-5,0,4,7,12,16].forEach((n,i)=>note(n,{on:"bell",v:.42,at:1.72+i*.035,wet:.7}));play("shimmer",{v:.7,at:1.85,wet:.5});tune([19,24,28,31],.16,{v:.22,at:2.3,wet:.7})},
   roll:()=>{for(let i=0;i<24;i++)play("knock",{v:.1+i*.018,at:1.78*(1-(1-i/24)**1.5),rate:.75+i*.012,pan:i%2?.2:-.2});play("swell",{v:.5,at:.1})},
   stacked:()=>{play("swell",{v:.6,rate:3});play("boom",{v:1,at:.5});[-12,-5,0,4,7].forEach((n,i)=>note(n,{on:"bell",v:.42,at:.52+i*.03,wet:.5}));tune([7,12,16],.13,{v:.5,at:.8,wet:.4});play("shimmer",{v:.35,at:1})},
+  // Entrances. again: the shorter hit when the song comes out.
+  count:i=>{play("boom",{v:.7,rate:.9+i*.08});note(i*2-12,{on:"bell",v:.4,wet:.5})},
+  entrance:(kind,again)=>{const v=again?.7:1;if(kind==="rust"){play("crack",{v:.7*v,rate:.55});play("punch",{v:.8*v,rate:.6});play("boom",{v:.6*v,rate:.6,at:.05});if(!again){[.5,.62,.95].forEach((at,i)=>play("knock",{v:.5,at,rate:.6+i*.08,pan:i%2?.4:-.4}))}return}
+    play("boom",{v:1.2*v,rate:.85});play("crack",{v:.55*v,rate:.75});play("punch",{v:.6*v});[-12,-5,0,7].forEach((n,i)=>note(n,{on:"bell",v:.3*v,at:i*.02,wet:.6}));play("shimmer",{v:.4*v,at:.1,wet:.4});
+    if(again||kind==="ten")return;[[1.15,.5],[2.05,.75],[3.4,.5]].forEach(([at,x])=>{play("boom",{v:x,at,rate:1.15});play("crack",{v:x*.6,at,rate:1.3,pan:-.4});play("crack",{v:x*.6,at:at+.05,rate:1.4,pan:.4})})},
+  nudge:(soft=0)=>play("pop",{v:soft?.16:.3,rate:soft?1.5:vary(.04),wet:0}),
   // Bidding
   bid:n=>{play("chip"+n%3,{v:.6,rate:vary()});play("chip"+(n+1)%3,{v:.35,at:.05});note(up(Math.min(n-1,11)),{v:.45})},
   gavel:()=>[0,.17].forEach((at,i)=>{play("plank",{v:.8+.2*i,at,rate:.9});play("knock",{v:.5,at})}),

@@ -324,7 +324,7 @@ def songmix(how):
         for t in tabs: t.js(f"T.mode='{'low' if how == 'none' else 'normal'}'")
         rest = tabs
         if how == "leave": b.js("await T.until(()=>T.log.filter(x=>x==='bid').length>=2,60000)"); a.go("stats"); rest = tabs[1:]
-        r.watch(rest, ("results",), limit=230); [t.js("await testReal(900)") for t in rest]; [t.shot("end") for t in rest]
+        r.watch(rest, ("results",), limit=260); [t.js("await testReal(900)") for t in rest]; [t.shot("end") for t in rest]
         out = json.loads(b.js(ROOM + """const X=await import('/js/mix.js'),l=X.rankMix(s.meta,s.players,s.lots,s.votes),t=X.tableOf(s.meta,s.lots),v=Object.entries(s.votes||{}),shown=[...document.querySelectorAll('.ballot h2')].map(x=>x.innerText);
           const bad=[];if(v.some(([a,b])=>a===b))bad.push('someone voted for their own playlist');if(shown.join()!==l.l.map(x=>x.p.name).join())bad.push('the page shows '+shown+' but the order is '+l.l.map(x=>x.p.name));if(Object.values(t.money).some(m=>m<0))bad.push('someone overspent');if(l.l.some(x=>!x.songs.length))bad.push('an empty playlist');if(!document.querySelector('h1').innerText.startsWith(l.l[0].p.name))bad.push('wrong winner in the title');
           return JSON.stringify([bad,l.l.map(x=>x.p.name+' '+x.songs.length+' songs $'+(100-x.left)+' '+x.votes+'v '+x.total).join(', ')])"""))

@@ -14,15 +14,19 @@ export const twisted=q=>GROUPS["Sound twists"].includes(q.q);
 const early=q=>q.q==="blur"||q.q==="under"; // these get easier by themselves, so the points fall with the time
 export const CLIPS=[1,3,5,10,30],TIMES=[10,15,30],ROUNDS=[5,10,15,20];
 const LADDER=[1,3,5,10,20];export const FULL=30; // the whole preview
-export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:Object.keys(KINDS),cards:true,rule:"none",mode:"",each:4};
+export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:Object.keys(KINDS),cards:true,rule:"none",mode:"",each:6,show:"full",big:"normal",hate:true,era:true,pace:"normal"};
 // Online rooms drop empty lists and turn some into objects
 export const cfgOf=meta=>{const c={...BASE,...meta.cfg};for(const k of["tiers","genres","labels","kinds"])c[k]=list(meta.cfg?.[k]??BASE[k]);return c};
 export const PRESETS={quick:["Quick play","Songs most of you should know.",{}],party:["Party","15 songs, every kind of question and a house rule.",{tiers:[1,2,3],rounds:15,rule:"wheel"}],
   bid:["Bid on seconds","Bid down how little you need to hear. The lowest bid has to name it.",{mode:"bid",kinds:["anime","name"],tiers:[1,2,3]}],
-  mix:["Playlist draft","Bid $100 on songs you hear but can't see. The room votes for the best playlist.",{mode:"mix",tiers:[1,2,3],who:"any"}],
+  mix:["Playlist draft","Big entrances, blind bids. Spend $100 on songs you can hear but can't see.",{mode:"mix",tiers:[1,2,3],who:"any"}],
   chaos:["Chaos","Backwards, wrong speed, two at once. Nothing sounds right.",{kinds:["back","speed","two","under","blur"]}],
   deep:["Deep cuts","Hard songs and long clips.",{tiers:[3,4],clip:10,who:"any"}],bangers:["Only bangers","Iconic, award-winning and underrated.",{tiers:[1,2,3,4],labels:["iconic","critics","better","under"],who:"any"}],
   hate:["Songs you hate","Bad reputations, and shows one of you gave 4 or less.",{tiers:[1,2,3,4],labels:["overrated","overhated","hated",GRUDGE],who:"any"}]};
+// The playlist draft's own quick choices, and its settings: name, choices
+const MIX={mode:"mix",tiers:[1,2,3],who:"any"};
+export const MIXES={classic:["Classic","Big entrances, special cards, 6 songs each.",MIX],hype:["Hype","Twice as many big songs.",{...MIX,big:"stacked"}],just:["Just the songs","No special cards and nothing hated.",{...MIX,cards:false,hate:false}]};
+export const MIX_SETS=[["each","Songs for each player",[[4,4],[5,5],[6,6],[8,8]]],["show","Entrances",[["full","Full"],["short","Short"],["off","Off"]]],["big","Big songs",[["normal","Normal"],["stacked","Stacked"]]],["cards","Special cards",[[true,"On"],[false,"Off"]]],["hate","Hated songs",[[true,"On"],[false,"Off"]]],["era","Show the decade",[[true,"On"],[false,"Off"]]],["pace","Bidding speed",[["relaxed","Relaxed"],["normal","Normal"],["fast","Fast"]]]];
 // name, what it does, needs friends
 export const RULES={blink:["Blink","Every clip starts at 1 second."],careful:["Careful","A wrong answer costs 300 points."],comeback:["Comeback","Whoever is last scores double.",1],
   throwback:["Throwback night","Only songs from before 2010."],streaks:["On fire","Every right answer in a row is worth 100 more than the last."],rush:["Rush hour","Half the time to answer."],
