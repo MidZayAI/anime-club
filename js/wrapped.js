@@ -22,7 +22,7 @@ export function typeOf(songs){
 export function slidesOf(room){
   const s=room.state,{meta,players}=s,rounds=scoreGame(meta,players,s.answers,s.lots),qs=list(meta.qs),songs=qs.map(q=>songOf(q.s)),table=standings(meta,players,s.answers,s.lots),many=table.length>1,n=qs.length,me=room.uid;
   const bestOf=u=>rounds.map((r,i)=>[r[u]?.pts||0,i]).sort((a,b)=>b[0]-a[0])[0]?.[1]??0,famous=songs.map((x,i)=>[x.ease,i]).sort((a,b)=>b[0]-a[0])[0][1],each=n>12?Math.max(3800,64000/n):5400;
-  const none=rounds.map((r,i)=>[i,Object.values(r).every(x=>!x.ok)]).filter(x=>x[1]).map(x=>x[0]).sort((a,b)=>songs[b].ease-songs[a].ease)[0];
+  const none=rounds.map((r,i)=>[i,Object.values(r).every(x=>!x.ok&&!x.near)]).filter(x=>x[1]).map(x=>x[0]).sort((a,b)=>songs[b].ease-songs[a].ease)[0];
   const steal=rounds.flatMap((r,i)=>Object.entries(r).filter(([,x])=>x.why.some(w=>w[0].startsWith("Stolen"))).map(([u,x])=>({i,u,from:x.why.find(w=>w[0].startsWith("Stolen"))[0].slice(12),pts:x.pts}))).sort((a,b)=>b.pts-a.pts)[0];
   const close=rounds.map((r,i)=>{const t=Object.entries(r).filter(([,x])=>x.ok&&x.t!=null&&!x.sat).sort((a,b)=>a[1].t-b[1].t);return t.length>1?{i,a:t[0][0],b:t[1][0],gap:t[1][1].t-t[0][1].t}:null}).filter(Boolean).sort((a,b)=>a.gap-b.gap)[0];
   const facts=[none!=null&&["Nobody knew",songs[none].n,`from ${DB.anime[songs[none].id].t}`,none],steal&&["Biggest steal",songs[steal.i].n,`${players[steal.u].name} took it from ${steal.from}`,steal.i],close&&["Closest race",songs[close.i].n,close.gap<.005?`${players[close.a].name} and ${players[close.b].name} tied`:`${players[close.a].name} beat ${players[close.b].name} by ${close.gap.toFixed(2)} seconds`,close.i]].filter(Boolean);
@@ -44,10 +44,10 @@ function slide(S,x,room,late){
   const {meta,players}=room.state,me=room.uid,P=u=>players[u]||{name:"?"},col=u=>paint(seatColor({uid:u,...P(u)}));
   if(x.k==="open"){const c=[...new Set(S.songs)];return h("div.st.st-open",{},[0,1,2].map(r=>h("div.st-reel"+(r%2?".back":""),{"aria-hidden":"true"},h("div",{},[...c,...c,...c].slice(r*2).concat(c).map(s=>face(s))))),h("div.st-mid",{},h("p.in-up",d(.3),"That was"),h("h1.in-big",d(.7),String(S.qs.length)),h("p.in-up",d(1.3),S.qs.length===1?"song":"songs")))}
   if(x.k==="song"){const s=S.songs[x.i],a=DB.anime[s.id],q=S.qs[x.i],r=S.rounds[x.i],before=S.table.map(t=>[t.uid,S.rounds.slice(0,x.i).reduce((n,y)=>n+(y[t.uid]?.pts||0),0)]),after=before.map(([u,n])=>[u,n+(r[u]?.pts||0)]),rank=l=>Object.fromEntries(l.slice().sort((a,b)=>b[1]-a[1]).map(([u],i)=>[u,i])),A=rank(before),B=rank(after);
-    const good=S.table.filter(t=>r[t.uid]?.ok);
+    const good=S.table.filter(t=>r[t.uid]?.ok||r[t.uid]?.near),also=q.s2&&songOf(q.s2);
     return h("div.st.st-song",{},h("b.st-no",{"aria-hidden":"true"},x.i+1),h("div.st-cover"+(q.c?"."+q.c:""),{},face(s),q.c&&h("span.st-x",{},`x${q.x}`)),
-      h("div.st-text",{},h("h1.in-side",d(.55),s.n),h("p.lead.in-side",d(.75),s.by),h("p.in-side",d(.9),a.t),
-        h("div.st-who",{},good.length?good.map((t,i)=>h("span.in-pop",{style:`${col(t.uid)};--d:${1.4+i*.18}s`},`${P(t.uid).name}${r[t.uid].t!=null&&!r[t.uid].secs?` in ${secs(r[t.uid].t)}`:""}`)):h("span.none.in-pop",d(1.4),"Nobody got it"))),
+      h("div.st-text",{},h("h1.in-side",d(.55),s.n),h("p.lead.in-side",d(.75),s.by),h("p.in-side",d(.9),also?`${a.t}, together with ${also.n} from ${DB.anime[also.id].t}`:a.t),
+        h("div.st-who",{},good.length?good.map((t,i)=>h("span.in-pop",{style:`${col(t.uid)};--d:${1.4+i*.18}s`},`${P(t.uid).name}${r[t.uid].near?", half right":r[t.uid].t!=null&&!r[t.uid].secs?` in ${secs(r[t.uid].t)}`:""}`)):h("span.none.in-pop",d(1.4),"Nobody got it"))),
       h("div.st-table",{style:`--n:${S.table.length}`},S.table.map(({uid:u})=>h("div",{"data-u":u,"data-from":A[u],"data-to":B[u],"data-a":before.find(y=>y[0]===u)[1],"data-b":after.find(y=>y[0]===u)[1],style:`${col(u)};--r:${A[u]}`},h("span",{},P(u).name),h("em",{},r[u]?.pts?`${r[u].pts>0?"+":""}${num(r[u].pts)}`:""),h("b",{},num(before.find(y=>y[0]===u)[1]))))))}
   if(x.k==="you"){const mine=S.rounds.map((r,i)=>({...r[me],i})),right=mine.filter(y=>y.ok),fast=right.filter(y=>y.t!=null).sort((a,b)=>a.t-b.t)[0],top=mine.slice().sort((a,b)=>b.pts-a.pts)[0],run=Math.max(0,...mine.map(y=>y.run||0)),big=S.songs[top?.i??0];
     const row=(n,t,v,y)=>h("div.st-fact.in-up",d(n),h("span",{},t),h("b",{},v),y&&h("p",{},y));

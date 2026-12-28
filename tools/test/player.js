@@ -38,6 +38,6 @@ async function step(){const mode=T.mode;if(mode==="off"||mode==="sleep")return;c
   const vb=$$(".vote:not(:disabled)");if(vb.length){if(!$(".vote[aria-pressed=true]")){vb[R(vb.length)].click();T.note("vote")}return W(400)}
   const mb=$$(".mix-bid:not(:disabled)");if(mb.length&&mode!=="low"){const now=+$(".mix-price strong").innerText.slice(1);if(now>R(26)||Math.random()<.2){$(".mix-out").click();T.note("out")}else{mb[Math.random()<.04?mb.length-1:R(Math.min(3,mb.length))].click();T.note("bid")}return W(350)}
   const sb=$$(".sec-bid:not(:disabled)");if(sb.length){if(Math.random()<.45){$(".sec-out").click();T.note("out")}else{sb[R(sb.length)].click();T.note("bid")}return W(500)}
-  const o=$$(".opts button:not(:disabled)");if(o.length){o[R(o.length)].click();T.note("answer");return W(400)}
+  const o=$$(".opts button:not(:disabled):not([aria-pressed=true])");if(o.length){o[R(o.length)].click();T.note("answer");return W(400)}
   const n=B("Next song")||B("See results");if(n){n.click();T.note("next");return W(600)}}
 (async()=>{for(;;){await W(350+R(250));try{await step()}catch(e){once("player: "+e.message)}}})();

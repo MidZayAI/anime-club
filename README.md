@@ -84,6 +84,9 @@ Genre scores come from `tools/genres.txt`: one line per show, with a letter for 
 
 - `js/ask.js` is the question screen and the moment a bonus gets before its song (`leadOf` adds the time for it). `js/clips.js` plays the clips through the page's mixer in `js/sound.js`, which is what makes the volume sliders work on iPhones and the wave follow the song.
 - `js/wrapped.js` is the ending. The host's clicks are saved in `meta/recap` as a slide and a time. Every screen works out the current slide from that, so it goes on without the host.
+- **Questions** are in `KINDS` and `GROUPS` in `js/quiz.js`; `options` makes the choices and `judge` gives 1, a half or nothing. Their colors and shapes are in `ASK` in `js/ask.js`. The daily quiz and bid on seconds are pinned to `FIRST_KINDS`: changing how those three are picked changes everyone's daily songs.
+- **Sound twists** (`twist` in `js/clips.js`) load the clip as data, so it can be reversed, sped up, mixed with another or muffled.
+- **Which character?** uses the gender and fan count in `data/cast.json`. `python tools/update.py --cast` refreshes just those.
 - **Full clip** (`cfg.clip` is 30) plays straight through, and `speedy` turns the time into points.
 - **Difficulty** is how well known a song is (`ease`, 0 to 100): mostly its guess rate in Anime Music Quiz, then YouTube views, Deezer rank and the show's popularity. The tiers split the list 27, 30, 25 and 18 percent, from easy to brutal.
 - **Labels** judge the song apart from its show. The rules are in `tools/song_facts.py`; published lists, awards and hand-made calls are in `tools/song_notes.json`. Songs without enough evidence get none.

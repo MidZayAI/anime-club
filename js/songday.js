@@ -1,11 +1,11 @@
 // The daily song quiz: the same 10 songs for everyone, one try a day. Also the ranking, streaks and days won.
 // The game itself is the songs quiz (songs.js) with meta.day set. Scores go in the online gallery, where nobody can change them afterwards.
 import {DB,block,h,num,paint,person,rng,shuffle,store} from "./core.js";
-import {BASE,buildRounds,fam,poolOf,sid} from "./quiz.js";
+import {BASE,FIRST_KINDS,buildRounds,fam,poolOf,sid} from "./quiz.js";
 import {backend,online as connected,startSolo,watchGallery} from "./room.js";
 import {dayBefore,dayName,dayNumber,place,today} from "./solo.js";
 
-const V=1,CFG={...BASE,tiers:[1,2,3,4],time:15},MIX={1:4,2:3,3:2,4:1}; // songs a day from each tier
+const V=1,CFG={...BASE,tiers:[1,2,3,4],time:15,kinds:FIRST_KINDS},MIX={1:4,2:3,3:2,4:1}; // songs a day from each tier
 // Every song in a tier comes up about once before any repeats, always in the same order, so repeats are weeks apart. A show never comes up twice in a day.
 export function songsOf(day){
   const n=dayNumber(day),pool=poolOf(people(),CFG),used=new Set(),out=[];

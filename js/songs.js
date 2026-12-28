@@ -3,13 +3,13 @@ import {DB,block,h,num,paint,person,store,tone,pic} from "./core.js";
 import {createRoom,invite,joinForm,seatColor} from "./room.js";
 import {list,ratingOf} from "./market.js";
 import {sfx} from "./sound.js";
-import {carryOn,cue,hush,link,loop,pause,play,playing,relock,unlock} from "./clips.js";
-import {ASK,LEAD,answer,bonus,cls,front,leadOf,look,shapes,times} from "./ask.js";
+import {carryOn,cue,hush,link,loop,pause,play,playing,relock,twist,unlock,warm} from "./clips.js";
+import {ASK,LEAD,answer,askOf,blurry,bonus,cls,front,leadOf,look,shapes,times} from "./ask.js";
 import {running,story} from "./wrapped.js";
 import {playlistRoom,startPlaylist} from "./playlist.js";
 import {calm,confetti} from "./motion.js";
 import {cosmos} from "./stage.js";
-import {BASE,BID,CLIPS,FULL,FILTERS,GRUDGE,KINDS,LABELS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,clipSteps,fam,limitOf,lotOf,moments,poolOf,rulesFor,scoreGame,showsIn,sid,songOf,standings,tenOf,title,worth} from "./quiz.js";
+import {BASE,BID,CLIPS,FULL,FILTERS,GROUPS,GRUDGE,KINDS,LABELS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,faceOf,fam,lotOf,moments,poolOf,rulesFor,scoreGame,showsIn,sid,songOf,standings,stepsOf,tenOf,timeOf,title,twisted,worth} from "./quiz.js";
 import {copyShare,dayPanel,ranking,resultOf,saveDay,shareText} from "./songday.js";
 import {groupLabel,rate,rater,ratings,watchRatings} from "./taste.js";
 
@@ -19,7 +19,7 @@ const ruleOn=m=>RULES[m.rule]?m.rule:"";
 
 export function songsHome(go){
   const err=h("p.err",{role:"alert"}),code=h("input",{id:"song-code",maxlength:4,class:"letters",placeholder:"ABCD",autocomplete:"off"});
-  const make=(solo,cfg)=>{unlock();const old=store.get("club-songs-cfg",BASE);createRoom("songs",{cfg:cfg||(solo&&old.mode?BASE:old)},solo).then(go,()=>err.textContent="Couldn't make a room. Check your connection.")};
+  const make=(solo,cfg)=>{unlock();const saved=store.get("club-songs-cfg2",null),first=store.get("club-songs-cfg",BASE),old=saved||(first.mode?first:{...first,kinds:BASE.kinds});createRoom("songs",{cfg:cfg||(solo&&old.mode?BASE:old)},solo).then(go,()=>err.textContent="Couldn't make a room. Check your connection.")};
   if(!DB.songs.length)return{fill(){},nodes:[block("green",h("h1",{},"Songs quiz"),h("p.lead",{},"No songs loaded yet. Run tools/songs.py to build the list."))]};
   const step=(t,d)=>h("div.card-l",{"data-in":"pop"},h("h2",{},t),h("p",{},d));
   const day=dayPanel();
@@ -27,7 +27,7 @@ export function songsHome(go){
       h("div.row",{style:"margin-top:12px"},h("button.go",{onclick:()=>make(false)},"Start a room"),h("button.go",{onclick:()=>make(true)},"Play alone")),
       h("form.row",{onsubmit:e=>{e.preventDefault();const c=code.value.trim().toUpperCase();unlock();/^[A-Z]{4}$/.test(c)?go(c):err.textContent="Room codes are 4 letters."}},h("label",{for:"song-code"},"Have a code?"),code,h("button",{},"Join")),err)),
     day.node,block("#14121f",h("div.g2.wide.mix-ad",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Blind playlist draft"),h("p.lead",{},"You hear a song but don't see its name. Win it with your $100, and it opens up in front of everyone."),h("p",{},"Your playlist is as long as the songs you win. At the end, the room votes in secret for the best one."),h("div.row",{},h("button.go",{onclick:()=>make(false,{...BASE,...PRESETS.mix[2]})},"Start a playlist draft"))),h("div.mix-disc",{"aria-hidden":"true"},h("i"),h("b",{},"?")))),
-    block("pink",h("div.g3",{},step("Three kinds of questions","Name the anime, name the song or its artist, or say which of you rated the show highest."),step("Steal their favorites","Beat someone to a song from their own 10/10 show and take 200 extra points."),step("Rate every song","Give each song a 1 to 10 at the end. Your taste builds up on your Stats page."))),
+    block("pink",h("div.g3",{},step("Eleven kinds of questions","Name the anime, the singer or the year. Spot the character. Then try it backwards, underwater or two songs at once."),step("Steal their favorites","Beat someone to a song from their own 10/10 show and take 200 extra points."),step("Rate every song","Give each song a 1 to 10 at the end. Your taste builds up on your Stats page."))),
     block("cream",h("p",{},"Clips are 30-second previews from Deezer and Apple Music. They pick the part of the song, so you may get the chorus rather than the start."))]};
 }
 
@@ -36,9 +36,9 @@ const ui={};
 // ---- settings
 const YEARS=[1980,1990,2000,2005,2010,2015,2020,2024];
 const GENRE_LIST=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mystery","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Suspense","Ecchi"];
-const sentence=(c,rule)=>[c.mode==="bid"&&"Bid on seconds",c.mode==="mix"&&`Playlist draft, ${c.each} songs for each player`,c.tiers.map(t=>TIERS[t]).join(", "),c.mode!=="mix"&&`${c.rounds} songs`,!c.mode&&(c.clip===FULL?"full clips":`${c.clip}-second clips`),!c.mode&&c.clip!==FULL&&`${c.time} seconds to answer`,c.labels.length&&c.labels.map(l=>FILTERS[l]).join(", "),c.genres.length&&c.genres.join(", "),(c.from||c.to)&&`${c.from||"any year"} to ${c.to||"now"}`,rule==="wheel"?"a random house rule":RULES[rule]&&RULES[rule][0]].filter(Boolean).join(" · ");
+const sentence=(c,rule)=>[c.mode==="bid"&&"Bid on seconds",c.mode==="mix"&&`Playlist draft, ${c.each} songs for each player`,c.tiers.map(t=>TIERS[t]).join(", "),c.mode!=="mix"&&`${c.rounds} songs`,!c.mode&&c.kinds.length<6&&c.kinds.map(k=>KINDS[k]).join(", "),!c.mode&&(c.clip===FULL?"full clips":`${c.clip}-second clips`),!c.mode&&c.clip!==FULL&&`${c.time} seconds to answer`,c.labels.length&&c.labels.map(l=>FILTERS[l]).join(", "),c.genres.length&&c.genres.join(", "),(c.from||c.to)&&`${c.from||"any year"} to ${c.to||"now"}`,rule==="wheel"?"a random house rule":RULES[rule]&&RULES[rule][0]].filter(Boolean).join(" · ");
 function settings(room,players){
-  const cfg=cfgOf(room.state.meta),save=x=>{const next={...cfg,...x};store.set("club-songs-cfg",next);room.put({"meta/cfg":next})},flip=(l,x)=>l.includes(x)?l.filter(y=>y!==x):[...l,x],same=p=>JSON.stringify({...BASE,...p})===JSON.stringify(Object.fromEntries(Object.keys(BASE).map(k=>[k,cfg[k]])));
+  const cfg=cfgOf(room.state.meta),save=x=>{const next={...cfg,...x};store.set("club-songs-cfg2",next);room.put({"meta/cfg":next})},flip=(l,x)=>l.includes(x)?l.filter(y=>y!==x):[...l,x],same=p=>JSON.stringify({...BASE,...p})===JSON.stringify(Object.fromEntries(Object.keys(BASE).map(k=>[k,cfg[k]])));
   const chips=(name,all,on,pick)=>h("div.set",{},h("h3",{},name),h("div.chips-set",{role:"group","aria-label":name},all.map(([k,t])=>h("button",{"aria-pressed":String(on(k)),onclick:()=>pick(k)},t)))),pickOne=(k,all)=>[all,x=>cfg[k]===x,x=>save({[k]:x})];
   const year=(k,t)=>h("label",{},t,h("select",{id:"year-"+k,onchange:e=>save({[k]:+e.target.value})},h("option",{value:0},k==="from"?"Any":"Now"),YEARS.map(y=>h("option",{value:y,selected:cfg[k]===y},y))));
   const mix=cfg.mode==="mix",bid=!!cfg.mode,alone=bid&&players.length<2,need=mix?cfg.each*players.length+players.length:cfg.rounds,rulesHere=[...rulesFor(players,cfg)];
@@ -49,7 +49,7 @@ function settings(room,players){
     chips("Only from these genres",GENRE_LIST.map(g=>[g,g]),k=>cfg.genres.includes(k),k=>save({genres:flip(cfg.genres,k)})),
     h("div.set",{},h("h3",{},"Years"),h("div.row",{},year("from","From"),year("to","To"))),
     mix&&chips("Songs for each player",[4,5,6].map(n=>[n,n]),...pickOne("each").slice(1)),
-    !mix&&chips("Questions",Object.entries(KINDS).filter(([k])=>!bid||k!=="who"),k=>cfg.kinds.includes(k),k=>{const t=flip(cfg.kinds,k);t.length&&save({kinds:t})}),
+    !mix&&h("div.set.kinds",{},h("h3",{},"Questions"),Object.entries(GROUPS).slice(0,bid?1:9).map(([name,l])=>h("div",{},h("p.small",{},name),h("div.chips-set",{role:"group","aria-label":name},l.map(k=>h("button",{"aria-pressed":String(cfg.kinds.includes(k)),onclick:()=>{const t=flip(cfg.kinds,k);t.length&&save({kinds:t})}},KINDS[k])))))),
     !mix&&chips("Songs",ROUNDS.map(n=>[n,n]),...pickOne("rounds").slice(1)),!bid&&chips("Clip length",CLIPS.map(n=>[n,n===FULL?"Full clip":`${n}s`]),...pickOne("clip").slice(1)),!bid&&cfg.clip===FULL&&h("p.small",{},"All 30 seconds play straight through. The faster you answer, the more you score."),!bid&&cfg.clip!==FULL&&chips("Time to answer",TIMES.map(n=>[n,`${n}s`]),...pickOne("time").slice(1)),
     !mix&&chips("Special cards",[[true,"On"],[false,"Off"]],...pickOne("cards").slice(1)),
     !mix&&h("div.set",{},h("h3",{},"House rule"),h("select",{id:"song-rule","aria-label":"House rule",onchange:e=>save({rule:e.target.value})},[["none","Off"],["wheel","Spin the wheel"],...Object.entries(RULES).filter(([k])=>!bid||rulesHere.includes(k)||k===cfg.rule).map(([k,[t]])=>[k,t])].map(([k,t])=>h("option",{value:k,selected:cfg.rule===k},t))),RULES[cfg.rule]&&h("p.small",{},RULES[cfg.rule][1]))));
@@ -100,7 +100,7 @@ function ending(room,later,again){
     best.length>0&&block("pink",h("h2.title",{},"Moments"),h("div.g3",{},best.map(([t,d])=>h("div.card-l",{"data-in":"pop"},h("h3",{},t),h("p",{},d))))),songList(room)]}
 
 // One dot per song with your own result. The current one stays blank until the reveal.
-const track=(room,rounds,label)=>h("div.track",{},list(room.state.meta.qs).map((_,i)=>{const x=rounds[i]?.[room.uid];return x?.sat?h("i.sat",{role:"img","aria-label":`Song ${i+1}, ${x.pts>0?"shared points":"no points"}`},x.pts>0?"+":"–"):x?h("i"+(x.ok?".yes":".no"),{role:"img","aria-label":`Song ${i+1} ${x.ok?"right":"wrong"}`},x.ok?"✓":"✗"):h("i"+(i===room.state.meta.round?".now":""),{role:"img","aria-label":`Song ${i+1}`})}),label&&h("b",{},label));
+const track=(room,rounds,label)=>h("div.track",{},list(room.state.meta.qs).map((_,i)=>{const x=rounds[i]?.[room.uid];return x?.near?h("i.near",{role:"img","aria-label":`Song ${i+1} half right`},"½"):x?.sat?h("i.sat",{role:"img","aria-label":`Song ${i+1}, ${x.pts>0?"shared points":"no points"}`},x.pts>0?"+":"–"):x?h("i"+(x.ok?".yes":".no"),{role:"img","aria-label":`Song ${i+1} ${x.ok?"right":"wrong"}`},x.ok?"✓":"✗"):h("i"+(i===room.state.meta.round?".now":""),{role:"img","aria-label":`Song ${i+1}`})}),label&&h("b",{},label));
 
 // Bidding on how many seconds you need to hear. The lowest bid wins the right, and the duty, to answer.
 function bidding(room,later,{q,song,show,lot,rounds,table,here,rule}){
@@ -136,47 +136,50 @@ export function songRoom(room,later){
   if(meta.phase==="ready")return lobby(h("div.stack.center",{},h("h1",{},"Today's 10 songs"),h("p.lead",{},"One try, 15 seconds for each song. The faster you answer, the more you score."),h("p",{},"Take a break between songs if you like. During a song, the clock keeps running even if you leave."),
     h("button.go",{onclick:()=>{unlock();room.put({"meta/phase":"play","meta/roundAt":room.now()+leadOf(list(meta.qs)[0])*1000})}},"Start")));
   const qs=list(meta.qs);
-  if(qs.some(q=>!songOf(q.s)))return block("yellow",h("h1",{},"The site was updated"),h("p.lead",{},"Refresh to get the newest songs and rejoin this game."),h("p",{style:"margin-top:20px"},h("button.go",{onclick:()=>location.reload()},"Refresh")));
+  if(qs.some(q=>!songOf(q.s)||q.s2&&!songOf(q.s2)||!ASK[q.q]))return block("yellow",h("h1",{},"The site was updated"),h("p.lead",{},"Refresh to get the newest songs and rejoin this game."),h("p",{style:"margin-top:20px"},h("button.go",{onclick:()=>location.reload()},"Refresh")));
   if(cfg.mode==="mix")return playlistRoom(room,later,{songList:()=>songList(room,[]),again:async()=>{const c=await createRoom("songs",{cfg},room.solo);room.put({"meta/next":c})},onRated:f=>ui.redraw=f});
   if(meta.phase==="done")return ending(room,later,async()=>{const c=await createRoom("songs",{cfg},room.solo);if(!room.solo)room.put({"meta/next":c})});
   armed.add(meta.seed);
   const r=meta.round,rule=ruleOn(meta);if(r===0&&rule&&!meta.reveal&&room.now()<meta.roundAt-leadOf(list(meta.qs)[0])*1000)return wheel(room,later);
   const extra=!meta.reveal&&bonus(room,qs[r],later);if(extra){if(ui.warm!==r){ui.warm=r;hush(.4);link(qs[r].s).catch(()=>{})}return extra}
   const bid=cfg.mode==="bid",lot=bid&&lotOf(meta,s.lots,r);
-  const q=qs[r],song=songOf(q.s),show=DB.anime[song.id],mine=s.answers?.[r]?.[room.uid],steps=bid?[lot.secs||BID.open]:clipSteps(cfg,rule),limit=bid?Math.max(15,steps[0]+8):limitOf(cfg,rule),at=bid?lot.at:meta.roundAt,mayAnswer=u=>!bid||!lot.uid||lot.uid===u,reveal=meta.reveal,rounds=scoreGame(meta,s.players,s.answers,s.lots),table=standings(meta,s.players,s.answers,s.lots),you=table.find(x=>x.uid===room.uid),got=reveal&&rounds[r][room.uid],tens=tenOf(Object.values(s.players),song.id);
-  if(ui.round!==r){Object.assign(ui,{round:r,step:0,played:false,msg:"",bad:false,advance:false,beep:0,turned:reveal?1:0,song:-1,quiet:false,ins:new Set()});hush();cue(q.s).catch(()=>{ui.bad=true;room.redraw()});if(qs[r+1])link(qs[r+1].s).catch(()=>{});
-    if(q.q!=="who")for(const u of [show.l||show.c,show.b])if(u)new Image().src=u}
+  const q=qs[r],song=songOf(q.s),show=DB.anime[song.id],mine=s.answers?.[r]?.[room.uid],steps=bid?[lot.secs||BID.open]:stepsOf(cfg,rule,q),limit=bid?Math.max(15,steps[0]+8):timeOf(cfg,rule,q),at=bid?lot.at:meta.roundAt,mayAnswer=u=>!bid||!lot.uid||lot.uid===u,reveal=meta.reveal,rounds=scoreGame(meta,s.players,s.answers,s.lots),table=standings(meta,s.players,s.answers,s.lots),you=table.find(x=>x.uid===room.uid),got=reveal&&rounds[r][room.uid],tens=tenOf(Object.values(s.players),song.id);
+  if(ui.round!==r){Object.assign(ui,{round:r,step:0,played:false,msg:"",bad:false,advance:false,beep:0,turned:reveal?1:0,song:-1,quiet:false,ins:new Set(),two:new Set(),other:false});hush();(twisted(q)?warm(q):cue(q.s)).catch(()=>{ui.bad=true;room.redraw()});if(qs[r+1])for(const i of[qs[r+1].s,qs[r+1].s2])i&&link(i).catch(()=>{});
+    for(const u of [show.l||show.c,show.b,...(q.q==="char"?list(q.o).map(k=>faceOf(k).pic):[])])if(u)new Image().src=u}
   if(bid&&!lot.sold&&!reveal)return bidding(room,later,{q,song,show,lot,rounds,table,here,rule});
   if(bid&&!reveal&&ui.gavel!==r){ui.gavel=r;if(room.now()<at-BID.lead+900)sfx.gavel()}
-  if(reveal&&!ui.turned){ui.turned=Date.now();if(cfg.clip!==FULL||bid||!playing())hush();sfx.flip();setTimeout(()=>got.why.some(w=>w[0].startsWith("Stolen"))?sfx.steal():got.ok?(tens.length?sfx.sign(0):sfx.right(got.run)):sfx.wrong(),260);if(q.c==="glitch")setTimeout(()=>sfx.rolled(q.x),900)}
-  const start=()=>play(q.s,steps[ui.step]).then(()=>{ui.msg="";ui.bad=false},e=>{if(e.name==="AbortError")return;e.name==="NotAllowedError"?ui.msg="tap":ui.bad=true;room.redraw()});
+  if(reveal&&!ui.turned){ui.turned=Date.now();if(cfg.clip!==FULL||bid||twisted(q)||!playing())hush();sfx.flip();setTimeout(()=>got.why.some(w=>w[0].startsWith("Stolen"))?sfx.steal():got.ok?(tens.length?sfx.sign(0):sfx.right(got.run)):got.near?sfx.go():sfx.wrong(),260);if(q.c==="glitch")setTimeout(()=>sfx.rolled(q.x),900)}
+  const start=()=>(twisted(q)?twist(q,steps[ui.step]):play(q.s,steps[ui.step])).then(()=>{ui.msg="";ui.bad=false},e=>{if(e.name==="AbortError")return;e.name==="NotAllowedError"?ui.msg="tap":ui.bad=true;room.redraw()});
   // The song keeps playing once it's out, until the next one
-  const sing=(up=.5)=>loop(q.s,{up}).then(()=>{if(ui.msg==="tap"){ui.msg="";room.redraw()}},e=>{if(e.name==="NotAllowedError"){ui.msg="tap";room.redraw()}else if(e.name!=="AbortError"){ui.bad=true;room.redraw()}});
-  if(reveal&&ui.song!==r){ui.song=r;const here=location.hash;if(cfg.clip===FULL&&!bid&&playing())carryOn();else setTimeout(()=>ui.round===r&&ui.song===r&&location.hash===here&&room.state.meta.phase==="play"&&sing(),ui.turned===1?0:1000)}
+  const sing=(up=.5)=>loop(ui.other&&q.s2||q.s,{up}).then(()=>{if(ui.msg==="tap"){ui.msg="";room.redraw()}},e=>{if(e.name==="NotAllowedError"){ui.msg="tap";room.redraw()}else if(e.name!=="AbortError"){ui.bad=true;room.redraw()}});
+  if(reveal&&ui.song!==r){ui.song=r;const here=location.hash;if(playing()&&!bid&&!twisted(q))carryOn();else setTimeout(()=>ui.round===r&&ui.song===r&&location.hash===here&&room.state.meta.phase==="play"&&sing(),ui.turned===1?0:1000)}
   const reply=o=>room.put({[`answers/${r}/${room.uid}`]:{o,t:Math.max(0,Math.round((room.now()-at)/10)/100),k:ui.step}},[`answers/${r}/${room.uid}`]).catch(()=>{});
-  const count=h("div.q-count",{"aria-live":"polite"}),bar=h("i",{style:"width:100%"}),all=here.length>0&&here.filter(p=>mayAnswer(p.uid)).every(p=>s.answers?.[r]?.[p.uid]),can=mayAnswer(room.uid),boss=bid&&s.players[lot.uid],opts=list(q.o),text=o=>q.q==="anime"?title(o):o;
-  const buttons=opts.map((o,i)=>h("button"+(reveal?(i===q.a?".good":mine?.o===i?".bad":".dim"):mine?.o===i?".mine":""),{disabled:!!mine||reveal||!can||room.now()<at,onclick:()=>{unlock();reply(i)}},q.q==="who"?h("span",{style:paint(person(o)?.color)},h("span.dot"),o):text(o),reveal&&(i===q.a?h("b",{},"✓"):mine?.o===i&&h("b",{},"✗"))));
+  const count=h("div.q-count",{"aria-live":"polite"}),bar=h("i",{style:"width:100%"}),all=here.length>0&&here.filter(p=>mayAnswer(p.uid)).every(p=>s.answers?.[r]?.[p.uid]),can=mayAnswer(room.uid),boss=bid&&s.players[lot.uid],opts=list(q.o),people=q.q==="who"||q.q==="gave",two=q.q==="two",text=o=>people||q.q==="year"||q.q==="title"||q.q==="artist"?o:title(o),isRight=i=>two?!!(q.a&1<<i):i===q.a,isMine=i=>!!mine&&(two?!!(mine.o&1<<i):mine.o===i);
+  const buttons=opts.map((o,i)=>h("button"+(reveal?(isRight(i)?".good":isMine(i)?(got.near&&!two?".near":".bad"):".dim"):isMine(i)?".mine":""),{disabled:!!mine||reveal||!can||room.now()<at,"aria-pressed":two&&!reveal?String(isMine(i)||ui.two.has(i)):null,"aria-label":q.q==="char"&&!reveal?`Face ${i+1}`:null,onclick:e=>{unlock();if(!two)return reply(i);
+      ui.two.has(i)?ui.two.delete(i):ui.two.add(i);sfx.tap();e.currentTarget.setAttribute("aria-pressed",String(ui.two.has(i)));if(ui.two.size===2)reply([...ui.two].reduce((s,x)=>s|1<<x,0))}},
+    q.q==="char"?[h("img",{src:faceOf(o).pic,alt:""}),reveal&&h("span",{},faceOf(o).n)]:people?h("span",{style:paint(person(o)?.color)},h("span.dot"),o):h("span",{},String(text(o))),reveal&&(isRight(i)?h("b",{},"✓"):isMine(i)&&h("b",{},got.near&&!two?"½":"✗"))));
   const tick=()=>{const t=(room.now()-at)/1000,n=Math.ceil(-t);
     if(!reveal){if(t<0){count.textContent=n;count.classList.add("wait");if(n<4&&ui.beep!==n){ui.beep=n;sfx.beep()}}else{if(!ui.played){ui.played=true;start();if(!mine&&can)buttons.forEach(b=>b.disabled=false)}const say=mine?"Locked in":can?"Go!":`${boss.name}'s turn`;count.classList.remove("wait");if(count.textContent!==say)count.textContent=say}
       bar.style.width=Math.min(100,Math.max(0,100-t/limit*100))+"%";
       if(host&&!ui.advance&&(all||t>limit)){ui.advance=true;setTimeout(()=>room.put({"meta/reveal":true}).catch(()=>ui.advance=false),all?500:0)}}};
   if(reveal)ui.advance=false;
   tick();if(!reveal)later(setInterval(tick,100));
-  const marks=song.lb?.length?song.lb:[],scores=DB.people.map(p=>[p,ratingOf(p.user,song.id)]).filter(x=>x[1]);
+  const second=q.s2&&songOf(q.s2),marks=song.lb?.length?song.lb:[],scores=DB.people.map(p=>[p,ratingOf(p.user,song.id)]).filter(x=>x[1]);
   const top=reveal?answer({q,late:Math.max(-9e5,ui.turned-Date.now()),art:show.col,banner:show.b,cover:pic(show,{src:show.l||show.c,lazy:false}),kids:[tens.length>0&&cosmos(true),
-      h("div.pts",{role:"status"},got.ok||got.pts?`${got.pts>0?"+":""}${num(got.pts)}`:got.sat?`${boss?.name} got it`:mine?"Not this time":"Too slow"),h("h2",{},song.n),h("p.kick",{},song.by),h("p",{},`${show.t}${show.y?`, ${show.y}`:""}`),
-      h("div.row",{},tens.length>0&&h("span.lab.ten",{},`${tens.join(" and ")}'s 10/10`),marks.map(l=>h("span.lab."+l,{},LABELS[l]))),song.why&&h("p.small",{},song.why+"."),q.q==="who"&&h("div.row",{},scores.map(([p,n])=>h("span.by",{},h("span.dot",{style:paint(p.color)}),`${p.user} ${n}`))),got.why.length>1&&h("p.small",{},got.why.map(([w,n])=>`${w} ${n>0?"+":""}${num(n)}`).join(", "))]})
-    :front({q,count,kick:q.q==="title"||q.q==="artist"?`From ${show.t}`:q.q==="who"?"Who rated this show highest?":`Song ${r+1} of ${qs.length}`,note:bid&&(lot.uid?`${boss?.name} has ${steps[0]} ${steps[0]===1?"second":"seconds"} for ${num(worth(steps[0]))} points`:"Nobody bid, so everyone answers for 300 points"),
+      h("div.pts",{role:"status"},got.ok||got.pts?`${got.pts>0?"+":""}${num(got.pts)}${got.near?", half right":""}`:got.sat?`${boss?.name} got it`:mine?"Not this time":"Too slow"),h("h2",{},song.n),h("p.kick",{},song.by),h("p",{},`${show.t}${show.y?`, ${show.y}`:""}`),second&&h("p.and",{},h("b",{},second.n),` by ${second.by}, from ${DB.anime[second.id].t}`),q.q==="speed"&&h("p.small",{},`That was ${q.v} times the speed.`),
+      h("div.row",{},tens.length>0&&h("span.lab.ten",{},`${tens.join(" and ")}'s 10/10`),marks.map(l=>h("span.lab."+l,{},LABELS[l]))),song.why&&h("p.small",{},song.why+"."),people&&h("div.row",{},scores.map(([p,n])=>h("span.by",{},h("span.dot",{style:paint(p.color)}),`${p.user} ${n}`))),got.why.length>1&&h("p.small",{},got.why.map(([w,n])=>`${w} ${n>0?"+":""}${num(n)}`).join(", "))]})
+    :front({q,count,kick:q.q==="title"||q.q==="artist"?`From ${show.t}`:q.q==="who"?"Who rated this show highest?":ASK[q.q][3]||`Song ${r+1} of ${qs.length}`,cover:q.q==="blur"&&blurry(show.l||show.c,()=>(room.now()-at)/1000/15),note:bid&&(lot.uid?`${boss?.name} has ${steps[0]} ${steps[0]===1?"second":"seconds"} for ${num(worth(steps[0]))} points`:"Nobody bid, so everyone answers for 300 points"),
       ins:room.solo?[]:players.filter(p=>s.answers?.[r]?.[p.uid]),fresh:u=>!ui.ins.has(u)&&ui.ins.add(u)});
   const row=[rule&&RULES[rule][0],you?.run>1&&`${you.run} in a row`].filter(Boolean).join(" · ");
-  const clue=q.q==="title"?`by ${song.by}`:q.q==="artist"?`called "${song.n}"`:`"${song.n}" by ${song.by}`;
+  const clue=q.q==="title"?`by ${song.by}`:q.q==="artist"?`called "${song.n}"`:second?`"${song.n}" by ${song.by} and "${second.n}" by ${second.by}`:`"${song.n}" by ${song.by}`;
   return[h("section.block"+cls(q)+(reveal?".turned":""),look(q),h("div.wrap.ask-top",{},track(room,rounds,row)),top,h("div.wrap.play",{},!reveal&&h("div.time",{},bar),
-      ui.bad&&!reveal&&h("p.panel",{},`This clip won't play here, so here's a hint: it's ${clue}.`),
-      h("div.opts"+(q.q==="who"?".three":""),{},buttons),
+      ui.bad&&!reveal&&h("p.panel",{},`This clip won't play here, so here's a hint: ${second?"they're":"it's"} ${clue}.`),
+      h("div.opts"+(people?".three":q.q==="char"?".faces":q.q==="year"?".years":""),{},buttons),
       h("div.act",{},ui.msg==="tap"&&h("button.go",{onclick:()=>{relock();reveal?sing(0):start().then(()=>room.redraw())}},"Tap to turn on sound"),
-        !reveal&&!mine&&ui.msg!=="tap"&&cfg.clip!==FULL&&[can&&h("button",{"data-quiet":"",onclick:start},`Replay ${steps[ui.step]}s`),can&&steps[ui.step+1]&&h("button",{"data-quiet":"",onclick:()=>{ui.step++;start();room.redraw()}},`Hear ${steps[ui.step+1]}s for 200 fewer points`)],
+        !reveal&&!mine&&ui.msg!=="tap"&&steps[0]!==FULL&&[can&&h("button",{"data-quiet":"",onclick:start},`Replay ${steps[ui.step]}s`),can&&steps[ui.step+1]&&h("button",{"data-quiet":"",onclick:()=>{ui.step++;start();room.redraw()}},`Hear ${steps[ui.step+1]}s for 200 fewer points`)],
         !reveal&&(mine||!can)&&h("p.kick",{},room.solo?"":can?"Waiting for the others":`If ${boss?.name} misses, you share the points.`),
         reveal&&!ui.bad&&ui.msg!=="tap"&&h("button",{"data-quiet":"",style:"min-height:54px;min-width:104px",onclick:e=>{ui.quiet=pause();e.currentTarget.textContent=ui.quiet?"Play":"Pause"}},ui.quiet?"Play":"Pause"),
+        reveal&&second&&!ui.bad&&ui.msg!=="tap"&&h("button",{"data-quiet":"",style:"min-height:54px",onclick:()=>{ui.other=!ui.other;ui.quiet=false;sing();room.redraw()}},"Play the other one"),
         reveal&&(host?h("button.go",{onclick:()=>r+1<qs.length?room.put({"meta/round":r+1,"meta/reveal":false,"meta/roundAt":room.now()+leadOf(qs[r+1])*1000}):room.put({"meta/phase":"done","meta/recap":{i:0,at:room.now()}})},r+1<qs.length?"Next song":"See results"):h("p.kick",{},"The host starts the next song."))),
       !room.solo&&h("div.board",{},table.map(t=>h("div",{},h("span",{style:paint(seatColor({uid:t.uid,...t.p}))},h("span.dot"),t.p.name,t.p.online?"":" (left)",s.answers?.[r]?.[t.uid]&&!reveal?" ✓":"",reveal&&rounds[r][t.uid].pts?` ${rounds[r][t.uid].pts>0?"+":""}${num(rounds[r][t.uid].pts)}`:""),h("b",{},num(t.pts)))))))];
 }

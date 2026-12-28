@@ -282,6 +282,23 @@ def songfull(r):  # full clips: no replays, the song goes on through the reveal,
     p = a.js("const C=await import('/js/clips.js'),w=C.what(),x=T.B('Pause');await testReal(500);const y=C.what();x.click();await testReal(200);const z=C.what();return[w.playing,w.mixed,y.at>w.at,z.playing,x.innerText]"); err(p == [True, True, True, False, "Play"], f"the song at the reveal: {p}")
     v = a.js("T.$('#sound').click();const S=await import('/js/sound.js'),i=T.$('#vol-music');i.value=30;i.dispatchEvent(new Event('input',{bubbles:true}));await testReal(200);const one=S.mixer().music.gain.value,saved=JSON.parse(localStorage['club-volume']).music;T.$('#volume button').click();await testReal(300);const two=S.mixer().music.gain.value;T.$('#volume button').click();return[one>.05&&one<.3,saved,two<.01]"); err(v == [True, .3, True], f"the volume slider: {v}"); a.shot("volume")
     a.reload(); err(a.js("return JSON.parse(localStorage['club-volume']).music") == .3, "the volume is forgotten"); a.js("T.mode='normal'"); r.watch([a], ("results",))
+def songkinds(r):  # every new kind of question: one player's clips are blocked, one refreshes in the middle
+    a, b, c = Tab(r, "a", DESK), Tab(r, "b", PHONE), Tab(r, "c", PHONE, block=("*deezer*", "*itunes*", "*dzcdn*", "*mzstatic*")); a.go("songs"); a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); code = a.js("return location.hash.slice(6)")
+    for t, who in ((b, "sgout"), (c, "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}')")
+    a.js("await T.until(()=>/JomDom/.test(T.$('.board').innerText)&&/sgout/.test(T.$('.board').innerText));await T.tap('Chaos');T.$('.custom').open=true;await T.W(200)"); a.shot("settings"); b.shot("lobby")
+    a.js("for(const x of['Which character','What year','Who gave'])await T.tap(x);[...document.querySelectorAll('.custom button')].find(b=>b.innerText.trim()==='15').click();await T.W(300);await T.tap('Start')"); [t.js("T.mode='normal'") for t in (a, b, c)]; done = []
+    def on(tabs):
+        if not done and b.js("return T.log.filter(x=>x==='answer').length>=5"): done.append(1); b.reload()
+        for t in tabs:
+            q = t.js("const e=T.$('.ask');return e&&T.$('.opts')?(e.className.match(/is-(\\w+)/)||[])[1]+(e.classList.contains('turned')?'-out':''):''")
+            if q and "k-" + q not in t.seen: time.sleep(.12); t.shot("k-" + q)
+    r.watch([a, b, c], ("results",), on=lambda _: on([a, b, c]), limit=220)
+    got = a.js(ROOM + "return[...new Set(s.meta.qs.map(q=>q.q))].sort().join(' ')"); r.info = got
+    if len(got.split()) != 8: r.errors.append(("a", "missing question kinds: " + got))
+    for t in (a, b, c):
+        if t.js("return T.log.filter(x=>x==='answer').length") < 13: r.errors.append((t.seat, "couldn't answer the questions"))
+    bad = a.js(ROOM + """const Q=await import('/js/quiz.js'),l=Q.standings(s.meta,s.players,s.answers),shown=[...document.querySelectorAll('.board b')].map(x=>+x.innerText.replace(/[^0-9-]/g,''));return l.map(x=>x.pts).join()===shown.join()?'':'board says '+shown+' but the answers give '+l.map(x=>x.pts)""")
+    if bad: r.errors.append(("a", bad))
 def songday(r):  # the daily quiz: a refresh keeps your place, one try a day, a friend gets the same songs
     a = Tab(r, "a", PHONE); a.go("songs"); a.shot("home"); a.js("await T.tap('yMarsss');await T.tap('Play daily quiz');await T.until('Start')"); a.shot("ready"); a.js("await T.tap('Start');T.mode='normal';await T.until(()=>T.log.filter(x=>x==='answer').length>=3)")
     a.go("songday-yMarsss"); r.watch([a], ("results",)); get = "const m=JSON.parse(localStorage.getItem('club:rooms/SONGDAY-%s')).meta;return JSON.stringify([m.qs,m.round,m.phase])"
@@ -413,7 +430,7 @@ def sums(r):  # points shown have to add up, labels have to follow the ratings, 
     if not 40 <= g["wins"] <= 58: r.errors.append(("", f"going for glitched cards wins {g['wins']}%"))
     r.info = f"{s['cards']} cards add up, {s['neg']} below zero; {l['by']}; going for glitched cards wins {g['wins']}% ({g['took']} against {g['avoided']} a game)"
 
-ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songday": songday, "songstory": songstory, "songfull": songfull, "quiz": quiz, "mix": mix, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
+ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songday": songday, "songstory": songstory, "songkinds": songkinds, "songfull": songfull, "quiz": quiz, "mix": mix, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):

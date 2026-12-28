@@ -3,7 +3,7 @@
 Run from anywhere:  python tools/update.py
 Lists must be public on MyAnimeList. Only what the site shows is saved: no notes, tags or watch dates.
 """
-import json, pathlib, time, urllib.error, urllib.parse, urllib.request
+import json, pathlib, sys, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HEADERS = {"User-Agent": "Mozilla/5.0 (list-stats script)", "Accept": "application/json"}
@@ -11,7 +11,7 @@ FAMILY = {"SEQUEL", "PREQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "ALTERNATIVE"
 QUERY = """query($ids:[Int]){Page(perPage:25){media(idMal_in:$ids,type:ANIME){
  idMal isAdult title{english romaji} coverImage{extraLarge large color} bannerImage averageScore duration episodes seasonYear genres
  studios(isMain:true){nodes{name}} tags{name rank isAdult isMediaSpoiler isGeneralSpoiler}
- characters(sort:[ROLE,FAVOURITES_DESC],perPage:10){nodes{name{full} image{medium}}}
+ characters(sort:[ROLE,FAVOURITES_DESC],perPage:10){nodes{name{full} image{medium} gender favourites}}
  relations{edges{relationType node{idMal type}}}}}}"""
 
 
@@ -32,6 +32,30 @@ def fetch(url, body=None):
             if attempt == 4:
                 raise
             time.sleep(5 * (attempt + 1))
+
+
+def face(c):
+    """Name, picture, f or m, and how many people like them. The songs quiz picks similar faces with the last two."""
+    return [c["name"]["full"], c["image"]["medium"], {"Female": "f", "Male": "m"}.get(c["gender"], ""), c["favourites"] or 0]
+
+
+def cast_only():
+    """python tools/update.py --cast: gender and fame for the characters already in data/cast.json. Lists stay as they are."""
+    path = ROOT / "data/cast.json"
+    cast, ids, new = json.loads(path.read_text("utf-8")), [], 0
+    ids = [int(i) for i in cast]
+    for i in range(0, len(ids), 25):
+        q = "query($ids:[Int]){Page(perPage:25){media(idMal_in:$ids,type:ANIME){idMal characters(sort:[ROLE,FAVOURITES_DESC],perPage:25){nodes{name{full} image{medium} gender favourites}}}}}"
+        for m in fetch("https://graphql.anilist.co", {"query": q, "variables": {"ids": ids[i:i + 25]}})["data"]["Page"]["media"]:
+            by = {c["name"]["full"]: face(c) for c in m["characters"]["nodes"]}
+            for row in cast[str(m["idMal"])]:
+                if row[0] in by:
+                    row[2:] = by[row[0]][2:]
+                    new += 1
+        print(f"AniList {min(i + 25, len(ids))}/{len(ids)}", flush=True)
+        time.sleep(2.2)
+    path.write_text("{\n" + ",\n".join(f'"{i}":{json.dumps(v, ensure_ascii=False, separators=(",", ":"))}' for i, v in cast.items()) + "\n}\n", "utf-8")
+    print(f"{new} of {sum(map(len, cast.values()))} characters")
 
 
 def mal_list(user):
@@ -78,7 +102,7 @@ def main():
             tags = [t["name"] for t in m["tags"] if t["rank"] >= 60 and not (t["isAdult"] or t["isMediaSpoiler"] or t["isGeneralSpoiler"])]
             a.update(c=m["coverImage"]["large"], l=m["coverImage"]["extraLarge"], b=m["bannerImage"], col=m["coverImage"]["color"], a=m["averageScore"], d=m["duration"],
                      y=m["seasonYear"], s=[s["name"] for s in m["studios"]["nodes"]], tg=tags[:14],
-                     ch=[[c["name"]["full"], c["image"]["medium"]] for c in m["characters"]["nodes"] if c["name"]["full"]])
+                     ch=[face(c) for c in m["characters"]["nodes"] if c["name"]["full"]])
             if m["isAdult"]:
                 a["x"] = 1
             for e in m["relations"]["edges"]:
@@ -105,4 +129,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    cast_only() if "--cast" in sys.argv else main()

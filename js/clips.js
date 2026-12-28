@@ -6,7 +6,7 @@ let audio=null,plain=false,source=null,fade=null,ears=null,bins=null;
 function make(){audio=new Audio();audio.preload="auto";if(!plain)audio.crossOrigin="anonymous";const a=audio;
   a.addEventListener("timeupdate",()=>{if(a===audio&&!fade)a.volume=Math.min(1,loudness*volume("music"));if(a===audio&&stopAt!=null&&a.currentTime>=stopAt)a.pause()})}
 make();
-quietWhen(()=>!loud&&stopAt!=null&&!audio.paused); // no sound effects over a clip while you're listening for it
+quietWhen(()=>!loud&&(stopAt!=null&&!audio.paused||twisting())); // no sound effects over a clip while you're listening for it
 function wire(){if(source||plain)return;const m=mixer();if(!m)return;
   try{source=m.ctx.createMediaElementSource(audio);fade=m.ctx.createGain();ears=m.ctx.createAnalyser();ears.fftSize=1024;ears.smoothingTimeConstant=.78;ears.minDecibels=-82;ears.maxDecibels=-18;bins=new Uint8Array(ears.frequencyBinCount);source.connect(fade);fade.connect(ears);fade.connect(m.music);audio.volume=1}catch{source=null}}
 let loudness=1; // the plain player has no mixer, so it follows the slider here
@@ -24,21 +24,41 @@ export async function cue(id){const url=await link(id);if(audio.src!==url){audio
 // secs: stop after this many seconds, or 0 to repeat. at(): where to start. over: sound effects stay on. up: seconds to fade in.
 async function run(id,{secs=0,at=()=>0,over=false,up=0,v=1}){
   const mine=++want,url=await link(id);if(mine!==want)throw stale();
-  const go=async()=>{wire();if(audio.src!==url){audio.src=url;audio.load()}loud=over;audio.loop=!secs;stopAt=secs||1e9;
+  const go=async()=>{wire();calmDown();if(audio.src!==url){audio.src=url;audio.load()}loud=over;audio.loop=!secs;stopAt=secs||1e9;
     if(audio.readyState<1&&at())await new Promise((ok,no)=>{audio.addEventListener("loadedmetadata",ok,{once:true});audio.addEventListener("error",()=>no(Object.assign(Error("clip"),{name:"NotSupportedError"})),{once:true});setTimeout(()=>no(Error("slow")),8000)});if(mine!==want)throw stale();
     const t=Math.max(0,at());audio.currentTime=secs?t:t%(audio.duration||30);level(up?0:v);await audio.play();if(up)level(v,up)};
   try{await go()}catch(e){if(plain||e.name!=="NotSupportedError"||mine!==want)throw e;plain=true;source=fade=ears=null;make();await go()}
   // Playing into a mixer that's still asleep makes no sound, so ask for a tap.
   const m=!plain&&source&&mixer();if(m&&m.ctx.state!=="running"){await Promise.race([m.ctx.resume(),new Promise(r=>setTimeout(r,400))]).catch(()=>{});if(m.ctx.state!=="running"&&mine===want){audio.pause();throw Object.assign(Error("tap"),{name:"NotAllowedError"})}}}
 export const play=(id,secs)=>run(id,{secs});
+
+// ---- the sound twists: the clip is loaded as data, so it can go backwards, run too fast, share the speakers or sit underwater
+const raw=new Map();let odd=null; // odd: the twisted clip that's playing
+function data(id){if(raw.has(id))return raw.get(id);const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const p=link(id).then(u=>fetch(u)).then(r=>r.ok?r.arrayBuffer():Promise.reject(Error("clip"))).then(b=>new Promise((ok,no)=>new O(2,44100,44100).decodeAudioData(b,ok,no)));
+  raw.set(id,p);p.catch(()=>raw.delete(id));while(raw.size>4)raw.delete(raw.keys().next().value);return p} // decoded clips are big, so only a few are kept
+const idsOf=q=>[q.s,q.s2].filter(Boolean);
+export const warm=q=>Promise.all(idsOf(q).map(data));
+export const CLEAR=12; // seconds until an underwater song is clear
+function flip(b,secs,c){const n=Math.min(b.length,Math.floor(secs*b.sampleRate)),o=c.createBuffer(b.numberOfChannels,n,b.sampleRate);for(let k=0;k<b.numberOfChannels;k++){const a=b.getChannelData(k),z=o.getChannelData(k);for(let i=0;i<n;i++)z[i]=a[n-1-i]}return o}
+function calmDown(out=.04){if(!odd)return;const{bus,from}=odd,c=mixer().ctx,t=c.currentTime;odd=null;bus.gain.cancelScheduledValues(t);bus.gain.setValueAtTime(bus.gain.value,t);bus.gain.linearRampToValueAtTime(0,t+out);for(const s of from)try{s.stop(t+out+.02)}catch{}}
+export async function twist(q,secs){
+  const mine=++want;audio.pause();calmDown();const bufs=await warm(q);if(mine!==want)throw stale();
+  const m=mixer(),asleep=()=>Object.assign(Error("tap"),{name:"NotAllowedError"});if(!m)throw asleep();wire();const c=m.ctx;
+  if(c.state!=="running"){await Promise.race([c.resume(),new Promise(r=>setTimeout(r,400))]).catch(()=>{});if(mine!==want)throw stale();if(c.state!=="running")throw asleep()}
+  const bus=c.createGain(),t=c.currentTime+.03,end=t+secs,g=bus.gain,top=q.q==="two"?.75:1;let into=bus;
+  if(q.q==="under"){into=c.createBiquadFilter();into.type="lowpass";into.Q.value=.7;into.frequency.setValueAtTime(170,t);into.frequency.exponentialRampToValueAtTime(900,t+CLEAR*.6);into.frequency.exponentialRampToValueAtTime(18000,t+CLEAR);into.connect(bus)}
+  const from=bufs.map(b=>{const s=c.createBufferSource();s.buffer=q.q==="back"?flip(b,secs,c):b;s.loop=true;s.playbackRate.value=q.q==="speed"?q.v:1;s.connect(into);s.start(t);s.stop(end+.05);return s});
+  g.setValueAtTime(0,t);g.linearRampToValueAtTime(top,t+.03);g.setValueAtTime(top,end-.1);g.linearRampToValueAtTime(0,end);if(ears)bus.connect(ears);bus.connect(m.music);odd={bus,from,end,kind:q.q,start:t};loud=false}
+const twisting=()=>!!odd&&mixer().ctx.currentTime<odd.end;
 // Joins a repeating clip where everyone else is, "at" seconds in.
 export const join=(id,at)=>run(id,{at,over:true,v:.75});
 export const loop=(id,o={})=>run(id,{over:true,...o});
-export function hush(out=0){want++;stopAt=null;if(out&&fade&&!audio.paused){const mine=want;level(0,out);setTimeout(()=>{if(mine===want)audio.pause()},out*1000)}else audio.pause();loud=false}
-export const playing=()=>stopAt!=null&&!audio.paused;
+export function hush(out=0){want++;stopAt=null;calmDown(out||.04);if(out&&fade&&!audio.paused){const mine=want;level(0,out);setTimeout(()=>{if(mine===want)audio.pause()},out*1000)}else audio.pause();loud=false}
+export const playing=()=>stopAt!=null&&!audio.paused||twisting();
 export const carryOn=()=>{loud=true;audio.loop=true;stopAt=1e9}; // the clip that's playing stops stopping
 export const pause=()=>{audio.paused?audio.play().catch(()=>{}):audio.pause();return audio.paused};
-export const what=()=>({src:audio.src,at:audio.currentTime,playing:playing(),mixed:!!source,plain}); // for tests
+export const what=()=>({src:audio.src,at:audio.currentTime,playing:playing(),mixed:!!source,plain,twist:twisting()?odd.kind:""}); // for tests
 
 // A sound wave that moves to the clip. One loop draws whichever canvas is on the page, so a redraw doesn't interrupt it.
 const BARS=48,now=new Float32Array(BARS);let drawing=false;
