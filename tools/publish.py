@@ -34,7 +34,12 @@ def stamp():
     return build
 
 
-def fetch(path): return urllib.request.urlopen(urllib.request.Request(f"{LIVE}{path}?{time.time_ns()}", headers={"Cache-Control": "no-cache"}), timeout=20).read()
+def fetch(path, tries=5):
+    for k in range(tries):
+        try: return urllib.request.urlopen(urllib.request.Request(f"{LIVE}{path}?{time.time_ns()}", headers={"Cache-Control": "no-cache"}), timeout=20).read()
+        except OSError:  # GitHub is sometimes busy for a moment
+            if k == tries - 1: raise
+            time.sleep(2 + 2 * k)
 
 
 def live(build, limit=300):
