@@ -68,7 +68,7 @@ export const sfx={
   count:i=>{play("boom",{v:.7,rate:.9+i*.08});note(i*2-12,{on:"bell",v:.4,wet:.5})},
   entrance:(kind,again)=>{const v=again?.7:1;if(kind==="rust"){play("crack",{v:.7*v,rate:.55});play("punch",{v:.8*v,rate:.6});play("boom",{v:.6*v,rate:.6,at:.05});if(!again){[.5,.62,.95].forEach((at,i)=>play("knock",{v:.5,at,rate:.6+i*.08,pan:i%2?.4:-.4}))}return}
     play("boom",{v:1.2*v,rate:.85});play("crack",{v:.55*v,rate:.75});play("punch",{v:.6*v});[-12,-5,0,7].forEach((n,i)=>note(n,{on:"bell",v:.3*v,at:i*.02,wet:.6}));play("shimmer",{v:.4*v,at:.1,wet:.4});
-    if(again||kind==="ten")return;[[1.15,.5],[2.05,.75],[3.4,.5]].forEach(([at,x])=>{play("boom",{v:x,at,rate:1.15});play("crack",{v:x*.6,at,rate:1.3,pan:-.4});play("crack",{v:x*.6,at:at+.05,rate:1.4,pan:.4})})},
+    if(kind==="split"&&!again){play("shove",{v:.6});note(1,{on:"bell",v:.3,at:.3,wet:.6});play("crack",{v:.6,at:.32,rate:.8})}if(again||kind==="ten"||kind==="split")return;[[1.15,.5],[2.05,.75],[3.4,.5]].forEach(([at,x])=>{play("boom",{v:x,at,rate:1.15});play("crack",{v:x*.6,at,rate:1.3,pan:-.4});play("crack",{v:x*.6,at:at+.05,rate:1.4,pan:.4})})},
   nudge:(soft=0)=>play("pop",{v:soft?.16:.3,rate:soft?1.5:vary(.04),wet:0}),
   // Bidding
   bid:n=>{play("chip"+n%3,{v:.6,rate:vary()});play("chip"+(n+1)%3,{v:.35,at:.05});note(up(Math.min(n-1,11)),{v:.45})},

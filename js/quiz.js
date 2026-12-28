@@ -14,7 +14,7 @@ export const twisted=q=>GROUPS["Sound twists"].includes(q.q);
 const early=q=>q.q==="blur"||q.q==="under"; // these get easier by themselves, so the points fall with the time
 export const CLIPS=[1,3,5,10,30],TIMES=[10,15,30],ROUNDS=[5,10,15,20];
 const LADDER=[1,3,5,10,20];export const FULL=30; // the whole preview
-export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:Object.keys(KINDS),cards:true,rule:"none",mode:"",each:6,show:"full",big:"normal",hate:true,era:true,pace:"normal"};
+export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:Object.keys(KINDS),cards:true,rule:"none",mode:"",each:6,show:"full",big:"normal",hate:true,era:true,pace:"normal",bonus:true,goals:true,win:"votes"};
 // Online rooms drop empty lists and turn some into objects
 export const cfgOf=meta=>{const c={...BASE,...meta.cfg};for(const k of["tiers","genres","labels","kinds"])c[k]=list(meta.cfg?.[k]??BASE[k]);return c};
 export const PRESETS={quick:["Quick play","Songs most of you should know.",{}],party:["Party","15 songs, every kind of question and a house rule.",{tiers:[1,2,3],rounds:15,rule:"wheel"}],
@@ -25,8 +25,8 @@ export const PRESETS={quick:["Quick play","Songs most of you should know.",{}],p
   hate:["Songs you hate","Bad reputations, and shows one of you gave 4 or less.",{tiers:[1,2,3,4],labels:["overrated","overhated","hated",GRUDGE],who:"any"}]};
 // The playlist draft's own quick choices, and its settings: name, choices
 const MIX={mode:"mix",tiers:[1,2,3],who:"any"};
-export const MIXES={classic:["Classic","Big entrances, special cards, 6 songs each.",MIX],hype:["Hype","Twice as many big songs.",{...MIX,big:"stacked"}],just:["Just the songs","No special cards and nothing hated.",{...MIX,cards:false,hate:false}]};
-export const MIX_SETS=[["each","Songs for each player",[[4,4],[5,5],[6,6],[8,8]]],["show","Entrances",[["full","Full"],["short","Short"],["off","Off"]]],["big","Big songs",[["normal","Normal"],["stacked","Stacked"]]],["cards","Special cards",[[true,"On"],[false,"Off"]]],["hate","Hated songs",[[true,"On"],[false,"Off"]]],["era","Show the decade",[[true,"On"],[false,"Off"]]],["pace","Bidding speed",[["relaxed","Relaxed"],["normal","Normal"],["fast","Fast"]]]];
+export const MIXES={classic:["Classic","Big entrances, special cards, 6 songs each.",MIX],hype:["Hype","Twice as many big songs.",{...MIX,big:"stacked"}],just:["Just the songs","No cards, bonuses or goals, and nothing hated.",{...MIX,cards:false,hate:false,bonus:false,goals:false}]};
+export const MIX_SETS=[["each","Songs for each player",[[4,4],[5,5],[6,6],[8,8]]],["show","Entrances",[["full","Full"],["short","Short"],["off","Off"]]],["big","Big songs",[["normal","Normal"],["stacked","Stacked"]]],["cards","Special cards",[[true,"On"],[false,"Off"]]],["hate","Hated songs",[[true,"On"],[false,"Off"]]],["era","Show the decade",[[true,"On"],[false,"Off"]]],["pace","Bidding speed",[["relaxed","Relaxed"],["normal","Normal"],["fast","Fast"]]],["bonus","Playlist bonuses",[[true,"On"],[false,"Off"]]],["goals","Secret goals",[[true,"On"],[false,"Off"]]],["win","The winner is decided by",[["votes","Votes"],["points","Points"]]]];
 // name, what it does, needs friends
 export const RULES={blink:["Blink","Every clip starts at 1 second."],careful:["Careful","A wrong answer costs 300 points."],comeback:["Comeback","Whoever is last scores double.",1],
   throwback:["Throwback night","Only songs from before 2010."],streaks:["On fire","Every right answer in a row is worth 100 more than the last."],rush:["Rush hour","Half the time to answer."],

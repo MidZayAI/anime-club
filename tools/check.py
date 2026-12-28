@@ -311,9 +311,11 @@ def songday(r):  # the daily quiz: a refresh keeps your place, one try a day, a 
 def quiz(r):  # the rules, in thousands of games: one right answer, no repeats, settings respected, fair cards and rules
     t = Tab(r); t.go("songs"); out = t.js((ROOT / "tools/test/quiz.js").read_text("utf-8"), timeout=120); r.info = out["info"]
     for e in out["bad"]: r.errors.append(("", e))
-def mix(r):  # the playlist draft's rules and formula: nobody ends up empty, and no way of spending wins by itself
-    t = Tab(r); t.go("songs"); out = t.js((ROOT / "tools/test/mix.js").read_text("utf-8"), timeout=120); r.info = out["info"]
-    for e in out["bad"]: r.errors.append(("", e))
+def mix(part):  # the playlist draft's rules and formula: nobody ends up empty, and no way of spending wins by itself
+    def f(r):
+        t = Tab(r); t.go("songs"); out = t.js(f"const mixPart={part};" + (ROOT / "tools/test/mix.js").read_text("utf-8"), timeout=120); r.info = out["info"]
+        for e in out["bad"]: r.errors.append(("", e))
+    return f
 def songmix(how):
     def f(r):  # a whole playlist draft. three: with votes and one player's clips blocked. two: only the formula. leave: the host closes the page. none: nobody bids
         n = 2 if how in ("two", "none") else 3
@@ -325,8 +327,8 @@ def songmix(how):
         rest = tabs
         if how == "leave": b.js("await T.until(()=>T.log.filter(x=>x==='bid').length>=2,60000)"); a.go("stats"); rest = tabs[1:]
         r.watch(rest, ("results",), limit=260); [t.js("await testReal(900)") for t in rest]; [t.shot("end") for t in rest]
-        out = json.loads(b.js(ROOM + """const X=await import('/js/mix.js'),l=X.rankMix(s.meta,s.players,s.lots,s.votes),t=X.tableOf(s.meta,s.lots),v=Object.entries(s.votes||{}),shown=[...document.querySelectorAll('.ballot h2')].map(x=>x.innerText);
-          const bad=[];if(v.some(([a,b])=>a===b))bad.push('someone voted for their own playlist');if(shown.join()!==l.l.map(x=>x.p.name).join())bad.push('the page shows '+shown+' but the order is '+l.l.map(x=>x.p.name));if(Object.values(t.money).some(m=>m<0))bad.push('someone overspent');if(l.l.some(x=>!x.songs.length))bad.push('an empty playlist');if(!document.querySelector('h1').innerText.startsWith(l.l[0].p.name))bad.push('wrong winner in the title');
+        out = json.loads(b.js(ROOM + """const X=await import('/js/mix.js'),l=X.rankMix(s.meta,s.players,s.lots,s.votes,s.answers),t=X.tableOf(s.meta,s.lots),v=Object.entries(s.votes||{}),shown=[...document.querySelectorAll('.ballot h2')].map(x=>x.innerText);
+          const bad=[];if(v.some(([a,b])=>a===b))bad.push('someone voted for their own playlist');if(shown.join()!==l.l.map(x=>x.p.name).join())bad.push('the page shows '+shown+' but the order is '+l.l.map(x=>x.p.name));if(Object.values(t.money).some(m=>m<0))bad.push('someone overspent');if(l.l.some(x=>!x.songs.length))bad.push('an empty playlist');const again=X.scoreAll(s.meta,s.players,s.lots,s.builds);for(const x of l.l)if(Math.abs(again[x.uid].total-x.total)>.01||again[x.uid].order.join()!==x.songs.map(y=>y.r).join())bad.push('the saved result is not what the order gives');if(l.l.some(x=>x.marks.length<0))bad.push('a rating is missing: '+l.l.map(x=>x.marks.length));if(!document.querySelector('h1').innerText.startsWith(l.l[0].p.name))bad.push('wrong winner in the title');
           return JSON.stringify([bad,l.l.map(x=>x.p.name+' '+x.songs.length+' songs $'+(100-x.left)+' '+x.votes+'v '+x.total).join(', ')])"""))
         r.info = out[1]
         for e in out[0]: r.errors.append(("b", e))
@@ -431,7 +433,7 @@ def sums(r):  # points shown have to add up, labels have to follow the ratings, 
     if not 40 <= g["wins"] <= 58: r.errors.append(("", f"going for glitched cards wins {g['wins']}%"))
     r.info = f"{s['cards']} cards add up, {s['neg']} below zero; {l['by']}; going for glitched cards wins {g['wins']}% ({g['took']} against {g['avoided']} a game)"
 
-ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songday": songday, "songstory": songstory, "songkinds": songkinds, "songfull": songfull, "quiz": quiz, "mix": mix, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
+ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songday": songday, "songstory": songstory, "songkinds": songkinds, "songfull": songfull, "quiz": quiz, **{f"mix{i + 1}": mix(i) for i in range(3)}, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):

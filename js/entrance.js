@@ -7,13 +7,14 @@ import {cosmos} from "./stage.js";
 import {wave} from "./clips.js";
 
 // The color a special song keeps from its entrance until it's sold. The others take turns.
-const SPECIAL={main:["#3a0a78","rings"],icon:["yellow","rings"],ten:["#24106b","haze"],rust:["#3b2a1c","slabs"]};
+const SPECIAL={main:["#3a0a78","rings"],icon:["yellow","rings"],ten:["#24106b","haze"],rust:["#3b2a1c","slabs"],split:["#e0195f","slabs"]};
 const CARDS={silver:["#cfd8e6","rings"],gold:["#ffc21a","rings"],prism:["#ffd4f1","rings"],glitch:["#14121f","slabs"],shared:["#ff5f9e","trio"]};
 const REST=[["coral","rings"],["cobalt","slabs"],["pink","blobs"],["green","trio"],["#ff7a2f","lines"],["#0a55c4","bubbles"],["#8b5cff","rings"],["#1fc8c8","blobs"]];
 export const styleOf=(q,r,seed="")=>SPECIAL[q.e]||CARDS[q.k]||REST[(r+[...seed].reduce((s,c)=>s+c.charCodeAt(0),0))%REST.length];
 
 const names=l=>(l||[]).length>2?`${l.slice(0,-1).join(", ")} and ${l.at(-1)}`:(l||[]).join(" and ");
 export function claim(q){
+  if(q.g==="anthem")return`You gave it ${q.n} on average`;if(q.g==="banned")return`You gave it ${q.n} on average`;if(q.g==="split")return`${names(q.by)} gave it ${q.n}. ${names(q.lo)} gave it ${q.ln}.`;
   if(q.e==="rust")return`${names(q.by)} gave this show ${q.n}/10`;
   const own=q.o&&`${q.o}'s signature show`,rate=q.by?.length&&`${names(q.by)} gave it ${q.n}/10`;
   return q.e==="ten"?rate||own:q.e==="main"?rate:q.best?"The best-loved song left":"Everybody knows this one"}
@@ -40,14 +41,15 @@ const crowd=()=>h("div.ent-crowd",{"aria-hidden":"true"},h("i"),h("i"),h("i"));
 let heard="";
 /* age: milliseconds since it began. len, hit: how long it takes and when the song hits. key: one for each song. */
 export function entrance({q,key,age,len,hit,players,later,skip,extra}){
-  const kind=q.e,by=q.by||[],big=kind==="main"||kind==="ten",who=by[0]||q.o||"",p=Object.entries(players).find(([,x])=>x.name===who),color=p?seatColor({uid:p[0],...p[1]}):DB.people.find(x=>x.user===who)?.color||"#ffd60a",k=len>4500?1:.42,t0=Date.now()-age,at=()=>(Date.now()-t0-hit)/1000;
+  const kind=q.e,vote=q.g==="anthem",by=vote?[]:q.by||[],big=kind==="main"||kind==="ten",who=by[0]||q.o||"",p=Object.entries(players).find(([,x])=>x.name===who),color=p?seatColor({uid:p[0],...p[1]}):DB.people.find(x=>x.user===who)?.color||"#ffd60a",k=len>4500?1:.42,t0=Date.now()-age,at=()=>(Date.now()-t0-hit)/1000;
   // Sounds: on the hit, once
   if(heard!==key){heard=key;const play=(f,ms)=>{if(ms>-250){const id=setTimeout(f,Math.max(0,ms));later(id)}};
     if(kind==="main"&&hit>2000)[0,1,2].forEach(i=>play(()=>sfx.count(i),200+i*800-age));play(()=>sfx.entrance(kind),hit-age)}
   const line=h("p.ent-line",{role:"status"},claim(q)),last=h("i.ent-wipe",{"aria-hidden":"true"}),foot=h("div.ent-foot",{},extra,skip&&h("button.ent-skip",{"data-quiet":"",onclick:skip},"Skip entrance"));
-  const inside=kind==="rust"?[h("div.ent-grime",{"aria-hidden":"true"}),h("div.ent-tape",{"aria-hidden":"true"},[0,1,2].map(i=>h("p",{style:`--i:${i}`},Array(8).fill(i%2?"KEEP AWAY":"DO NOT BID").join("  ✖  ")))),h("div.ent-mid",{},h("h1.ent-sign",{},"Nobody asked for this"),line)]
+  const inside=kind==="rust"?[h("div.ent-grime",{"aria-hidden":"true"}),h("div.ent-tape",{"aria-hidden":"true"},[0,1,2].map(i=>h("p",{style:`--i:${i}`},Array(8).fill(q.g?"BANNED":i%2?"KEEP AWAY":"DO NOT BID").join("  ✖  ")))),h("div.ent-mid",{},h("h1.ent-sign",{},q.g?"The group voted. Banned.":"Nobody asked for this"),line)]
+    :kind==="split"?[h("div.ent-halves",{},[["hi",q.by,q.n,"loves it"],["lo",q.lo,q.ln,"can't stand it"]].map(([c,l,n,t])=>{const u=l?.[0]||"",e=Object.entries(players).find(([,x])=>x.name===u);return h("div."+c,{style:paint(e?seatColor({uid:e[0],...e[1]}):DB.people.find(x=>x.user===u)?.color||(c==="hi"?"#ffd60a":"#14121f"))},h("b",{},n),h("p",{},`${names(l)} ${l?.length>1?t.replace("loves","love"):t}`))})),h("div.ent-mid",{},h("h1.ent-vs",{},"Splits the room"))]
     :kind==="ten"?[h("div.ent-warp",{"aria-hidden":"true"},Array.from({length:36},(_,i)=>h("i",{style:`--a:${i*137.5%360}deg;--d:${(i*53%100)/100}`}))),cosmos(true),h("div.ent-mid",{},word(who),h("div.ent-badge",{},by.length?[h("b",{},`${q.n}`),"/10"]:h("b",{},"Signature")),by.length>1||!by.length?line:null)]
-    :[kind==="main"&&cosmos(true),lights(),rows(kind==="main"?who:"ICONIC"),wave(calm()),crowd(),pyro(at,kind==="main"?["#ffd60a","#ff4dd2","#2bd9ff","#ffffff"]:["#ffd60a","#ff9d2e","#fff3b0"],k),
-      h("div.ent-mid",{},kind==="main"&&h("p.ent-band",{},"Main event"),word("ICONIC",kind==="main"?".first":""),kind==="main"&&word(who,".then"),line)];
+    :[kind==="main"&&cosmos(true),lights(),rows(vote?"ANTHEM":kind==="main"?who:"ICONIC"),wave(calm()),crowd(),pyro(at,kind==="main"?["#ffd60a","#ff4dd2","#2bd9ff","#ffffff"]:["#ffd60a","#ff9d2e","#fff3b0"],k),
+      h("div.ent-mid",{},kind==="main"&&h("p.ent-band",{},vote?"The group voted":"Main event"),word(vote?"GROUP":"ICONIC",kind==="main"?".first":""),kind==="main"&&word(vote?"ANTHEM":who,".then"),line)];
   return h("section.ent.e-"+kind+(big?".sky":"")+(k<1?".quick":""),{...tone(kind==="rust"?"#17100a":"#08060f"),style:`${tone(kind==="rust"?"#17100a":"#08060f").style};${paint(color)};--late:${-Math.max(0,Math.round(age))}ms;--hit:${hit}ms;--len-ms:${len}ms;--k:${k};--t:${-(Date.now()%60000)}ms;--next:${SPECIAL[kind][0]==="yellow"?"#ffd60a":SPECIAL[kind][0]}`},
     h("div.ent-in",{},inside),h("i.ent-black",{"aria-hidden":"true"}),kind==="main"&&hit>2000&&h("div.ent-count",{"aria-hidden":"true"},[3,2,1].map((n,i)=>h("b",{style:`--i:${i}`},n))),h("i.ent-flash",{"aria-hidden":"true"}),last,foot)}
