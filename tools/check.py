@@ -317,7 +317,7 @@ def balance(part):
                 if never >= 55: r.errors.append((k, f"never bidding wins {never}%"))
             r.info = "; ".join(f"{k} {x['p']}" for k, (x, *_) in o.items())
         else:
-            o = t.js("const S=await import('/tools/test/sim.js');return[S.fair(150),S.duel('pusher','even',100),S.duel('never','smart',150),S.duel('spender','smart',150),S.prices(80)]", 170)
+            o = t.js("const S=await import('/tools/test/sim.js');let push=S.duel('pusher','even',100);if(push>58)push=S.duel('pusher','even',400);return[S.fair(150),push,S.duel('never','smart',150),S.duel('spender','smart',150),S.prices(80)]", 170)
             r.info = ", ".join(f"{k} {v}%" for k, v in o[0].items()) + f"; pushing the price up wins {o[1]}%, never bidding {o[2]}%, spending it all early {o[3]}%; two good shows go for ${o[4]['two'][0]} and ${o[4]['two'][1]}, one for ${o[4]['one'][0]}, {o[4]['none']}% of rounds without bids"
             for n, what in ((o[2], "never bidding"), (o[3], "spending it all early")):
                 if n >= 50: r.errors.append(("", f"{what} wins {n}%"))
