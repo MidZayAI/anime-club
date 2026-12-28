@@ -84,7 +84,7 @@ function playScreen(room,later){
   if(win&&!landed){const id=setInterval(()=>{if(room.now()<flyAt)return;clearInterval(id);if(ui.flown!==r){ui.flown=r;fly(win,r)}},50);later(id)}
   const lists=[...new Set(t.order.map(u=>players[u]?.list).filter(Boolean))],sp=special(song.id,lists),art=sp.kind==="signature"||sp.ten||sp.tens||(q.e==="rust"&&sp.kind==="flop"),pts=win?bonusOf(q,win,players,meta.taste):0,more=(song.lb||[]).filter(l=>l!=="iconic"||!["icon","main"].includes(q.e));
   const top=answer({q:{},late:openAt-now,art:a.col,banner:a.b,cover:h("div.pl-cover"+(art?".art":""),{id:"mix-cover"},art?face({lists,rule:"",order:[],genres:{}},song.id,sp,"",{}):pic(a,{src:a.l||a.c,lazy:false})),
-    kids:[big&&h("p.pl-tag",{},claim(q)),h("h1",{},song.n),h("p.kick",{},song.by),h("p",{},`${a.t}${a.y?`, ${a.y}`:""}`),more.length>0&&h("div.row",{},more.map(l=>h("span.lab."+l,{},LABELS[l]))),
+    kids:[big&&h("p.pl-tag",{},claim(q)),h("h1",{style:`--fit:${Math.min(1,8.2/Math.max(...song.n.split(/[\s-]+/).map(w=>w.length))).toFixed(2)}`},song.n),h("p.kick",{},song.by),h("p",{},`${a.t}${a.y?`, ${a.y}`:""}`),more.length>0&&h("div.row",{},more.map(l=>h("span.lab."+l,{},LABELS[l]))),
       h("p.pl-said",{role:"status",style:win?color(s,win):"--c:#fff;--on:#121216"},win?joke(name,lot.c,q,love):love>=7?"Nobody took it. Ouch.":"Nobody took it."),
       q.k&&win&&h("p.pl-pts",{},q.k==="signature"&&pts===3?`Stolen from ${q.o}, +3`:q.k==="rust"&&!pts?`Hated, but ${name} likes it. No penalty`:`${CARD[q.k][0]}, ${pts?sign(pts):"nothing"}`)]});
   top.classList.add("mix-open");top.prepend(h("span.flash"),h("span.rays"));if(q.e==="main"||q.e==="ten")top.prepend(cosmos(true));
