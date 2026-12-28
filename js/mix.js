@@ -4,20 +4,23 @@ import {list,ratingOf} from "./market.js";
 import {cardOf} from "./auction.js";
 import {fam,poolOf,sid,songOf} from "./quiz.js";
 import {BONUS_MAX,GOAL,bonuses,dealGoals,goalOf,groupOf} from "./bonus.js";
+import {specOf} from "./spec.js";
 
-export const CASH=100,VERSION=3; // VERSION goes up when a draft from before an update can't be finished
-// Milliseconds. crack: it's sold and breaks open. show, big, none: the song is out. order: putting your songs in order. rate: judging the others.
-export const M={lead:1500,settle:900,crack:1300,show:4600,big:7600,none:3200,order:45000,rate:75000};
+export const CASH=100,VERSION=4; // VERSION goes up when a draft from before an update can't be finished
+// Milliseconds. sold: from the hammer to the next song. none: when nobody bid. order: putting your songs in order. pick: choosing the best playlist. crown: the winner.
+export const M={lead:1500,settle:900,sold:2600,big:3400,none:1700,order:45000,pick:15000,crown:4600};
+// The face-off: one round for each place in the playlists. hit: when the better song slams down. sum: bonuses and secret goals, all at once.
+export const duelOf=(meta,rounds)=>{const per=(meta.cfg?.each||6)>6?2500:3000;return{lead:1300,per,hit:per*.4,sum:3400,len:1300+per*rounds+3400}};
 const PACE={relaxed:[15000,8000],normal:[10000,5000],fast:[7000,3500]};
 export const pace=cfg=>{const [first,next]=PACE[cfg?.pace]||PACE.normal;return{first,next}};
 
 /* Entrances: how long, and when the song hits. The song starts there and plays on until the next one.
-   main: iconic and somebody's favorite, or loved by the whole group. icon. ten: somebody's 10/10 or signature show. split: the group can't agree. rust: hated. card: any other special card. */
-// One playlist's turn at the end: a bit of every song
-export const turnOf=(meta,k)=>{const per=eachOf(meta)>6?2300:2800;return{lead:1500,per,len:1500+per*Math.max(1,k)+700}};
-export const ENTER={main:[9000,2700],icon:[7000,1200],ten:[6000,900],split:[6000,900],rust:[5000,700],card:[3000,0],"":[2000,0]};
+   main: iconic and somebody's favorite, or loved by the whole group. icon. ten: somebody's 10/10 or signature show. split: the group can't agree. rust: hated.
+   The rest come in the way their show earned it: q.w is what it's best at, q.l how good, 1 to 4 (spec.js). */
+export const ENTER={main:[9000,2700],icon:[7000,1200],ten:[6000,900],split:[6000,900],rust:[5000,700]};
+const SCENE=[0,2200,2700,3400,4000]; // every other song: the better the show is at what it's best at, the longer
 export const isBig=q=>["main","icon","ten","split","rust"].includes(q.e);
-export function enter(q,cfg){const [len,hit]=ENTER[q.e||(q.k?"card":"")];return cfg?.show==="off"?{len:1500,hit:0}:cfg?.show==="short"?isBig(q)?{len:3200,hit:Math.min(hit,500)}:{len:1800,hit:0}:{len,hit}}
+export function enter(q,cfg){const [len,hit]=ENTER[q.e]||[SCENE[q.l||1],0];return cfg?.show==="off"?{len:1300,hit:0}:cfg?.show==="short"?isBig(q)?{len:3200,hit:Math.min(hit,500)}:{len:1700,hit:0}:{len,hit}}
 // When the current song's bidding opens, and when its music starts
 export const songAt=(meta,cfg)=>Math.min(meta.roundAt,(meta.startAt||meta.roundAt)+enter(list(meta.qs)[meta.round],cfg).hit);
 
@@ -33,7 +36,7 @@ export function bonusOf(q,uid,players,taste){
 const listsOf=players=>[...new Set(players.map(p=>p.list).filter(Boolean))];
 /* One song for each show, with a few spares so nobody ends up with an empty playlist. The host decides everything here, once.
    Every round: s song, e entrance, k card, by whose rating it is, n that rating, o whose signature show, x what a glitch is worth,
-   g what the group's ratings made of it. For a song that splits the room: by and n who loves it, lo and ln who doesn't. */
+   w, l what its show is best at and how good it is there, v which version of a big entrance, g what the group's ratings made of it. For a song that splits the room: by and n who loves it, lo and ln who doesn't. */
 export function buildMix(players,cfg,seed,taste){
   const r=rng(seed),lists=listsOf(players),names=Object.fromEntries(players.filter(p=>p.list).map(p=>[p.list,p.name])),g={lists,seed},say=l=>l.map(u=>names[u]||u);
   const all=shuffle(poolOf(players,cfg),r),n=players.length*cfg.each,used=new Set(),info=new Map();
@@ -54,11 +57,17 @@ export function buildMix(players,cfg,seed,taste){
   for(let i=0;i<big;i++){const q=i===0?main()||icon()||best():(i===1||i===3)&&club()||(i%2?ten()||icon():icon()||ten());if(q)special.push(q)}
   for(let i=0;i<bad;i++){const s=i===0&&take(x=>x.g?.k==="banned")||take(x=>x.low.length&&!x.icon&&!x.tens.length&&!x.sign&&!x.g);if(s)special.push(row(s,"rust"))}
   // The rest: songs that aren't big, unless there's nothing else. Some of them turn up as a card.
-  const normal=()=>take(x=>!x.icon&&!x.tens.length&&!x.sign&&!x.low.length&&!x.g)||take(x=>x.g?.k!=="banned")||take(()=>true),rest=[];let loved=0;
+  // Of the next few that fit, the one whose show is best at something that hasn't come up much, so the entrances differ.
+  const had={},kind=s=>specOf(s.id).k,vary=f=>{const l=[];for(const s of all){if(free(s)&&f(about(s)))l.push(s);if(l.length===12)break}const s=l.sort((a,b)=>(had[kind(a)]||0)-(had[kind(b)]||0))[0];if(s){used.add(fam(s));had[kind(s)]=(had[kind(s)]||0)+1}return s};
+  const normal=()=>vary(x=>!x.icon&&!x.tens.length&&!x.sign&&!x.low.length&&!x.g)||take(x=>x.g?.k!=="banned")||take(()=>true),rest=[];let loved=0;
   while(special.length+rest.length<n){const s=normal();if(!s)break;const q={s:sid(s),e:""};if(cfg.cards){if(about(s).love&&loved<Math.ceil(n/8)){loved++;q.k="shared";q.by=say(lists.filter(u=>rate(u,s)>=8))}else{let x=r();for(const k in PLAIN)if(!q.k&&(x-=PLAIN[k])<0)q.k=k;if(q.k==="glitch")q.x=GLITCH[Math.floor(r()*GLITCH.length)]}}rest.push(q)}
   // Never two special ones in a row, and never first
   const total=special.length+rest.length,many=Math.min(special.length,Math.floor(total/2)),spots=shuffle(Array.from({length:total-many},(_,i)=>i),r).slice(0,many).sort((a,b)=>a-b).map((x,i)=>x+i+1),qs=Array(total),mixed=shuffle(special,r);
   spots.forEach((at,i)=>qs[at]=mixed[i]);const left=[...rest,...mixed.slice(many).map(q=>({s:q.s,e:""}))];for(let i=0;i<total;i++)qs[i]??=left.shift();
+  // Looks: what each show is best at, never the same scene twice in a row, and a new version of a big entrance each time
+  const seen={};for(const q of qs){const x=specOf(songOf(q.s).id);q.w=x.k;q.l=x.level;if(q.e)q.v=(seen[q.e]=(seen[q.e]??Math.floor(r()*3))+1)%3}
+  const same=i=>i>0&&i<total&&!qs[i].e&&!qs[i-1].e&&qs[i].w===qs[i-1].w,clash=()=>qs.reduce((n,_,i)=>n+same(i),0);
+  for(let i=1;i<total;i++)if(same(i)){let best=[clash(),-1];for(let j=0;j<total;j++)if(j!==i&&!qs[j].e){[qs[i],qs[j]]=[qs[j],qs[i]];const n=clash();if(n<best[0])best=[n,j];[qs[i],qs[j]]=[qs[j],qs[i]]}if(best[1]>=0)[qs[i],qs[best[1]]]=[qs[best[1]],qs[i]]}
   const spare=[];while(spare.length<players.length){const s=normal();if(!s)break;spare.push({s:sid(s)})}
   const songs=qs.map(q=>{const song=songOf(q.s);return{song,show:DB.anime[song.id],info:q,tens:tensOf(song)}});
   return{qs,spare,goals:cfg.goals===false?null:dealGoals(players,songs,l=>shuffle(l,r))}}
@@ -107,19 +116,23 @@ export function scoreMix(uid,won,players,meta,build){
   const cfg=meta.cfg||{},l=setOf(uid,won,players,meta,build),r1=x=>Math.round(x*10)/10,sum=k=>r1(l.reduce((s,x)=>s+x[k],0)),goal=meta.goals?.[uid];
   const got=cfg.bonus===false?[]:bonuses(l,eachOf(meta),lovers(meta,players)).filter(b=>b.on),done=goal&&goalOf(goal,l,{uid,list:players[uid]?.list}).ok;
   const rows=[["Song quality",sum("q")],["Your own taste",sum("own")],["The room's taste",sum("room")],["Special cards",Math.max(-CARD_MAX,Math.min(CARD_MAX,sum("card")))],["Playlist bonuses",Math.min(BONUS_MAX,got.reduce((s,b)=>s+b.pts,0))],["Secret goal",done?GOAL:0]];
-  return{rows,order:l.map(x=>x.r),got:got.map(b=>[b.t,b.pts]),goal:!!done,total:r1(rows.reduce((s,x)=>s+x[1],0))}}
-export const scoreAll=(meta,players,lots,builds)=>{const m={...meta,phase:"done"},t=tableOf(m,lots);return Object.fromEntries(t.order.map(u=>[u,scoreMix(u,t.won,players,m,builds?.[u])]))};
+  return{rows,order:l.map(x=>x.r),vals:l.map(x=>r1(x.all)),got:got.map(b=>[b.t,b.pts]),goal:!!done,total:r1(rows.reduce((s,x)=>s+x[1],0))}}
+// Who takes each round of the face-off: everyone's first song meets, then everyone's second. A tie gives nobody the point.
+export function duels(order,final){
+  const n=Math.max(0,...order.map(u=>Object.values(final[u]?.vals||{}).length));return Array.from({length:n},(_,i)=>{const l=order.map(u=>[u,Object.values(final[u]?.vals||{})[i]]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);return l.length&&(l.length<2||l[0][1]>l[1][1])?l[0][0]:""})}
+export const DUEL=1; // points for a round
+export const scoreAll=(meta,players,lots,builds)=>{const m={...meta,phase:"done"},t=tableOf(m,lots),out=Object.fromEntries(t.order.map(u=>[u,scoreMix(u,t.won,players,m,builds?.[u])])),wins=duels(t.order,out);
+  for(const u of t.order){const n=wins.filter(w=>w===u).length*DUEL;out[u].rows.push(["Face-off",n]);out[u].total=Math.round((out[u].total+n)*10)/10}return out};
 // A playlist the way its owner put it, once the order is final
 export const finalSet=(meta,t,u)=>{const l=Object.values(meta.final?.[u]?.order||{}).map(r=>t.won[u].find(x=>x.r===r)).filter(Boolean);return l.length?l:t.won[u]};
 
-/* Who won. With three or more players the picks decide, then the ratings, then the points. With two, or when the host chose points, the points decide.
-   answers.rate[voter] = {player: 1 to 10}. by: what settled it. */
+/* Who won. With three or more players the picks decide, then the points. With two, or when the host chose points, the points decide. by: what settled it. */
 export const byVotes=meta=>list(meta.order).length>2&&meta.cfg?.win!=="points";
-export function rankMix(meta,players,lots,votes,answers){
-  const t=tableOf(meta,lots),final=meta.final||{},vote=byVotes(meta),picked=v=>t.order.includes(votes?.[v])&&votes[v]!==v?votes[v]:"",marks=u=>t.order.filter(v=>v!==u).map(v=>+answers?.rate?.[v]?.[u]).filter(n=>n>=1&&n<=10);
-  const l=t.order.map(u=>{const m=marks(u);return{uid:u,p:players[u]||{name:"?"},songs:finalSet(meta,t,u),all:t.won[u],left:t.money[u],votes:vote?t.order.filter(v=>picked(v)===u).length:0,marks:m,mean:m.length?avg(m):0,total:final[u]?.total||0,rows:list(final[u]?.rows).map(x=>Object.values(x)),got:list(final[u]?.got).map(x=>Object.values(x)),goal:meta.goals?.[u],done:!!final[u]?.goal}});
-  l.sort((a,b)=>(vote?b.votes-a.votes||b.mean-a.mean:0)||b.total-a.total||b.left-a.left||(a.uid<b.uid?-1:1));const[a,b]=l;
-  return{l,vote,by:!b?"points":vote&&a.votes!==b.votes?"votes":vote&&a.mean!==b.mean?"ratings":a.total!==b.total?"points":"money"}}
+export function rankMix(meta,players,lots,votes){
+  const t=tableOf(meta,lots),final=meta.final||{},vote=byVotes(meta),picked=v=>t.order.includes(votes?.[v])&&votes[v]!==v?votes[v]:"";
+  const l=t.order.map(u=>({uid:u,p:players[u]||{name:"?"},songs:finalSet(meta,t,u),all:t.won[u],left:t.money[u],votes:vote?t.order.filter(v=>picked(v)===u).length:0,total:final[u]?.total||0,rows:list(final[u]?.rows).map(x=>Object.values(x)),got:list(final[u]?.got).map(x=>Object.values(x)),goal:meta.goals?.[u],done:!!final[u]?.goal}));
+  l.sort((a,b)=>(vote?b.votes-a.votes:0)||b.total-a.total||b.left-a.left||(a.uid<b.uid?-1:1));const[a,b]=l;
+  return{l,vote,by:!b?"points":vote&&a.votes!==b.votes?"votes":a.total!==b.total?"points":"money"}}
 export function mixMoments(meta,players,lots){
   const t=tableOf(meta,lots),all=t.order.flatMap(u=>t.won[u].filter(x=>!x.free).map(x=>({...x,u,song:songOf(x.s)}))),name=u=>players[u]?.name,out=[],top=all.slice().sort((a,b)=>b.c-a.c)[0],deal=all.filter(x=>x.c<=10).sort((a,b)=>quality(b.song)-quality(a.song))[0],worst=all.filter(x=>x.c>=10).sort((a,b)=>quality(a.song)-quality(b.song))[0],gone=t.unsold.map(x=>songOf(x.s)).sort((a,b)=>quality(b)-quality(a))[0];
   if(top)out.push(["Biggest splurge",`${name(top.u)} paid $${top.c} for ${top.song.n}.`,top.s]);

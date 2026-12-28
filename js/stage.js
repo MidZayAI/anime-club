@@ -69,7 +69,7 @@ const label=s=>s.tens?(s.tens>1?`${["Double","Triple"][s.tens-2]||s.tens+"x"} 10
 const own=s=>s?.kind==="signature"?styleOf(s.owner):"";
 // Signature cards are full art, designed around their show: a foil pattern (tools/foils.py), a font and colors (style.css), and what drifts past when it's also a 10/10. A signature without a design gets plain foil.
 const DESIGN={"A Silent Voice":"water","Dan Da Dan":"spiral","Bleach: Thousand-Year Blood War":"slash","Tsukigakirei":"moon","[Oshi No Ko]":"stars","Look Back":"hatch","86 Eighty-Six":"steel","Horimiya":"petals","Blast of Tempest":"glass"};
-const design=id=>DESIGN[DB.anime[id]?.t]||"plain";
+export const design=id=>DESIGN[DB.anime[id]?.t]||"plain";
 // Shows everyone loves are full art too. Shows someone hates have a design of their own, but only inside the picture (.hated): full art is a reward.
 const isDoom=s=>s?.kind==="flop"&&s.score===1,isFull=s=>s?.kind==="signature"||!!s?.tens,isArt=s=>isFull(s)||s?.kind==="flop",pack=(s,id)=>s.kind==="signature"?design(id):s.tens?"love":isDoom(s)?"doom":"barrel";
 const frame=s=>{if(s.kind==="signature")return paint(listColor(s.owner));const c=(s.by||[s.owner]).map(listColor);
@@ -84,7 +84,7 @@ const layers=(s,src)=>s.kind==="flop"?(isDoom(s)?[
     h("span.wells",{"aria-hidden":"true"},(s.by?.length>1?[0,1]:[0]).map(()=>h("span.well",{},[0,1,2,3].map(i=>h("i.warp",{style:`--k:${i};background-image:url("${src}")`})),h("i.disk"),h("i.core")))),h("i.etch",{"aria-hidden":"true"}),h("span.drift",{"aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("i",{style:`--s:${i}`}))),h("i.wear",{"aria-hidden":"true"})]
   :[h("i.etch",{"aria-hidden":"true"}),h("i.hazard",{"aria-hidden":"true"}),h("span.stamp",{"aria-hidden":"true"},"2/10",h("small",{},s.owner)),h("i.wear",{"aria-hidden":"true"})])
   :[h("i.etch",{"aria-hidden":"true"}),h("i.foil",{"aria-hidden":"true"}),(s.ten||s.tens>1)&&h("span.drift",{"aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("i",{style:`--s:${i}`}))),h("i.seal",{"aria-hidden":"true"})];
-const static_=src=>h("span.static",{"aria-hidden":"true"},h("i",{style:`background-image:url("${src}")`}),h("i",{style:`background-image:url("${src}")`}),h("i"));
+export const static_=src=>h("span.static",{"aria-hidden":"true"},h("i",{style:`background-image:url("${src}")`}),h("i",{style:`background-image:url("${src}")`}),h("i"));
 const shine=(s,big,src)=>isArt(s)?layers(s,src):s?.ten?cosmos(big):s?.kind==="glitch"?static_(src):VARIANTS[s?.kind]?h("span.foil",{"aria-hidden":"true"}):s?.kind&&[h("span.foil",{"aria-hidden":"true"}),big&&s.kind==="shared"&&[0,1,2,3,4,5].map(i=>h("i.spark",{"aria-hidden":"true",style:`--s:${i}`}))];
 // In Blind faith, anything that comes from a rating stays secret until the show is sold.
 const visible=(g,sp,sold)=>g.rule==="blind"&&!sold?{kind:sp.kind==="big"||VARIANTS[sp.kind]?sp.kind:""}:sp;
@@ -328,5 +328,5 @@ export function auctionRoom(room,later){
 export const plus=(g,u,s)=>[[`${GENRES[g.genres[u].g][0]} bonus`,s.id.bonus],...s.extra];
 
 // Full art cards tilt toward the pointer, and the foil catches the light where it is.
-if(matchMedia("(hover:hover)").matches){let on=null;addEventListener("pointermove",e=>{const c=e.target.closest?.(".lot.full");if(on&&on!==c){on.classList.remove("lit")}on=c;if(!c||calm())return;
+if(matchMedia("(hover:hover)").matches){let on=null;addEventListener("pointermove",e=>{const c=e.target.closest?.(".lot.full,.sc.live");if(on&&on!==c){on.classList.remove("lit")}on=c;if(!c||calm())return;
   const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;c.classList.add("lit");for(const [k,v] of [["--mx",x],["--my",y]])c.style.setProperty(k,Math.max(0,Math.min(1,v)).toFixed(3))},{passive:true})}

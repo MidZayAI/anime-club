@@ -12,6 +12,10 @@ import {cosmos} from "./stage.js";
 import {BASE,BID,CLIPS,FULL,FILTERS,GROUPS,GRUDGE,KINDS,LABELS,MIXES,MIX_SETS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,faceOf,fam,lotOf,moments,poolOf,rulesFor,scoreGame,showsIn,sid,songOf,standings,stepsOf,tenOf,timeOf,title,twisted,worth} from "./quiz.js";
 import {copyShare,dayPanel,ranking,resultOf,saveDay,shareText} from "./songday.js";
 import {groupLabel,rate,rater,ratings,watchRatings} from "./taste.js";
+import {songCard} from "./songcard.js";
+import {specOf} from "./spec.js";
+// Three loved songs whose shows are great at different things, for the picture next to the playlist draft
+const adSongs=()=>{const l=[];for(const s of DB.songs.slice().sort((a,b)=>b.love-a.love)){const x=specOf(s.id);if(x.level===4&&!l.some(o=>specOf(o.id).k===x.k||o.id===s.id))l.push(s);if(l.length===3)break}return l};
 
 const WHEEL=6.5; // seconds: the house rule wheel before the first song
 const youtube=s=>h("a",{href:"https://www.youtube.com/results?search_query="+encodeURIComponent(`${s.n} ${s.by}`),target:"_blank",rel:"noopener"},"YouTube");
@@ -27,7 +31,7 @@ export function songsHome(go){
   return{fill:day.fill,nodes:[block("green",h("div.stack.center",{},h("h1",{"data-in":""},"Songs quiz"),h("p.lead",{},`Everyone hears the same clip. Be the first to know it. ${num(DB.songs.length)} songs from shows your group has finished.`),
       h("div.row",{style:"margin-top:12px"},h("button.go",{onclick:()=>make(false)},"Start a room"),h("button.go",{onclick:()=>make(true)},"Play alone")),
       h("form.row",{onsubmit:e=>{e.preventDefault();const c=code.value.trim().toUpperCase();unlock();/^[A-Z]{4}$/.test(c)?go(c):err.textContent="Room codes are 4 letters."}},h("label",{for:"song-code"},"Have a code?"),code,h("button",{},"Join")),err)),
-    day.node,block("#14121f",h("div.g2.wide.mix-ad",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Blind playlist draft"),h("p.lead",{},"You hear a song but don't see its name. Win it with your $100, and it opens up in front of everyone."),h("p",{},"Iconic songs and your friends' favorites get an entrance before the bidding starts. At the end you put your songs in order, and the room picks the best playlist."),h("div.row",{},h("button.go",{onclick:()=>make(false,mixCfg())},"Start a playlist draft"))),h("div.mix-disc",{"aria-hidden":"true"},h("i"),h("b",{},"?")))),
+    day.node,block("#14121f",h("div.g2.wide.mix-ad",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Playlist draft"),h("p.lead",{},"Every song comes in with its show's full art. Outbid your friends with your $100, then put your playlist up against theirs, song by song."),h("p",{},"Iconic songs and your friends' favorites get an entrance before the bidding starts. At the end you put your songs in order for the face-off. With three or more players, the room picks the best playlist."),h("div.row",{},h("button.go",{onclick:()=>make(false,mixCfg())},"Start a playlist draft"))),h("div.ad-fan",{"aria-hidden":"true"},adSongs().map((s,i)=>h("div",{style:`--i:${i-1}`},songCard({s:sid(s)})))))),
     block("pink",h("div.g3",{},step("Eleven kinds of questions","Name the anime, the singer or the year. Spot the character. Then try it backwards, underwater or two songs at once."),step("Steal their favorites","Beat someone to a song from their own 10/10 show and take 200 extra points."),step("Rate every song","Give each song a 1 to 10 at the end. Your taste builds up on your Stats page."))),
     block("cream",h("p",{},"Clips are 30-second previews from Deezer and Apple Music. They pick the part of the song, so you may get the chorus rather than the start."))]};
 }

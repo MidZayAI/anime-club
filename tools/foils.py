@@ -1,4 +1,4 @@
-"""Draws the etched foil patterns for signature cards, shared favorites and hated shows:  python tools/foils.py
+"""Draws the etched foil patterns for signature cards, shared favorites, hated shows and song cards:  python tools/foils.py
 Writes img/foil/*.webp, bright where the foil shows (rust is a picture in color, wear is laid over in hard-light). style.css shines light through them (mask-mode: luminance). Needs numpy and ffmpeg."""
 import concurrent.futures as cf, pathlib, subprocess, sys
 import numpy as np
@@ -157,10 +157,83 @@ def chip(r):  # a card shape with its edges eaten away
     return step(.004, .009, np.minimum(edge, corner) - np.maximum(fbm(r, 12, 12, 5) - .47, 0) * .05)
 
 
-THEMES = (water, spiral, slash, moon, stars, hatch, steel, petals, glass, hearts, scorch, hole, cracks, rust, wear, chip)
+# ---- what a show is best at (js/spec.js): the texture of its song cards in the playlist draft
+def speed(r):  # speed lines, all pulled toward one point
+    x, y = X - .52, Y - .6; d = np.hypot(x, y) + 1e-4; u = np.arctan2(y, x) / (2 * np.pi) + .5; out = np.zeros_like(X)
+    for n, k in ((90, .95), (210, .6), (430, .35)):
+        i = np.floor(u * n).astype(int) % n; keep, start, wide = r.random(n), .16 + r.random(n) * .38, .15 + r.random(n) * .5
+        out = np.maximum(out, (keep[i] < .5) * step(0, .3, d - start[i]) * (1 - step(wide[i] * .5, wide[i] * .5 + .12, np.abs(u * n % 1 - .5))) * k)
+    return clip(out * (.75 + .35 * fbm(r, 8, 8, 3)))
+def brush(r):  # wide strokes of a dry brush, one over the other
+    out = np.zeros_like(X)
+    for i in range(26):
+        t = r.normal() * .35 - .35; cx, cy = r.random(), r.random() * 1.5; L, wide = .24 + r.random() * .3, .035 + r.random() * .06
+        x, y = (X - cx) * np.cos(t) + (Y - cy) * np.sin(t), -(X - cx) * np.sin(t) + (Y - cy) * np.cos(t); y = y - .5 * x * x * r.normal(); q = y / wide
+        hairs = noise(r, 34, 1.3, x=q * .5 + .5, y=x + 1); dry = step(.32 + .35 * clip((x + L) / (2 * L)), .8, hairs); body = (1 - step(.82, 1, np.abs(q) + (hairs - .5) * .35)) * (1 - step(L * .9, L, np.abs(x) + (hairs - .5) * .12))
+        out = out * (1 - body * .85) + body * (.3 + .7 * dry) * (.55 + .45 * r.random())
+    return clip(out)
+def pages(r):  # a page of handwriting, with ink that ran
+    out = np.zeros_like(X); cx = .06
+    while cx < .97:
+        cy = .05 + r.random() * .06; wide = .017
+        while cy < 1.46:
+            if r.random() < .07: cy += .05; continue
+            for _ in range(r.integers(3, 6)):
+                a, b = cx + r.normal() * wide * .45, cy + r.normal() * .008; t = r.choice((0, np.pi / 2, .8, 2.3)) + r.normal() * .15; L = .008 + r.random() * .013
+                stroke(out, a - np.cos(t) * L, b - np.sin(t) * L, a + np.cos(t) * L, b + np.sin(t) * L, .0021, .85, r.normal() * .002)
+            cy += .033
+        cx += .062
+    blot = np.zeros_like(X)
+    for _ in range(7):
+        a, b, q = r.random(), r.random() * 1.5, .012 + r.random() ** 2 * .07; blot = np.maximum(blot, 1 - step(q, q + .003, np.hypot(X - a, Y - b) + (fbm(r, 16, 16, 3) - .5) * q * 1.1))
+    return clip(np.maximum(out * .9 + .14 * step(.55, .8, fbm(r, 3, 50, 3)), blot))
+def contour(r):  # the height lines of a map
+    f = fbm(r, 2.6, 2.6, 4) * 15; g = np.abs(f - np.round(f)); gy, gx = np.gradient(f); s = np.hypot(gx, gy) + 1e-4; near = g / s; bold = np.round(f) % 5 == 0
+    out = np.where(bold, 1 - step(2.6, 4.6, near), (1 - step(1.1, 2.7, near)) * .62); sea = (f < 5.4) * (.12 + .3 * line((Y * 46 + noise(r, 14, 14) * 1.1) % 1 - .5, .07, .08))
+    for k in range(1, 5): out = np.maximum(out, line(X - k / 5, .0008) * .35)
+    for k in range(1, 8): out = np.maximum(out, line(Y - k / 5, .0008) * .35)
+    return clip(np.maximum(out, sea))
+def halftone(r):  # comic book dots, larger toward the corners, behind a burst
+    t = .32; n = 38; x, y = (X * np.cos(t) + Y * np.sin(t)) * n, (-X * np.sin(t) + Y * np.cos(t)) * n; d = np.hypot(X - .5, (Y - .62) * .8); size = clip(.05 + (d - .16) * 1.05 + (fbm(r, 3, 3, 2) - .5) * .25) * .66
+    spot = 1 - step(size, size + .07, np.hypot(x % 1 - .5, y % 1 - .5)); a = np.arctan2(Y - .62, X - .5) / (2 * np.pi) + .5; i = np.floor(a * 34).astype(int) % 34; ray = (np.abs(a * 34 % 1 - .5) < .22) * step(0, .02, d - (.42 + r.random(34)[i] * .16))
+    return clip(np.maximum(spot * .85, ray))
+def claw(r):  # gashes, torn right through
+    out = fbm(r, 60, 7, 3, x=X + Y * .5, y=Y - X * .5) * .16
+    for cx, cy, t, size in ((.62, .5, 2.05, 1), (.22, 1.05, 1.1, .62), (.8, 1.28, 2.2, .5), (.18, .2, 2, .42)):
+        for k in range(4):
+            off = (k - 1.5) * .092 * size; L = (.46 - abs(k - 1.4) * .07) * size; x, y = X - cx - off * np.sin(t), Y - cy + off * np.cos(t); u, v = x * np.cos(t) + y * np.sin(t), -x * np.sin(t) + y * np.cos(t); v = v - .35 * u * u / size
+            wide = .021 * size * np.sqrt(clip(1 - (u / L) ** 2)) * (1.15 - .35 * u / L) + (fbm(r, 60, 60, 2) - .5) * .008; hit = (np.abs(u) < L) * (1 - step(0, .002, np.abs(v) - wide)); out = np.maximum(out, hit * (.72 + .28 * step(-.006, .004, v))); out = np.maximum(out, (np.abs(u) < L) * line(np.abs(v) - wide - .005, .0011) * .6)
+    return clip(out)
+def mosaic(r):  # a mosaic, every stone at its own angle to the light
+    n = 15; out = np.zeros_like(X); j = np.floor(Y * n).astype(int); shift = r.random(40)[j]; i = np.floor(X * n + shift).astype(int); fx, fy = X * n + shift - i, Y * n - j; k = (i * 31 + j * 97) % 997
+    lean, tone = r.random((997, 2)) - .5, r.random(997); edge = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy)) + (noise(r, 90, 90) - .5) * .05; stone = step(.055, .1, edge)
+    return clip(stone * (.2 + .62 * tone[k] ** 1.6 + .5 * (lean[k, 0] * (fx - .5) + lean[k, 1] * (fy - .5))) + stone * (1 - step(.11, .15, edge)) * .22)
+def groove(r):  # a record, held up to the light
+    x, y = X - .5, Y - .62; d = np.hypot(x, y); a = np.arctan2(y, x); rows = .5 + .5 * np.sin(d * 520 + (noise(r, 90, 1, x=d, y=Y * 0) - .5) * 5); gap = np.zeros_like(X)
+    for q in (.2, .335, .49, .66, .83): gap = np.maximum(gap, line(d - q, .0045, .002))
+    light = np.abs(np.cos(a - .7)) ** 9 + .75 * np.abs(np.cos(a - 2.1)) ** 14; hub = line(d - .115, .0022) + line(d - .102, .0008) * .7
+    return clip((.13 + rows * .24 + rows * light * .8) * (1 - gap * .85) * step(.115, .12, d) + hub)
+def impact(r):  # a wall hit once, hard
+    out, cx, cy = np.zeros_like(X), .53, .66; d = np.hypot(X - cx, Y - cy); a = np.arctan2(Y - cy, X - cx) / (2 * np.pi) + .5; n = 23; cut = np.sort(r.random(n)); i = np.searchsorted(cut, a + (noise(r, 9, 9) - .5) * .022) % n
+    left, right = np.where(i == 0, cut[-1] - 1, cut[i - 1]), cut[i]; lean = r.normal(size=n)[i] * .5; flat = d * np.cos(((a + (a > cut[-1]) * (i == 0) * -1) - (left + right) / 2) * 2 * np.pi + lean)  # straight edges between the long cracks
+    rings = np.cumsum(.07 + r.random((n, 9)) * .16, 1) ** 1.12; j = (flat[..., None] > rings[i]).sum(-1); k = i * 10 + j; tone = r.random(n * 10 + 10)[k]; di = np.zeros_like(X); m = 2
+    di = (np.abs(k - np.roll(k, m, 0)) > 0) | (np.abs(k - np.roll(k, m, 1)) > 0) | (np.abs(k - np.roll(k, -m, 0)) > 0) | (np.abs(k - np.roll(k, -m, 1)) > 0)
+    return clip(np.maximum(tone ** 2.2 * .55 + fbm(r, 40, 40, 3) * .12, di * (1 - .45 * clip(d))) * (1 - .5 * step(.055, .03, d)) + (1 - step(.03, .055, d)))
+def dusk(r):  # the last sun over water
+    cx, cy = .5, .6; d = np.hypot(X - cx, Y - cy); sea = .82; a = np.arctan2(Y - cy, X - cx) / (2 * np.pi) + .5; bars = 1 - step(.0, .012, np.sin(Y * 150) * .02 - (Y - cy) * .1 + .012) * (Y > cy); sun = (1 - step(.2, .202, d)) * np.where(Y > cy, bars, 1)
+    ray = step(.5, .62, noise(r, 46, 1, x=a, y=Y * 0)) * step(.215, .26, d) * (.62 - .3 * clip(d)); cloud = step(.56, .74, fbm(r, 2.2, 15, 4)) * .5 * step(.24, .3, d); sky = np.maximum(np.maximum(sun, ray), cloud)
+    far = clip((Y - sea) / .68); u = far ** .55 * 26; row = np.floor(u); wide = 3.2 - far * 1.9; chop = noise(r, 30, 1, x=(X * wide * 6 + row * 7.31) / 30, y=row * 0 + .01) ; wave = step(.5, .6, chop + .22 * np.exp(-((X - cx) / (.16 + far * .22)) ** 2) - .1) * step(.14, .3, u % 1) * (1 - step(.62, .8, u % 1))
+    glow = np.exp(-((X - cx) / (.15 + far * .24)) ** 2); return clip(np.where(Y < sea, sky, wave * (.2 + .8 * glow)) + line(Y - sea, .0014) * .8)
+def grain(r):  # paper: fibres and soft dents. Middle gray changes nothing (hard-light)
+    fib = np.zeros_like(X)
+    for _ in range(420): a, b, t = r.random(), r.random() * 1.5, r.random() * np.pi; stroke(fib, a, b, a + np.cos(t) * .03, b + np.sin(t) * .03, .0007, .5 + r.random() * .5, r.normal() * .006)
+    n = r.random((H, W)).repeat(S, 0).repeat(S, 1); soft = sum(noise(r, f, f, x=X * c + Y * q + 9, y=Y * c - X * q + 9) for f, c, q in ((7, .8, .6), (19, .5, .86), (43, .28, .96), (80, .94, .34))) / 4; return clip(.5 + (n - .5) * .42 + (soft - .5) * .34 + fib * .2)
+
+
+THEMES = (water, spiral, slash, moon, stars, hatch, steel, petals, glass, hearts, scorch, hole, cracks, rust, wear, chip, speed, brush, pages, contour, halftone, claw, mosaic, groove, impact, dusk, grain)
 def make(i):
     f = THEMES[i]; a = clip(f(np.random.default_rng(11 + i))); a = a.reshape(H, S, W, S, *a.shape[2:]).mean((1, 3)); px = (a * 255).astype(np.uint8); to = OUT / f"{f.__name__}.webp"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24" if a.ndim > 2 else "gray", "-s", f"{W}x{H}", "-i", "-", "-c:v", "libwebp", "-quality", "62", str(to)], input=px.tobytes(), check=True); return f"{f.__name__} {to.stat().st_size // 1024} KB"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24" if a.ndim > 2 else "gray", "-s", f"{W}x{H}", "-i", "-", "-c:v", "libwebp", "-quality", "88" if f is grain else "62", str(to)], input=px.tobytes(), check=True); return f"{f.__name__} {to.stat().st_size // 1024} KB"
 
 
 if __name__ == "__main__":  # python tools/foils.py [names]

@@ -326,9 +326,13 @@ def songmix(how):
         for t in tabs: t.js(f"T.mode='{'low' if how == 'none' else 'normal'}'")
         rest = tabs
         if how == "leave": b.js("await T.until(()=>T.log.filter(x=>x==='bid').length>=2,60000)"); a.go("stats"); rest = tabs[1:]
+        if how in ("two", "none"):  # in the face-off: a refresh lands in the same place, and it goes on when the host closes the page
+            b.js("await T.until(()=>/^mix-duel/.test(T.phase()),200000)")
+            if how == "two": b.go("room-" + code); b.js("await T.until(()=>/^mix-(duel|sum|crown)|results/.test(T.phase()),9000)")
+            else: a.go("stats"); rest = [b]
         r.watch(rest, ("results",), limit=260); [t.js("await testReal(900)") for t in rest]; [t.shot("end") for t in rest]
-        out = json.loads(b.js(ROOM + """const X=await import('/js/mix.js'),l=X.rankMix(s.meta,s.players,s.lots,s.votes,s.answers),t=X.tableOf(s.meta,s.lots),v=Object.entries(s.votes||{}),shown=[...document.querySelectorAll('.ballot h2')].map(x=>x.innerText);
-          const bad=[];if(v.some(([a,b])=>a===b))bad.push('someone voted for their own playlist');if(shown.join()!==l.l.map(x=>x.p.name).join())bad.push('the page shows '+shown+' but the order is '+l.l.map(x=>x.p.name));if(Object.values(t.money).some(m=>m<0))bad.push('someone overspent');if(l.l.some(x=>!x.songs.length))bad.push('an empty playlist');const again=X.scoreAll(s.meta,s.players,s.lots,s.builds);for(const x of l.l)if(Math.abs(again[x.uid].total-x.total)>.01||again[x.uid].order.join()!==x.songs.map(y=>y.r).join())bad.push('the saved result is not what the order gives');if(l.l.some(x=>x.marks.length<0))bad.push('a rating is missing: '+l.l.map(x=>x.marks.length));if(!document.querySelector('h1').innerText.startsWith(l.l[0].p.name))bad.push('wrong winner in the title');
+        out = json.loads(b.js(ROOM + """const X=await import('/js/mix.js'),l=X.rankMix(s.meta,s.players,s.lots,s.votes),t=X.tableOf(s.meta,s.lots),v=Object.entries(s.votes||{}),shown=[...document.querySelectorAll('.ballot h2')].map(x=>x.innerText);
+          const bad=[];if(v.some(([a,b])=>a===b))bad.push('someone voted for their own playlist');if(shown.join()!==l.l.map(x=>x.p.name).join())bad.push('the page shows '+shown+' but the order is '+l.l.map(x=>x.p.name));if(Object.values(t.money).some(m=>m<0))bad.push('someone overspent');if(l.l.some(x=>!x.songs.length))bad.push('an empty playlist');const again=X.scoreAll(s.meta,s.players,s.lots,s.builds);for(const x of l.l)if(Math.abs(again[x.uid].total-x.total)>.01||again[x.uid].order.join()!==x.songs.map(y=>y.r).join())bad.push('the saved result is not what the order gives');if(l.vote&&!v.length)bad.push('nobody picked a playlist');if(!document.querySelector('h1').innerText.startsWith(l.l[0].p.name))bad.push('wrong winner in the title');
           return JSON.stringify([bad,l.l.map(x=>x.p.name+' '+x.songs.length+' songs $'+(100-x.left)+' '+x.votes+'v '+x.total).join(', ')])"""))
         r.info = out[1]
         for e in out[0]: r.errors.append(("b", e))

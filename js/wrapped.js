@@ -36,9 +36,9 @@ export function slidesOf(room){
 export function whereIs(l,recap,now){let i=Math.max(0,Math.min(l.length,recap?.i||0)),t=Math.max(0,now-(recap?.at||now));while(i<l.length&&t>=l[i].len){t-=l[i].len;i++}return{i,t}}
 
 // Still going, for someone who refreshes or comes back in the middle
-export const running=(room,make=slidesOf)=>{const r=room.state.meta.recap;if(!r)return false;const S=make(room);return whereIs(S.l,r,room.now()).i<S.l.length};
+export const running=room=>{const r=room.state.meta.recap;if(!r)return false;const S=slidesOf(room);return whereIs(S.l,r,room.now()).i<S.l.length};
 
-export const d=(s,...c)=>({style:`--d:${s}s`,...c[0]});
+const d=(s,...c)=>({style:`--d:${s}s`,...c[0]});
 const face=(s,cls="")=>h("img"+cls,{src:art(s),alt:""});
 function slide(S,x,room,late){
   const {meta,players}=room.state,me=room.uid,P=u=>players[u]||{name:"?"},col=u=>paint(seatColor({uid:u,...P(u)}));
@@ -60,20 +60,19 @@ function slide(S,x,room,late){
   return h("div.st.st-win",{},h("p.kick.in-up",d(.2),"And the winner is"),h("div.st-podium",{},S.table.map((t,i)=>h("div"+(i?"":".first")+".in-up",{style:`${col(t.uid)};--d:${1.2+(n-1-i)*1.5+(i?0:.8)}s`},h("span",{},tie&&t.pts===S.table[0].pts?1:i+1),h("h2",{},t.p.name),h("b",{},num(t.pts))))))}
 
 const ui={key:"",tune:"",said:new Set(),tap:false};
-// make, draw, beat: another game's slides, how each looks, and what happens at which moment (mixend.js has the playlist draft's).
 // done(true) when it played to the end, done(false) when skipped
-export function story(room,later,done,{make=slidesOf,draw=slide,beat}={}){
-  const S=make(room),{meta}=room.state,host=room.isHost(),at=()=>whereIs(S.l,room.state.meta.recap,room.now()),key=room.code+meta.seed;if(ui.key!==key)Object.assign(ui,{key,tune:"",said:new Set(),tap:false,over:false});
+export function story(room,later,done){
+  const S=slidesOf(room),{meta}=room.state,host=room.isHost(),at=()=>whereIs(S.l,room.state.meta.recap,room.now()),key=room.code+meta.seed;if(ui.key!==key)Object.assign(ui,{key,tune:"",said:new Set(),tap:false,over:false});
   let cur=at(),shown=-1;const segs=S.l.map(()=>h("i",{},h("i"))),stage=h("div.st-stage"),bars=h("div.st-segs",{"aria-hidden":"true"},segs);
   const go=i=>room.put({"meta/recap":{i:Math.max(0,i),at:room.now()}}).catch(()=>{}),skip=()=>go(S.l.length);
   const foot=h("div.st-foot",{},h("button.st-tap",{"data-quiet":"",hidden:!ui.tap,onclick:()=>{relock();ui.tap=false;ui.tune="";sing(S.l[at().i]);room.redraw()}},"Tap for sound"),host&&h("button.skip",{"data-quiet":"",onclick:skip},"Skip to results"));
   const root=h("section.story",{"data-tone":HUES[0],"aria-label":"How the game went"},wave(calm()),bars,stage,foot);
   const sing=x=>{if(!x)return;const k=S.qs[x.song]?.s;if(!k||ui.tune===x.at+k)return;const start=!ui.tune;ui.tune=x.at+k;if(!start)hush(.3);setTimeout(()=>{if(ui.tune!==x.at+k||ui.over||!document.querySelector(".story"))return;loop(k,{up:.6}).catch(e=>{if(e.name==="NotAllowedError"){ui.tap=true;foot.firstChild.hidden=false}})},start?0:320);const n=S.l[S.l.indexOf(x)+1];if(n)link(S.qs[n.song].s).catch(()=>{})};
   const once=(t,k,when,f)=>{const id=cur.i+k+(meta.recap?.at||0);if(t>=when&&!ui.said.has(id)){ui.said.add(id);if(t<when+900)f()}};
-  const build=()=>{const x=S.l[cur.i];shown=cur.i;const hue=x.hue||OF[x.k]||HUES[x.i%HUES.length];root.dataset.tone=hue;root.style.cssText=`--bg:${hue};--ink:${onColor(hue)};--alt:${HUES[((x.i||0)+3)%HUES.length]};--late:${-Math.round(cur.t)}ms`;root.dataset.kind=x.k;pageColor(hue);const w=root.querySelector(".wave");w.width=0;stage.replaceChildren(draw(S,x,room));sing(x);S.table.length&&step()};
+  const build=()=>{const x=S.l[cur.i];shown=cur.i;const hue=OF[x.k]||HUES[x.i%HUES.length];root.dataset.tone=hue;root.style.cssText=`--bg:${hue};--ink:${onColor(hue)};--alt:${HUES[((x.i||0)+3)%HUES.length]};--late:${-Math.round(cur.t)}ms`;root.dataset.kind=x.k;pageColor(hue);const w=root.querySelector(".wave");w.width=0;stage.replaceChildren(slide(S,x,room));sing(x);S.table.length&&step()};
   const rows=()=>[...stage.querySelectorAll(".st-table>div")];
   function step(){const x=S.l[cur.i],t=cur.t;segs.forEach((g,i)=>g.firstChild.style.transform=`scaleX(${i<cur.i?1:i>cur.i?0:Math.min(1,t/x.len)})`);
-    if(beat)beat({S,x,t,room,once});else if(x.k==="song"){const from=Math.min(2600,x.len*.48),p=Math.max(0,Math.min(1,(t-from)/800)),e=1-(1-p)**3;for(const r of rows()){const a=+r.dataset.a,b=+r.dataset.b;r.lastChild.textContent=num(a+(b-a)*e);r.classList.toggle("on",t>from-500);r.style.setProperty("--r",t>from+500?r.dataset.to:r.dataset.from)}
+    if(x.k==="song"){const from=Math.min(2600,x.len*.48),p=Math.max(0,Math.min(1,(t-from)/800)),e=1-(1-p)**3;for(const r of rows()){const a=+r.dataset.a,b=+r.dataset.b;r.lastChild.textContent=num(a+(b-a)*e);r.classList.toggle("on",t>from-500);r.style.setProperty("--r",t>from+500?r.dataset.to:r.dataset.from)}
       once(t,"in",60,()=>sfx.flip(cur.i%4));once(t,"pts",from,()=>Object.values(S.rounds[x.i]).some(y=>y.why?.some(w=>w[0].startsWith("Stolen")))?sfx.steal():Object.values(S.rounds[x.i]).some(y=>y.pts>0)&&sfx.combo())}
     else if(x.k==="open")once(t,"in",650,()=>sfx.drum());else if(x.k==="you")once(t,"in",550,()=>sfx.shine(1));
     else if(x.k==="win"){const n=S.many?S.table.length:0;for(let i=1;i<n;i++)once(t,"p"+i,1200+(i-1)*1500,()=>sfx.flip(i%4));once(t,"win",S.many?2000+(n-1)*1500:1000,()=>{const ok=S.many?S.table[0].uid===room.uid:S.table[0].right>=Math.ceil(S.qs.length*.6);ok?(sfx.win(),confetti()):sfx.ruled()})}}

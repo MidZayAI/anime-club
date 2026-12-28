@@ -7,21 +7,20 @@ export const BONUS_MAX=10,GOAL=3;
 const decade=x=>x.show.y&&Math.floor(x.show.y/10)*10;
 const most=(l,f)=>{const m={};for(const x of l)for(const k of[f(x)].flat())if(k)m[k]=(m[k]||0)+1;return Object.entries(m).sort((a,b)=>b[1]-a[1])[0]||["",0]};
 const hated=x=>x.info?.e==="rust",gem=x=>!!x.song.lb?.some(l=>l==="under"||l==="deep"),big=x=>!!x.info?.e&&!hated(x);
-export const needOf=n=>Math.ceil(n*2/3); // how many songs make a theme
+export const needOf=n=>Math.max(3,Math.ceil(n*2/3)); // how many songs make a theme
 const top2=l=>new Set(l.slice().sort((a,b)=>b.base-a.base).slice(0,2));
 
 // Every bonus: name, what it asks for, points, whether this playlist has it. fans: for every player with a list, whether they love a song.
 export function bonuses(l,n,fans=[]){
-  const need=needOf(n),best=top2(l),full=l.length>=Math.min(n,3),nice=x=>x.love>=4&&(x.like==null||x.like>=5),near=f=>l.some((x,i)=>f(x,l[i+1])||l[i+1]&&f(l[i+1],x));
+  const need=needOf(n),best=top2(l),full=l.length>=Math.min(n,3),nice=x=>x.love>=5&&(x.like==null||x.like>=6),near=f=>l.some((x,i)=>f(x,l[i+1])||l[i+1]&&f(l[i+1],x)),ages=Math.min(4,Math.max(2,Math.round(n*.6)));
   const era=most(l,decade),genre=most(l,x=>(x.show.g||[]).filter(g=>g!=="Award Winning")),artist=most(l,x=>x.song.by),theme=artist[1]>1?`Two by ${artist[0]}`:genre[1]>=need?`${genre[1]} ${genre[0]} songs`:era[1]>=need?`${era[1]} songs from the ${era[0]}s`:"";
   return[
-    ["opener","Strong opener","Start with one of your best two",2,full&&best.has(l[0])],
-    ["closer","Big closer","End with one of your best two",2,full&&best.has(l.at(-1))],
-    ["skips","No skips","Every song is at least decent",2,l.length>=n&&l.every(nice)],
-    ["theme","Theme",theme||`${need} songs of one genre or decade, or 2 by one artist`,3,!!theme],
-    ["travel","Time traveler","Songs from 3 decades",2,new Set(l.map(decade).filter(Boolean)).size>2],
-    ["deep","Deep cut","A hidden gem right next to a big song",3,near((a,b)=>b&&gem(a)&&big(b))],
-    ["all","For everyone","A favorite of every player",3,fans.length>1&&fans.every(f=>l.some(f))],
+    ["frame","Start and finish","Your two best songs go first and last",2,full&&best.has(l[0])&&best.has(l.at(-1))],
+    ["skips","No skips","Every song is well liked",2,l.length>=n&&l.every(nice)],
+    ["theme","Theme",theme||`${need} songs of one genre or decade, or 2 by one artist`,2,!!theme],
+    ["travel","Time traveler",`Songs from ${ages} decades`,2,new Set(l.map(decade).filter(Boolean)).size>=ages],
+    ["deep","Deep cut","A hidden gem right next to a big song",2,near((a,b)=>b&&gem(a)&&big(b))],
+    ["all","For everyone",n<5?"A favorite of every player":"Two favorites of every player",2,fans.length>1&&fans.every(f=>l.filter(f).length>1||n<5&&l.some(f))],
     ["redeem","Redemption","A hated song, then one of your best two",3,l.some((x,i)=>hated(x)&&l[i+1]&&best.has(l[i+1]))]
   ].map(([k,t,d,pts,on])=>({k,t,d,pts,on:!!on}))}
 
