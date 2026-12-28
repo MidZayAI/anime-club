@@ -427,6 +427,7 @@ def sums(r):  # points shown have to add up, labels have to follow the ratings, 
     s, l, g = t.js("const S=await import('/tools/test/sim.js');return[await S.sums(70),S.labels(),S.gambling(400)]", 170)
     for x in (s["bad"], l["bad"]):
         if x: r.errors.append(("", x))
+    if not 43 <= g["wins"] <= 55: more = t.js("return (await (await import('/tools/test/sim.js')).gambling(1200)).wins", 170); g["wins"] = round((g["wins"] + 3 * more) / 4)  # close to the limit: 400 games swing by 5% either way, so play more
     if not 40 <= g["wins"] <= 58: r.errors.append(("", f"going for glitched cards wins {g['wins']}%"))
     r.info = f"{s['cards']} cards add up, {s['neg']} below zero; {l['by']}; going for glitched cards wins {g['wins']}% ({g['took']} against {g['avoided']} a game)"
 
