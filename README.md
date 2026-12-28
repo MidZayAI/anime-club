@@ -85,4 +85,6 @@ Genre scores come from `tools/genres.txt`: one line per show, with a letter for 
 - **Difficulty** is how well known a song is (`ease`, 0 to 100): mostly its guess rate in Anime Music Quiz, then YouTube views, Deezer rank and the show's popularity. The tiers split the list 27, 30, 25 and 18 percent, from easy to brutal.
 - **Labels** judge the song apart from its show. The rules are in `tools/song_facts.py`; published lists, awards and hand-made calls are in `tools/song_notes.json`. Songs without enough evidence get none.
 - **Ratings** are saved under `ratings/<player>/<song>`. That needs the `ratings` part of `database.rules.json` to be published. Until then they wait in the player's own browser and are sent later.
+- **Bid on seconds** (`cfg.mode` is `bid`) uses the draft's bids in `lots`. The database only takes bids that go up, so a bid is saved as 21 minus the seconds. A miss costs half the points: without that, blind guesses at 1 second win too often (`tools/test/quiz.js` checks it).
+- **The daily quiz** is in `js/songday.js`. Its game stays in the player's browser, and the score goes to the online gallery like the daily draft's.
 - Songs are `d` plus a Deezer id or `a` plus an Apple id. Changing one loses its ratings.

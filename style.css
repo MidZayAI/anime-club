@@ -431,3 +431,10 @@ dialog.math{border:0;padding:0;background:none;margin:auto;width:min(720px,calc(
 .track .no{background:#121216;color:#fff}[data-tone="#2347ff"] .track .no{background:#ff4d5e;color:#121216}
 .back h2,.back .info p,.rate-row h3{overflow-wrap:anywhere;min-width:0}.back .info{min-width:0}
 .block .g2.wide>.stack{align-content:start}
+/* Bid on seconds */
+.sec{display:grid;gap:14px;justify-items:center;text-align:center;padding:22px 18px}.sec-facts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.sec-facts span{background:var(--ink);color:var(--bg);border-radius:99px;padding:6px 14px;font-weight:700}
+.sec-now{display:grid;justify-items:center;gap:4px;min-width:190px;padding:18px 26px;border-radius:26px;background:var(--c,color-mix(in srgb,var(--ink) 12%,var(--bg)));color:var(--on,var(--ink))}.sec-now strong{font:800 clamp(64px,12vw,104px)/.9 var(--head);letter-spacing:-.04em}.sec-now span{font-weight:700}
+.sec .lead{min-height:1.5em}.sec-bids{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}.sec-bid{display:grid;gap:2px;justify-items:center;border-radius:18px;min-height:68px;background:#fff;color:#121216;box-shadow:0 5px 0 #0003}.sec-bid b{font-size:18px}.sec-bid span{font-weight:400;font-size:14px}
+.track .sat{background:color-mix(in srgb,var(--ink) 22%,var(--bg));color:var(--ink)}.who-bid{font-weight:700}
+@media(max-width:560px){.sec-bids{grid-template-columns:repeat(2,minmax(0,1fr))}.sec{padding:16px 12px;gap:10px}}
+.sec-now.empty{background:color-mix(in srgb,var(--ink) 14%,var(--bg));color:var(--ink)}

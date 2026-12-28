@@ -9,13 +9,14 @@ import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 
 const V=4; // goes up when scores from before an update can't be compared anymore. Records start over then.
-const f=n=>n.toFixed(1),place=n=>n+(["th","st","nd","rd"][n%100>10&&n%100<14?0:n%10]||"th");
+const f=n=>n.toFixed(1);
+export const place=n=>n+(["th","st","nd","rd"][n%100>10&&n%100<14?0:n%10]||"th");
 
 // Days follow each person's own clock, like the date on their phone.
 export const today=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
-const dayNumber=day=>{const [y,m,d]=day.split("-").map(Number);return Math.floor(Date.UTC(y,m-1,d)/864e5)};
-const dayBefore=day=>{const [y,m,d]=day.split("-").map(Number);return today(new Date(y,m-1,d-1))};
-const dayName=day=>{const [y,m,d]=day.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-US",{month:"short",day:"numeric"})};
+export const dayNumber=day=>{const [y,m,d]=day.split("-").map(Number);return Math.floor(Date.UTC(y,m-1,d)/864e5)};
+export const dayBefore=day=>{const [y,m,d]=day.split("-").map(Number);return today(new Date(y,m-1,d-1))};
+export const dayName=day=>{const [y,m,d]=day.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-US",{month:"short",day:"numeric"})};
 // Every house rule comes up once before any repeats.
 export const ruleOf=day=>{const keys=Object.keys(RULES),n=dayNumber(day);return shuffle(keys,rng("rules"+Math.floor(n/keys.length)))[n%keys.length]};
 // past: shows from recent games, which practice avoids. The daily draft has none, since everyone gets the same cards.

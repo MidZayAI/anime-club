@@ -20,5 +20,17 @@ while(games<1200&&i<4000){i++;
 const wins={},cfg={...Q.BASE,who:"any",tiers:[1,2,3,4]},pl=P(names.slice(0,2));
 for(const rule of["none",...Object.keys(Q.RULES)]){if(rule==="throwback")continue;let w=0,n=200;for(let g=0;g<n;g++){const qs=Q.buildRounds(pl,cfg,rule,rule+g),answers=qs.map(q=>Object.fromEntries([["a",.7],["b",.5]].map(([u,p])=>[u,{o:Math.random()<p?q.a:(q.a+1)%q.o.length,t:1+Math.random()*12,k:0}]))),t=Q.standings({cfg,qs,rule,phase:"done"},{a:pl[0],b:pl[1]},answers);w+=t[0].uid==="a"?1:0}wins[rule]=Math.round(100*w/n)}
 for(const k in wins)say(wins[k]>=62,`${k}: the better player only wins ${wins[k]}%`);
+// Bid on seconds: three players who know songs differently well. Always bidding 1 second or never bidding must lose to judging it.
+const D=await import("/js/songday.js"),bcfg={...Q.BASE,...Q.PRESETS.bid[2],who:"any"},know3=()=>one([.05,.3,.6,.9]),hear=n=>1-Math.exp(-n/3.2),chance=(k,n)=>.25+.75*k*hear(n);
+const style={judge:k=>{for(let n=1;n<=20;n++)if(chance(k,n)>.52)return n;return 99},one:()=>1,never:()=>99,careful:k=>k>.5?10:99};
+const duel=(names,n=700)=>{const win=names.map(()=>0),us=names.map((_,i)=>"u"+i),pl=Object.fromEntries(us.map((u,i)=>[u,{list:"",name:u}])),list3=P(DB.people.map(p=>p.user));for(let g=0;g<n;g++){const qs=Q.buildRounds(list3,bcfg,"none","bid"+g%40),lots={},answers={};
+  qs.forEach((q,i)=>{const k=us.map(know3),want=names.map((s,j)=>style[s](k[j])),low=Math.min(...want),w=one(us.filter((_,j)=>want[j]===low)),second=Math.min(20,...want.filter((_,j)=>us[j]!==w)),j=us.indexOf(w),secs=low>20?0:Math.max(low,low===second?low:second-1);lots[i]=secs?{bids:[{uid:w,c:21-secs,at:1}],sold:{n:"1",at:2}}:{sold:{n:"0",at:2}};answers[i]=secs?{[w]:{o:Math.random()<chance(k[j],secs)?q.a:9,t:1}}:Object.fromEntries(us.map((u,x)=>[u,{o:Math.random()<chance(k[x],10)?q.a:9,t:1}]))});
+  const t=Q.standings({cfg:bcfg,qs,rule:"none",phase:"done"},pl,answers,lots);win[us.indexOf(t[0].uid)]++}return win.map(x=>Math.round(100*x/n))};
+const bidding={};for(const s of["one","never","careful"]){const w=duel([s,"judge","judge"]);bidding[s]=w[0];say(w[0]<36,`bidding "${s}" wins ${w[0]}% against two players who judge each song`)}
+for(let g=0;g<60;g++){const qs=Q.buildRounds(P(names),{...bcfg},"none","k"+g);say(qs.every(q=>q.q!=="who"),"bid on seconds asked whose show it is")}
+// The daily songs: ten a day from the right tiers, no show twice that day, and hardly any repeats within a month
+const lastSeen=new Map();let repeats=0;for(let d=0;d<30;d++){const day=new Date(2026,11,27+d),k=[day.getFullYear(),day.getMonth()+1,day.getDate()].map(x=>String(x).padStart(2,"0")).join("-"),qs=D.roundsOf(k),tiers=qs.map(q=>Q.songOf(q.s).lv).sort().join("");
+  say(tiers==="1111222334",`daily tiers on ${k}: ${tiers}`);say(new Set(qs.map(q=>Q.fam(Q.songOf(q.s)))).size===10,"the daily quiz has a show twice");say(JSON.stringify(qs)===JSON.stringify(D.roundsOf(k)),"the daily songs change between visits");for(const q of qs){if(lastSeen.has(q.s))repeats++;lastSeen.set(q.s,d)}}
+say(repeats<15,`${repeats} daily songs repeat within a month`);
 const mean=glitch.reduce((a,b)=>a+b,0)/glitch.length;say(Math.abs(mean-1)<.2,`glitched cards average x${mean.toFixed(2)}`);say(games>300,`only ${games} games`);
-return{bad:[...bad].slice(0,12),info:`${games} games, ${blocked} blocked, ${JSON.stringify(kinds)}, better player wins ${JSON.stringify(wins)}, glitch x${mean.toFixed(2)}`}
+return{bad:[...bad].slice(0,12),info:`${games} games, ${blocked} blocked, ${JSON.stringify(kinds)}, better player wins ${JSON.stringify(wins)}; bids: ${JSON.stringify(bidding)}; ${repeats} daily repeats; glitch x${mean.toFixed(2)}`}

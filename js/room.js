@@ -45,9 +45,9 @@ export async function createRoom(game,meta={},solo=false){const b=await backend(
 
 // Follow a room. onState gets the whole tree plus helpers; returns a function that leaves it.
 // The daily draft and practice live in this browser under the person's name, so they carry on after closing the page.
-const alone=code=>/^(DAILY|PRACTICE)-/.test(code);
+const alone=code=>/^(DAILY|PRACTICE|SONGDAY)-/.test(code);
 export async function startSolo(code,meta,player){const b=await backend(true),at=`rooms/${code}/`;
-  await b.put({[at+"meta"]:{...meta,host:"me"},[at+"players"]:{me:{...player,at:Date.now(),online:true}},[at+"genres"]:null,[at+"left"]:null,[at+"lots"]:null})}
+  await b.put({[at+"meta"]:{...meta,host:"me"},[at+"players"]:{me:{...player,at:Date.now(),online:true}},[at+"genres"]:null,[at+"left"]:null,[at+"lots"]:null,[at+"answers"]:null})}
 
 export async function openRoom(code,onState,solo=code==="SOLO"||alone(code)){
   const b=await backend(solo),uid=alone(code)?"me":b.uid,at=`rooms/${code}/`;let state=null,quit=null,joining=false;
