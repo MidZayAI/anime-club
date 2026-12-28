@@ -7,7 +7,7 @@ const T=window.T={W,B,$,$$,log:JSON.parse(sessionStorage.t_log||"[]"),get mode()
   async until(f,ms=60000){for(let t=0;t<ms;t+=100){const v=typeof f==="string"?B(f):f();if(v)return v;await W(100)}throw Error("waited too long for "+f)},
   async tap(t){(await T.until(t)).click();await W(300)},
   // Which screen is showing, for screenshots and for noticing a stuck page
-  phase(){const h=$("#app h1,#app h2")?.innerText||"";return /(tonight|today)'s house rule/i.test($("#app").innerText)?"rule":$(".nova")?"takeover":$(".mix-price")?($(".crack")?"mix-sold":"mix-bid"):$(".mix-open")?"mix-reveal":$(".mix-album")?"mix-show":$(".votes")?"mix-count":$(".vote")?"mix-vote":$(".showdown")?"showdown":$(".placing .tile")?"slots":$(".placing")?"gamble":$(".bidding")?"bid":$(".pickable")?"pick":$(".unveil")?"mystery":$(".genre")?"genre":$(".mk")?"solo":$(".block-lot")?"place":$(".sec")?"seconds":$(".opts")?($(".card.turned")?"song-answer":"song"):$(".lots")?($(".turn")?"watch":"reveal"):/wins|tie|got them|so close|takes it|first (score|place)|today$|new record|best yet|good try|all done/i.test(h)?"results":/would you watch/i.test(h)?"vote":h.toLowerCase().replace(/[^a-z]+/g,"-").slice(0,24)||"other"},
+  phase(){const h=$("#app h1,#app h2")?.innerText||"";return /(tonight|today)'s house rule/i.test($("#app").innerText)?"rule":$(".nova")?"takeover":$(".mix-price")?($(".crack")?"mix-sold":"mix-bid"):$(".mix-open")?"mix-reveal":$(".mix-album")?"mix-show":$(".votes")?"mix-count":$(".vote")?"mix-vote":$(".showdown")?"showdown":$(".placing .tile")?"slots":$(".placing")?"gamble":$(".bidding")?"bid":$(".pickable")?"pick":$(".unveil")?"mystery":$(".genre")?"genre":$(".mk")?"solo":$(".block-lot")?"place":$(".sec")?"seconds":$(".story")?"story-"+$(".story").dataset.kind:$(".q-bonus")?"bonus":$(".opts")?($(".ask.turned")?"song-answer":"song"):$(".lots")?($(".turn")?"watch":"reveal"):/wins|tie|got them|so close|takes it|first (score|place)|today$|new record|best yet|good try|all done/i.test(h)?"results":/would you watch/i.test(h)?"vote":h.toLowerCase().replace(/[^a-z]+/g,"-").slice(0,24)||"other"},
   state(){return T.phase()+"|"+$("#app").innerText.replace(/\d+s\b/g,"").length+"|"+($(".route .now,.track .now")?.innerText||"")+"|"+($(".purses")?.innerText||"")+"|"+T.log.length}};
 
 setInterval(()=>{const a=$("#app"),h=T.phase();if(!a)return;
@@ -15,7 +15,7 @@ setInterval(()=>{const a=$("#app"),h=T.phase();if(!a)return;
   if(/\bundefined\b|\bNaN\b|\[object/.test(a.innerText))once("broken text: "+h);
   // The page hides anything that sticks out, so measure the pieces themselves once they have stopped moving
   if($(".fx")||document.body.classList.contains("quake")||a.classList.contains("enter"))return;
-  for(const b of $$("#app button,#app h1,#app h2,.bidding,.purses,.lots,.board,.duo-pic")){if(b.closest(".cast,.route,.recap,.scene,.shut,.pre,[data-in],.dealt,.in")||b.getAnimations().length)continue;
+  for(const b of $$("#app button,#app h1,#app h2,.bidding,.purses,.lots,.board,.duo-pic")){if(b.closest(".cast,.route,.recap,.scene,.shut,.pre,[data-in],.dealt,.in,.q-in,.in-up,.in-big,.in-side")||b.getAnimations().length)continue;
     const r=b.getBoundingClientRect();if(r.width&&(r.left<-2||r.right>testWidth+2))once("sticks out: "+(b.id||b.className||b.tagName)+" on "+h)}},400);
 
 const caps=[9,14,3,20,7,11,18,5],round=()=>Number($$(".purses>*")[0]?.innerText.match(/(\d) of 8/)?.[1]??$$(".route .done,.route s").length);let key="",cap=0,rnd=0;

@@ -7,8 +7,8 @@ export const LABELS={iconic:"Iconic",critics:"Critics' choice",better:"Better th
 export const GRUDGE="grudge",FILTERS={...LABELS,[GRUDGE]:"From a show someone hates"};
 export const WHO={all:"Everyone has seen it",half:"At least half have",any:"Anyone has"};
 export const KINDS={anime:"Name the anime",name:"Name the song or artist",who:"Whose show is it?"};
-export const CLIPS=[1,3,5,10],TIMES=[10,15,30],ROUNDS=[5,10,15,20];
-const LADDER=[1,3,5,10,20];
+export const CLIPS=[1,3,5,10,30],TIMES=[10,15,30],ROUNDS=[5,10,15,20];
+const LADDER=[1,3,5,10,20];export const FULL=30; // the whole preview
 export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:["anime","name","who"],cards:true,rule:"none",mode:"",each:4};
 // Online rooms drop empty lists and turn some into objects
 export const cfgOf=meta=>{const c={...BASE,...meta.cfg};for(const k of["tiers","genres","labels","kinds"])c[k]=list(meta.cfg?.[k]??BASE[k]);return c};
@@ -54,7 +54,7 @@ export function poolOf(players,cfg,rule){
   return DB.songs.filter(s=>{const a=DB.anime[s.id];return cfg.tiers.includes(s.lv)&&(!sets.length||n(a.f)>=need)&&(!cfg.from||a.y>=cfg.from)&&(!cfg.to||a.y<=cfg.to)&&(!cfg.genres.length||a.g.some(g=>cfg.genres.includes(g)))&&(rule!=="throwback"||a.y<2010)&&label(s)})}
 export const showsIn=pool=>new Set(pool.map(fam)).size;
 // Rules that can work with these players and settings
-export const rulesFor=(players,cfg)=>Object.keys(RULES).filter(k=>cfg.mode!=="mix"&&(cfg.mode!=="bid"||BID_RULES.includes(k))&&(k!=="comeback"||players.length>1)&&(k!=="throwback"||showsIn(poolOf(players,cfg,k))>=cfg.rounds)&&(k!=="opposite"||showsIn(poolOf(players,cfg).filter(s=>hatedBy(players,s.id).length))>=3)&&(k!=="blink"||cfg.clip>1));
+export const rulesFor=(players,cfg)=>Object.keys(RULES).filter(k=>cfg.mode!=="mix"&&(cfg.mode!=="bid"||BID_RULES.includes(k))&&(k!=="comeback"||players.length>1)&&(k!=="throwback"||showsIn(poolOf(players,cfg,k))>=cfg.rounds)&&(k!=="opposite"||showsIn(poolOf(players,cfg).filter(s=>hatedBy(players,s.id).length))>=3)&&(k!=="blink"||cfg.clip>1&&cfg.clip!==FULL));
 
 // ---- what a song can be asked about
 const scored=id=>DB.people.map(p=>[p.user,ratingOf(p.user,id)||0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
@@ -91,8 +91,10 @@ export function buildRounds(players,cfg,rule,seed,only){
   return rounds.map((x,i)=>{let c="",m=1;if(cfg.cards||rule==="loaded"){let p=r()*(rule==="loaded"?.375:1);for(const k in CARDS)if(!c&&(p-=CARDS[k][1])<0)c=k;m=c==="glitch"?GLITCH[Math.floor(r()*6)]:c?CARDS[c][2]:1}
     return{...x,c,x:m}})}
 
-export const clipSteps=(cfg,rule)=>LADDER.filter(x=>x>=(rule==="blink"?1:cfg.clip)).slice(0,4);
-export const limitOf=(cfg,rule)=>rule==="rush"?cfg.time/2:cfg.time;
+export const clipSteps=(cfg,rule)=>cfg.clip===FULL?[FULL]:LADDER.filter(x=>x>=(rule==="blink"?1:cfg.clip)).slice(0,4);
+export const limitOf=(cfg,rule)=>(cfg.clip===FULL?FULL:cfg.time)/(rule==="rush"?2:1);
+// Full clips are all about speed: 1,000 points right away, falling fast at first, down to 200.
+export const speedy=x=>Math.round((200+800*(1-Math.max(0,Math.min(1,x)))**2)/10)*10;
 export const STEAL=200;
 
 /* Every player's points, worked out from the answers alone, so all screens agree.
@@ -109,7 +111,7 @@ export function scoreGame(meta,players,answers,lots){
         const sat=!!w&&u!==w;if(!sat)run[u]=ok?run[u]+1:0;out[u]={ok,pts:why.reduce((s,x)=>s+x[1],0),run:run[u],why,t:got[u]?.t,answered:!!got[u],sat,secs:u===w?lot.secs:0,missed:u===w&&!hit,v}}
       for(const u of uids)sum[u]+=out[u].pts;return out}
     for(const u of uids){const a=got[u],ok=a?.o===q.a,why=[];if(ok)run[u]++;else run[u]=0;
-      if(ok){const quick=Math.max(250,Math.round((1000-200*(a.k||0)-750*Math.max(0,Math.min(1,a.t/limit))*.6)/10)*10);why.push(["Right answer",quick]);
+      if(ok){const quick=cfg.clip===FULL?speedy(a.t/limit):Math.max(250,Math.round((1000-200*(a.k||0)-750*Math.max(0,Math.min(1,a.t/limit))*.6)/10)*10);why.push(["Right answer",quick]);
         if(meta.rule==="streaks"){if(run[u]>1)why.push([`${run[u]} in a row`,100*(run[u]-1)])}else if(run[u]>=3)why.push([`${run[u]} in a row`,200]);
         if(u===steal)why.push([`Stolen from ${tens[0]}`,STEAL]);
         let now=why.reduce((s,x)=>s+x[1],0);const times=(m,t)=>{if(m!==1){const d=Math.round(now*(m-1)/10)*10;why.push([t,d]);now+=d}};

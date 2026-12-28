@@ -32,5 +32,7 @@ for(let g=0;g<60;g++){const qs=Q.buildRounds(P(names),{...bcfg},"none","k"+g);sa
 const lastSeen=new Map();let repeats=0;for(let d=0;d<30;d++){const day=new Date(2026,11,27+d),k=[day.getFullYear(),day.getMonth()+1,day.getDate()].map(x=>String(x).padStart(2,"0")).join("-"),qs=D.roundsOf(k),tiers=qs.map(q=>Q.songOf(q.s).lv).sort().join("");
   say(tiers==="1111222334",`daily tiers on ${k}: ${tiers}`);say(new Set(qs.map(q=>Q.fam(Q.songOf(q.s)))).size===10,"the daily quiz has a show twice");say(JSON.stringify(qs)===JSON.stringify(D.roundsOf(k)),"the daily songs change between visits");for(const q of qs){if(lastSeen.has(q.s))repeats++;lastSeen.set(q.s,d)}}
 say(repeats<15,`${repeats} daily songs repeat within a month`);
+// Full clip: speed decides. Never more for a slower answer, 1,000 at once and 200 at the end, and each second costs more early on
+{const f=[...Array(31)].map((_,t)=>Q.speedy(t/30));say(f[0]===1000&&f[30]===200&&f.every((x,i)=>!i||x<=f[i-1])&&f[0]-f[5]>f[10]-f[15]&&f[10]-f[15]>f[20]-f[25],"full clip points: "+f);say(Q.clipSteps({clip:Q.FULL},"none").length===1&&Q.limitOf({clip:Q.FULL,time:15},"none")===30,"a full clip isn't one 30-second step")}
 const mean=glitch.reduce((a,b)=>a+b,0)/glitch.length;say(Math.abs(mean-1)<.2,`glitched cards average x${mean.toFixed(2)}`);say(games>300,`only ${games} games`);
 return{bad:[...bad].slice(0,12),info:`${games} games, ${blocked} blocked, ${JSON.stringify(kinds)}, better player wins ${JSON.stringify(wins)}; bids: ${JSON.stringify(bidding)}; ${repeats} daily repeats; glitch x${mean.toFixed(2)}`}

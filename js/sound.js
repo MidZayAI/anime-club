@@ -1,27 +1,33 @@
 // Sound effects. The recordings are in one file, audio/sounds.mp3, made by tools/sounds.py. Nothing plays before the first tap, while muted, or over a song clip.
 import {store} from "./core.js";
 const AT={"slide0":[0.09,0.22],"slide1":[0.4,0.22],"slide2":[0.71,0.22],"slide3":[1.02,0.22],"flip0":[1.33,0.3],"flip1":[1.72,0.3],"flip2":[2.11,0.3],"flip3":[2.5,0.3],"fan":[2.89,0.6],"shove":[3.58,0.3],"chip0":[3.97,0.16],"chip1":[4.22,0.16],"chip2":[4.47,0.16],"chips":[4.72,0.298],"wood":[5.108,0.1],"knock":[5.298,0.16],"plank":[5.548,0.3],"thud":[5.938,0.4],"punch":[6.428,0.35],"crack":[6.868,0.5],"pop":[7.458,0.09],"chime":[7.638,0.95],"bell":[8.678,1.9],"swell":[10.668,1.75],"boom":[12.508,1.5],"shimmer":[14.098,2.6]};
-let ctx=null,bus=null,echo=null,clips=null,muted=store.get("club-mute",false),busy=()=>false;
+// Two volumes, 0 to 1, and one mute for everything. The old speaker button only turned the effects off.
+const vols={music:.85,fx:store.get("club-mute",false)?0:.85,off:false,...store.get("club-volume",{})};
+let ctx=null,bus=null,echo=null,out=null,music=null,clips=null,busy=()=>false;
 export const quietWhen=f=>busy=f;
-export const isMuted=()=>muted;
-export function setMuted(v){muted=v;store.set("club-mute",v);if(v)ctx?.suspend();else wake()}
+export const isMuted=()=>vols.off;
+export const volume=k=>vols.off?0:vols[k],slider=k=>vols[k];
+const spread=()=>{if(ctx){const t=ctx.currentTime;music.gain.setTargetAtTime(volume("music")**1.6,t,.03);out.gain.setTargetAtTime(volume("fx")**1.6,t,.03)}};
+export function setVolume(k,v){vols[k]=v;if(k!=="off"&&v>0)vols.off=false;store.set("club-volume",vols);spread();wake()}
+// What the song player plugs into. It only exists after the first tap.
+export const mixer=()=>ctx&&{ctx,music};
 // Everything goes through one limiter, so sounds that land together never distort. Some of it also goes through a small room.
 export function setup(c){
   const end=c.createDynamicsCompressor(),out=c.createGain(),tone=c.createBiquadFilter(),wet=c.createGain(),hall=c.createConvolver(),n=Math.floor(c.sampleRate*1.1),b=c.createBuffer(2,n,c.sampleRate);
-  Object.entries({threshold:-14,knee:10,ratio:14,attack:.002,release:.16}).forEach(([k,v])=>end[k].value=v);out.gain.value=.8;tone.type="highshelf";tone.frequency.value=6000;tone.gain.value=-4;
+  Object.entries({threshold:-14,knee:10,ratio:14,attack:.002,release:.16}).forEach(([k,v])=>end[k].value=v);out.gain.value=.85;tone.type="highshelf";tone.frequency.value=6000;tone.gain.value=-4;
   for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);let y=0;for(let i=0;i<n;i++){y+=.32*((Math.random()*2-1)-y);d[i]=y*Math.exp(-5*i/n)}}
-  hall.buffer=b;wet.gain.value=.55;wet.connect(hall).connect(tone);tone.connect(end).connect(out).connect(c.destination);return{bus:tone,echo:wet}}
+  hall.buffer=b;wet.gain.value=.55;wet.connect(hall).connect(tone);tone.connect(end).connect(out).connect(c.destination);return{bus:tone,echo:wet,out}}
 const load=c=>fetch(new URL("audio/sounds.mp3"+(window.FILES?.["sounds.mp3"]?"?v="+window.FILES["sounds.mp3"]:""),document.baseURI)).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,no)=>c.decodeAudioData(b,ok,no)));
 let trying=false;
-function wake(){if(muted)return;const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
-  if(!ctx){ctx=new A();({bus,echo}=setup(ctx))}
+export function wake(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+  if(!ctx){ctx=new A();({bus,echo,out}=setup(ctx));music=ctx.createGain();music.connect(ctx.destination);spread()}
   if(!clips&&!trying){trying=true;load(ctx).then(b=>clips=b).catch(()=>{}).finally(()=>trying=false)} // no file, no sound: the next tap tries again
   if(ctx.state!=="running")ctx.resume().catch(()=>{})}
 // v: how loud. at: seconds from now. rate: speed and pitch. pan: -1 left to 1 right. wet: how much room. len: cut it short.
 let desk=null;
 export const playOn=d=>desk=d; // for tests: play into another context
 function play(name,{v=1,at=0,rate=1,pan=0,wet=.12,len}={}){
-  const d=desk||(ctx&&clips&&!muted&&!busy()?{ctx,bus,echo,clips}:null),a=AT[name];if(!d||!a)return;const c=d.ctx,t=c.currentTime+at,s=c.createBufferSource(),g=c.createGain(),long=len??a[1]/rate;
+  const d=desk||(ctx&&clips&&volume("fx")&&!busy()?{ctx,bus,echo,clips}:null),a=AT[name];if(!d||!a)return;const c=d.ctx,t=c.currentTime+at,s=c.createBufferSource(),g=c.createGain(),long=len??a[1]/rate;
   s.buffer=d.clips;s.playbackRate.value=rate;g.gain.setValueAtTime(v,t);if(len){g.gain.setValueAtTime(v,t+len*.6);g.gain.linearRampToValueAtTime(0,t+len)}
   let last=s.connect(g);if(pan&&c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=pan;last=last.connect(p)}
   last.connect(d.bus);if(wet){const w=c.createGain();w.gain.value=wet;last.connect(w).connect(d.echo)}

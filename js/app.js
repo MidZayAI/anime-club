@@ -6,7 +6,7 @@ import {enter,playedPage,seeGallery,watchBoard,whoPage} from "./solo.js";
 import {watchRatings} from "./taste.js";
 import {enterDay,playedDay,watchDay,whoDay} from "./songday.js";
 import {hush,songRoom,songsHome} from "./songs.js";
-import {isMuted,setMuted} from "./sound.js";
+import {isMuted,setVolume,sfx,slider} from "./sound.js";
 import {animate,still} from "./motion.js";
 
 const app=document.getElementById("app");let leave=null,timers=[],visit=0,follow=null;
@@ -54,7 +54,7 @@ async function route(){
   const draw=room=>{if(my!==visit)return;if(held){owed=()=>draw(room);return}const s=room.state;
     if(!s?.meta)return show(block("yellow",h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{style:"margin-top:24px"},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Songs quiz"))));
     const me=room.me();
-    if(s.meta.next){if(document.querySelector(".showdown")){room.redraw=()=>draw(room);return} // let the ending play out first
+    if(s.meta.next){if(document.querySelector(".showdown,.story")){room.redraw=()=>draw(room);return} // let the ending play out first
       if(me)follow={list:me.list||"",name:me.name,knows:me.knows||""};return goRoom(s.meta.next)}
     if(!me&&follow){const f=follow;follow=null;room.join(f).catch(()=>{});return} // rejoin as the same person after "again"
     if(me&&room.code==="SOLO")follow={list:me.list||"",name:me.name,knows:me.knows||""};
@@ -77,9 +77,14 @@ async function route(){
   }
   open(homePage());
 }
-const speaker=document.getElementById("sound"),wave=()=>{const off=isMuted();speaker.setAttribute("aria-label",off?"Turn sound effects on":"Turn sound effects off");speaker.title=speaker.getAttribute("aria-label");
+// The speaker opens a small panel with the volumes.
+const speaker=document.getElementById("sound"),wave=()=>{const off=isMuted()||(!slider("music")&&!slider("fx"));speaker.setAttribute("aria-label","Volume");speaker.title="Volume";
   speaker.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/>${off?'<path d="M16 9.5l5 5m0-5l-5 5"/>':'<path d="M15.5 9a4.5 4.5 0 010 6M18.5 6.5a8 8 0 010 11"/>'}</svg>`};
-speaker.onclick=()=>{setMuted(!isMuted());wave()};wave();
+const panel=h("div.volume",{id:"volume",hidden:true,role:"group","aria-label":"Volume"}),bars=[["music","Music"],["fx","Sound effects"]].map(([k,t])=>{const n=h("span",{}),i=h("input",{type:"range",min:0,max:100,step:5,id:"vol-"+k,oninput:()=>{setVolume(k,i.value/100);fill()},onchange:()=>k==="fx"&&sfx.slot()});return{k,n,i,row:h("div",{},h("label",{for:"vol-"+k},t),n,i)}}),hushAll=h("button",{type:"button","data-quiet":"",onclick:()=>{setVolume("off",!isMuted());fill()}});
+const fill=()=>{for(const b of bars){const v=Math.round(slider(b.k)*100);b.i.value=v;b.n.textContent=v+"%";b.i.style.setProperty("--v",v/100)}panel.classList.toggle("off",isMuted());hushAll.textContent=isMuted()?"Turn sound on":"Mute everything";wave()},shut=()=>{panel.hidden=true;speaker.setAttribute("aria-expanded","false")};
+panel.append(...bars.map(b=>b.row),hushAll);speaker.after(panel);speaker.setAttribute("aria-expanded","false");speaker.setAttribute("aria-controls","volume");
+speaker.onclick=()=>{if(panel.hidden){panel.hidden=false;speaker.setAttribute("aria-expanded","true");fill()}else shut()};fill();
+addEventListener("pointerdown",e=>!panel.hidden&&!e.target.closest("#volume,#sound")&&shut());addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden){shut();speaker.focus()}});
 if(/^#(room-|daily|practice|songs|songday|gallery)/.test(location.hash))loadRest().catch(()=>{});
 try{await load();document.getElementById("updated").textContent=`Lists updated ${DB.updated}.`;addEventListener("hashchange",()=>{route();refresh()});route();setTimeout(()=>loadRest().catch(()=>{}),300)}
 catch(e){console.error(e);show(block("yellow",h("h1",{},"The lists didn't load"),h("p.lead",{},"Refresh the page to try again.")))}
