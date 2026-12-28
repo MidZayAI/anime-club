@@ -355,7 +355,7 @@ def songmix(how):
         rest = tabs
         if how == "leave": b.js("await T.until(()=>T.log.filter(x=>x==='bid').length>=2,60000)"); a.go("stats"); rest = tabs[1:]
         if how in ("two", "none"):  # in the countdown: a refresh lands in the same place, and it goes on when the host closes the page
-            b.js("await T.until(()=>/^mix-(title|count|best)/.test(T.phase()),200000)")
+            b.js("await T.until(()=>/^mix-(title|count|best)/.test(T.phase()),300000)")
             if how == "two": b.go("room-" + code); b.js("await T.until(()=>/^mix-(title|count|best|sum|crown)|results/.test(T.phase()),9000)")
             else: a.go("stats"); rest = [b]
         r.watch(rest, ("results",), limit=260); [t.js("await testReal(900)") for t in rest]; [t.shot("end") for t in rest]

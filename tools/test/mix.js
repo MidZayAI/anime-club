@@ -9,7 +9,7 @@ const earns=like=>1.8**(like-6.8),HOW={fair:(m,like,left,n)=>like<4?0:m/Math.max
 const bonus=(q,u,p)=>q.k==='glitch'?1.4:X.bonusOf(q,u,p)*1.6; // someone who chases special cards
 // Made-up ratings, so some songs are loved, hated or fought over by the whole group
 const someTaste=()=>{const out=Object.fromEntries(names.map(n=>[n,{}]));for(const s of mix(DB.songs).slice(0,200)){const k=R(),v=k<.3?[9,9,8]:k<.6?[1,2,3]:k<.8?[10,3,5]:[6,7,5];names.forEach((n,i)=>out[n][Q.sid(s)]=v[i])}return out};
-const bonusN={},goalN={},groupN={};let others=0,sets=0,back=0,backs=0;
+const extra=[0,0],bonusN={},goalN={},groupN={};let others=0,sets=0,back=0,backs=0;
 // What the deck promises: something big, spread out, and settings that do what they say
 const kinds={},specs={},capped=[0,0],adds=[],run=[0,0,0];let same=0,decks=0,mains=0,bigs=0,songs=0;
 function deckOk(L,c,qs,taste){decks++;songs+=qs.length;const e=qs.map(q=>q.e);say(e.some(x=>x==="main"||x==="icon"),"a game without an iconic song");say(!X.isBig(qs[0]),"the first song is a big one");say(!e.some((x,i)=>x&&e[i+1]),"two big songs in a row");
@@ -23,7 +23,7 @@ function game(hows,each,cfg={}){
   const us=hows.map((_,i)=>"p"+i),lists=mix(names),players=Object.fromEntries(us.map((u,i)=>[u,{uid:u,name:lists[i]||"Guest",list:lists[i]||"",online:true}])),c={...Q.BASE,...Q.PRESETS.mix[2],each,...cfg},L=us.map(u=>players[u]);
   if(Q.showsIn(Q.poolOf(L,c))<us.length*(each+1))return null; // the menu doesn't let this one start
   const taste=R()<.5?someTaste():{},{qs,spare,goals}=X.buildMix(L,c,"m"+R(),taste),group=X.averages(taste,L,[...qs,...spare].map(q=>q.s)),meta={seed:"x",order:us,qs,spare,goals,phase:"play",round:0,roundAt:0,cfg:c,group,taste:X.freeze(L,[...qs,...spare],taste)},lots={},votes={};if(Object.keys(group).length){const n=qs.filter(q=>group[q.s]).length;back+=n/qs.length;backs++}
-  say(qs.length===each*us.length,`asked for ${each*us.length} songs, got ${qs.length}`);say(spare.length===us.length,"not enough spare songs");
+  const shows=Q.showsIn(Q.poolOf(L,c)),want=Math.max(each*us.length,Math.min(Math.ceil(each*us.length*4/3),shows-us.length));extra[shows<Math.ceil(each*us.length*4/3)+us.length?1:0]++;say(qs.length===want,`asked for ${want} songs, got ${qs.length}`);say(spare.length===us.length,"not enough spare songs");
   if(c.goals!==false){say(Object.keys(goals).length===us.length,"someone has no secret goal");for(const u of us){goalN[goals[u].k]??=[0,0];goalN[goals[u].k][0]++;say(Z.goalSays(goals[u]).length>8,"a goal without words: "+goals[u].k);say(Z.goalOf(goals[u],[...qs.map(q=>{const song=Q.songOf(q.s),show=DB.anime[song.id];return{song,show,info:q,c:0,tens:names.filter(n=>ratingOf(n,song.id)===10)}}),{song:{},show:{},c:3,tens:[]},{song:{},show:{},c:2,tens:[]},{song:{},show:{},c:40,tens:[]}],{uid:u,list:players[u].list}).ok,"an impossible goal: "+goals[u].k)}}else say(!goals,"goals with the setting off");
   for(const q of qs){const g=Z.groupOf(taste,q.s);if(q.g){groupN[q.g]=(groupN[q.g]||0)+1;say(g?.k===q.g,"a song with the wrong group status");say(q.e===({anthem:"main",split:"split",banned:"rust"})[q.g],"a group song with the wrong entrance");say(q.g!=="split"||q.lo?.length,"nobody hates a song that splits the room")}else if(g?.k==="banned"&&new Set(Q.poolOf(L,c).filter(s=>Z.groupOf(taste,Q.sid(s))?.k!=="banned").map(Q.fam)).size>qs.length*1.6)say(false,"a banned song came up as a normal one")}
   say(new Set([...qs,...spare].map(q=>Q.fam(Q.songOf(q.s)))).size===qs.length+spare.length,"the same show twice in a game");

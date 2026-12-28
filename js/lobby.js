@@ -5,14 +5,14 @@ import {unlock} from "./clips.js";
 import {forget,heardBy,myHeard} from "./heard.js";
 import {leadOf} from "./ask.js";
 import {startPlaylist} from "./playlist.js";
-import {BASE,CLIPS,FULL,FILTERS,GROUPS,GRUDGE,KINDS,MIXES,MIX_SETS,SCORES,GAPS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,fam,poolOf,rulesFor,showsIn,sid} from "./quiz.js";
+import {BASE,CLIPS,FULL,FILTERS,GROUPS,GRUDGE,KINDS,MIXES,MIX_SETS,SCORES,GAPS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,fam,poolOf,rulesFor,showsIn,sid,songsUp} from "./quiz.js";
 
 export const WHEEL=6.5; // seconds: the house rule wheel before the first song
 export const mixCfg=()=>({...BASE,...PRESETS.mix[2],...store.get("club-mix-cfg2",{})}); // the playlist draft remembers its own settings
 const ui={},SCORING=["score","gap","win"]; // how the playlist draft is scored: separate from which kind it is
 const YEARS=[1980,1990,2000,2005,2010,2015,2020,2024];
 const GENRE_LIST=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mystery","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Suspense","Ecchi"];
-const chosen=(c,rule)=>[c.mode==="mix"&&`${c.each} songs for each player`,c.mode==="mix"&&`${SCORES[c.score]?.[0]}${c.score==="old"?"":`, ${GAPS.find(([k])=>k===c.gap)?.[1].toLowerCase()} gap`}`,c.mode==="mix"&&MIX_SETS.slice(3).filter(([k])=>c[k]!==BASE[k]).map(([k,t,l])=>`${t.toLowerCase()}: ${String(l.find(x=>x[0]===c[k])?.[1]).toLowerCase()}`).join(", "),c.tiers.map(t=>TIERS[t]).join(", "),c.mode!=="mix"&&`${c.rounds} songs`,!c.mode&&c.kinds.length<6&&c.kinds.map(k=>KINDS[k]).join(", "),!c.mode&&(c.clip===FULL?"full clips":`${c.clip}-second clips`),!c.mode&&c.clip!==FULL&&`${c.time} seconds to answer`,c.labels.length&&c.labels.map(l=>FILTERS[l]).join(", "),c.genres.length&&c.genres.join(", "),(c.from||c.to)&&`${c.from||"any year"} to ${c.to||"now"}`,rule==="wheel"?"a random house rule":RULES[rule]&&RULES[rule][0]].filter(Boolean);
+const chosen=(c,rule,n)=>[c.mode==="mix"&&`${c.each} songs for each player`,c.mode==="mix"&&`${songsUp(c,n)} songs come up`,c.mode==="mix"&&`${SCORES[c.score]?.[0]}${c.score==="old"?"":`, ${GAPS.find(([k])=>k===c.gap)?.[1].toLowerCase()} gap`}`,c.mode==="mix"&&MIX_SETS.slice(3).filter(([k])=>c[k]!==BASE[k]).map(([k,t,l])=>`${t.toLowerCase()}: ${String(l.find(x=>x[0]===c[k])?.[1]).toLowerCase()}`).join(", "),c.tiers.map(t=>TIERS[t]).join(", "),c.mode!=="mix"&&`${c.rounds} songs`,!c.mode&&c.kinds.length<6&&c.kinds.map(k=>KINDS[k]).join(", "),!c.mode&&(c.clip===FULL?"full clips":`${c.clip}-second clips`),!c.mode&&c.clip!==FULL&&`${c.time} seconds to answer`,c.labels.length&&c.labels.map(l=>FILTERS[l]).join(", "),c.genres.length&&c.genres.join(", "),(c.from||c.to)&&`${c.from||"any year"} to ${c.to||"now"}`,rule==="wheel"?"a random house rule":RULES[rule]&&RULES[rule][0]].filter(Boolean);
 // Everything the host can change. Everyone else gets the same page without the buttons.
 function settings(room,players,x){
   const cfg=cfgOf(room.state.meta),save=v=>{const next={...cfg,...v};store.set("club-songs-cfg2",next);if(next.mode==="mix")store.set("club-mix-cfg2",next);room.put({"meta/cfg":next})},flip=(l,x)=>l.includes(x)?l.filter(y=>y!==x):[...l,x],same=p=>Object.keys(BASE).every(k=>SCORING.includes(k)||JSON.stringify({...BASE,...p}[k])===JSON.stringify(cfg[k]));
@@ -26,7 +26,7 @@ function settings(room,players,x){
     chips("Only songs that are",Object.entries(FILTERS).filter(([k])=>k===GRUDGE||DB.songs.some(s=>s.lb?.includes(k))),k=>cfg.labels.includes(k),k=>save({labels:flip(cfg.labels,k)})),
     chips("Only from these genres",GENRE_LIST.map(g=>[g,g]),k=>cfg.genres.includes(k),k=>save({genres:flip(cfg.genres,k)})),
     h("div.set",{},h("h3",{},"Years"),h("div.row",{},year("from","From"),year("to","To"))),
-    mix&&MIX_SETS.slice(2).map(([k,t,l])=>chips(t,l,...pickOne(k).slice(1))),
+    mix&&MIX_SETS.slice(2).map(([k,t,l])=>[chips(t,l,...pickOne(k).slice(1)),k==="each"&&!alone&&h("p.small",{},`${songsUp(cfg,players.length,showsIn(poolOf(players,cfg)))} songs come up for ${cfg.each*players.length} places, so choose what to skip.`)]),
     !mix&&h("div.set.kinds",{},h("h3",{},"Questions"),Object.entries(GROUPS).slice(0,bid?1:9).map(([name,l])=>h("div",{},h("p.small",{},name),h("div.chips-set",{role:"group","aria-label":name},l.map(k=>h("button",{"aria-pressed":String(cfg.kinds.includes(k)),onclick:()=>{const t=flip(cfg.kinds,k);t.length&&save({kinds:t})}},KINDS[k])))))),
     !mix&&chips("Songs",ROUNDS.map(n=>[n,n]),...pickOne("rounds").slice(1)),!bid&&chips("Clip length",CLIPS.map(n=>[n,n===FULL?"Full clip":`${n}s`]),...pickOne("clip").slice(1)),!bid&&cfg.clip===FULL&&h("p.small",{},"All 30 seconds play straight through. The faster you answer, the more you score."),!bid&&cfg.clip!==FULL&&chips("Time to answer",TIMES.map(n=>[n,`${n}s`]),...pickOne("time").slice(1)),
     !mix&&chips("Special cards",[[true,"On"],[false,"Off"]],...pickOne("cards").slice(1)),
@@ -51,7 +51,7 @@ function art(k){
   if(!arts){arts={};const used=new Set(),people=DB.people.map(p=>({list:p.user,name:p.user}));
     for(const [g,[,,v]] of Object.entries(PRESETS)){const l=poolOf(people,{...BASE,...v},"none").filter(s=>DB.anime[s.id].b&&!used.has(fam(s))).sort((a,b)=>(g==="hate"?0:b.love-a.love)||DB.anime[b.id].p-DB.anime[a.id].p),s=l[0]||DB.songs[0];used.add(fam(s));arts[g]=artFor({...DB.anime[s.id],id:s.id})}}
   return arts[k]}
-const minutes=(cfg,n)=>Math.max(2,Math.round((cfg.mode==="mix"?n*cfg.each*({relaxed:22,normal:18,fast:14}[cfg.pace]||18)+25:cfg.rounds*(cfg.mode==="bid"?38:cfg.clip===FULL?34:Math.min(cfg.time,22)+6))/60));
+const minutes=(cfg,n)=>Math.max(2,Math.round((cfg.mode==="mix"?songsUp(cfg,n)*({relaxed:22,normal:18,fast:14}[cfg.pace]||18)+25:cfg.rounds*(cfg.mode==="bid"?38:cfg.clip===FULL?34:Math.min(cfg.time,22)+6))/60));
 
 // ---- the lobby itself
 export function lobby(room,later,x){
@@ -60,6 +60,6 @@ export function lobby(room,later,x){
   const {meta}=room.state,cfg=cfgOf(meta),host=room.isHost(),players=room.players(),here=players.filter(p=>p.online),boss=players.find(p=>p.uid===meta.host),set=host?settings(room,here,x):null,now=nowOf(cfg),[title,say]=PRESETS[now],needs=cfg.mode?2:1;
   return frame(room,{color:"green",onclick:unlock,pic:art(now),title,say,
     facts:[["Time",`About ${minutes(cfg,Math.max(needs,here.length))} min`],["Players",needs>1?"2 or more":"Any number"],["To win",cfg.mode==="mix"?(here.length>2&&cfg.win==="votes"?"Best playlist":"Most points"):room.solo?"60% right":"Most points"]],
-    inside:host?set.inside:h("p.picked-set",{},chosen(cfg,cfg.rule).map(c=>h("span",{},c))),below:host&&[h("h3",{},"Pick a game"),set.others],
+    inside:host?set.inside:h("p.picked-set",{},chosen(cfg,cfg.rule,Math.max(needs,here.length)).map(c=>h("span",{},c))),below:host&&[h("h3",{},"Pick a game"),set.others],
     status:host?set.status:here.length<needs?"Waiting for one more player":`Waiting for ${boss?.name||"the host"} to start`,bad:set?.bad,start:set?.start,
     empty:room.solo?0:Math.max(here.length<3?1:0,2-here.length),guestText:"No list here? Join as a guest and tick the shows you know."})}

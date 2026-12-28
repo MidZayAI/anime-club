@@ -67,6 +67,9 @@ export function poolOf(players,cfg,rule){
   const label=cfg.labels.length?s=>s.lb?.some(l=>cfg.labels.includes(l))||cfg.labels.includes(GRUDGE)&&hatedBy(players,s.id).length:()=>true;
   return DB.songs.filter(s=>{const a=DB.anime[s.id];return cfg.tiers.includes(s.lv)&&(!sets.length||n(a.f)>=need)&&(!cfg.from||a.y>=cfg.from)&&(!cfg.to||a.y<=cfg.to)&&(!cfg.genres.length||a.g.some(g=>cfg.genres.includes(g)))&&(rule!=="throwback"||a.y<2010)&&label(s)})}
 export const showsIn=pool=>new Set(pool.map(fam)).size;
+// How many songs come up in a playlist draft: a third more than there are places, so there's always something to skip.
+// shows: how many there are to pick from. With only a few, fewer extra songs come up, and one for each player stays spare.
+export const songsUp=(cfg,players,shows=1/0)=>{const places=cfg.each*players;return Math.max(places,Math.min(Math.ceil(places*4/3),shows-players))};
 // Rules that can work with these players and settings
 export const rulesFor=(players,cfg)=>Object.keys(RULES).filter(k=>cfg.mode!=="mix"&&(cfg.mode!=="bid"||BID_RULES.includes(k))&&(k!=="comeback"||players.length>1)&&(k!=="throwback"||showsIn(poolOf(players,cfg,k))>=cfg.rounds)&&(k!=="opposite"||showsIn(poolOf(players,cfg).filter(s=>hatedBy(players,s.id).length))>=3)&&(k!=="blink"||cfg.clip>1&&cfg.clip!==FULL));
 

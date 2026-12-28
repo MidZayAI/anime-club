@@ -2,7 +2,7 @@
 import {DB,avg,rng,shuffle} from "./core.js";
 import {list,ratingOf} from "./market.js";
 import {cardOf} from "./auction.js";
-import {GAPS,SCORES,fam,poolOf,sid,songOf} from "./quiz.js";
+import {GAPS,SCORES,fam,poolOf,showsIn,sid,songOf,songsUp} from "./quiz.js";
 import {BONUS_MAX,GOAL,bonuses,dealGoals,goalOf,groupOf} from "./bonus.js";
 import {specOf} from "./spec.js";
 
@@ -39,7 +39,7 @@ const listsOf=players=>[...new Set(players.map(p=>p.list).filter(Boolean))];
    w which scene and texture it gets, v which version of a big entrance, g what the group's ratings made of it. For a song that splits the room: by and n who loves it, lo and ln who doesn't. */
 export function buildMix(players,cfg,seed,taste){
   const r=rng(seed),lists=listsOf(players),names=Object.fromEntries(players.filter(p=>p.list).map(p=>[p.list,p.name])),g={lists,seed},say=l=>l.map(u=>names[u]||u);
-  const all=shuffle(poolOf(players,cfg),r),n=players.length*cfg.each,used=new Set(),info=new Map();
+  const all=shuffle(poolOf(players,cfg),r),n=songsUp(cfg,players.length,showsIn(all)),used=new Set(),info=new Map();
   const rate=(u,s)=>Math.max(ratingOf(u,s.id)||0,taste?.[u]?.[sid(s)]||0);
   const about=s=>{const at=info.get(s);if(at)return at;const c=cardOf(g,s.id),low=lists.map(u=>[u,ratingOf(u,s.id)||0]).filter(x=>x[1]&&x[1]<=3).sort((a,b)=>a[1]-b[1]),tens=lists.filter(u=>rate(u,s)===10),fans=tens.length?tens:lists.filter(u=>rate(u,s)===9),sign=c.kind==="signature"?c.owner:"";
     const x={icon:!!s.lb?.includes("iconic"),fans,tens,sign,low,love:c.kind==="shared",g:groupOf(taste,sid(s))};info.set(s,x);return x};
