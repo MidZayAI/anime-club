@@ -116,7 +116,7 @@ function bidding(room,later,{q,song,show,lot,rounds,table,here,rule}){
     if(wait<=0&&!sent&&over()&&(room.isHost()||now>lot.ends+2000)){sent=true;put({[`lots/${r}/sold`]:{n:String(n),at:room.stamp()}},[`lots/${r}/sold`]).then(()=>setTimeout(()=>sent=false,1500))}};
   tick();later(setInterval(tick,100));
   const hint=q.q!=="anime";
-  return[h("section.block.bids"+cls(q),look(q),shapes(),times(q),h("div.wrap.play",{},track(room,rounds,rule&&RULES[rule][0]),
+  return[h("section.block.q-bids"+cls(q),look(q),shapes(),times(q),h("div.wrap.play",{},track(room,rounds,rule&&RULES[rule][0]),
     h("div.panel.sec",{},h("div.row.center",{},h("p.kick",{},`Song ${r+1} of ${list(meta.qs).length}`)),h("div.sec-facts",{},h("span",{},TIERS[song.lv]),show.y&&h("span",{},show.y),h("span",{},hint?`${ASK[q.q][0]} From ${show.t}`:"Name the anime")),
       h("div.sec-now"+(lot.uid?"":".empty"),{style:lot.uid?paint(seatColor({uid:lot.uid,...players[lot.uid]})):null},h("strong",{},lot.uid?cur:"?"),h("span",{},lot.uid?(cur===1?"second":"seconds"):"no bids yet")),say),
     h("div.time",{},bar),h("div.sec-bids",{},buttons),h("div.act",{},pass),h("p.small.center",{},"Get it right and take the points. Miss, and you lose half of them while the others share the full amount."),

@@ -13,6 +13,7 @@ const T=window.T={W,B,$,$$,log:JSON.parse(sessionStorage.t_log||"[]"),get mode()
 setInterval(()=>{const a=$("#app"),h=T.phase();if(!a)return;
   if(Math.max(innerWidth,document.documentElement.scrollWidth)>testWidth+1&&!$(".fx")&&!document.body.classList.contains("quake"))once("too wide: "+h);
   if(/\bundefined\b|\bNaN\b|\[object/.test(a.innerText))once("broken text: "+h);
+  for(const b of $$("#app .play,.q-hero"))if(b.getBoundingClientRect().width<Math.min(testWidth,700)*.85)once("squashed: "+b.className+" on "+h);
   // The page hides anything that sticks out, so measure the pieces themselves once they have stopped moving
   if($(".fx")||document.body.classList.contains("quake")||a.classList.contains("enter"))return;
   for(const b of $$("#app button,#app h1,#app h2,.bidding,.purses,.lots,.board,.duo-pic")){if(b.closest(".cast,.route,.recap,.scene,.shut,.pre,[data-in],.dealt,.in,.q-in,.in-up,.in-big,.in-side")||b.getAnimations().length)continue;
