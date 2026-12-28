@@ -2,7 +2,7 @@
 import {DB,block,h,onColor,paint,person as member,pic,store,TONES} from "./core.js";
 import {GENRES,GLITCH,RULES,SLOTS,STACKED,T,VARIANTS,autoPick,autoSlot,belongs,choices,clock,comboName,comboWith,drawRule,fairly,isStar,lostPrice,owes,read,ruleText,scoreBuild,slotName,steps,suggest,tagOf,teams,tenth} from "./auction.js";
 import {list,ratingOf,worth} from "./market.js";
-import {createRoom,invite,joinForm,seatColor} from "./room.js";
+import {createRoom,joinForm,seatColor} from "./room.js";
 import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 import {arm,finale} from "./finale.js";
@@ -297,13 +297,7 @@ export function auctionRoom(room,later){
   const s=room.state,{meta}=s,me=room.me(),players=room.players(),host=room.isHost();
   if(meta.v!==VERSION)return outdated();
   fresh(room.code);
-  if(!me)return block("yellow",h("div.g2.wide",{},h("div",{},h("h1",{},"Anime auction"),h("p.lead",{},`${players.length} in the room`)),joinForm(room,{guestText:meta.phase==="done"?"This draft is over, but you can still look.":"No list here? Join as a guest to watch and vote."})));
-  const house=meta.house||"random",drafters=players.filter(p=>p.list&&p.online);
-  if(meta.phase==="lobby")return block("yellow",h("div.g2.wide",{},invite(room),h("div.stack",{},h("h2",{},"In the room"),h("div.board",{},players.map(p=>h("div",{},h("span",{style:paint(seatColor(p))},h("span.dot"),p.name,p.online?"":" (left)"),h("span",{},p.list?"bidding":"voting")))),
-    h("div.house",{},host?h("label",{for:"house"},h("b",{},"House rule")):h("b",{},"House rule"),host&&h("select",{id:"house",onchange:e=>room.put({"meta/house":e.target.value})},[["random","Random"],["none","Off"],...Object.entries(RULES).map(([k,[t]])=>[k,t])].map(([k,t])=>{const o=h("option",{value:k},t);o.selected=k===house;return o})),
-      h("p",{},host?"":h("b",{},`${RULES[house]?.[0]||(house==="none"?"Off":"Random")}. `),RULES[house]?ruleText(house):house==="none"?"A plain draft, with no twist.":"One is drawn when the auction starts.")),
-    h("p",{},"Expect about 7 minutes for two people, or 10 for three."),
-    host?h("button.go",{disabled:drafters.length<2,onclick:()=>{const o=drafters.map(p=>p).sort(()=>Math.random()-.5);room.put({"meta/order":o.map(p=>p.uid),"meta/lists":o.map(p=>p.list),"meta/rule":house==="none"||RULES[house]?house:drawRule(list(meta.seen)),"meta/past":recent(),"meta/startedAt":room.stamp(),"meta/phase":"play"})}},drafters.length<2?"Needs 2 people with lists":"Start the auction"):h("p.kick",{},"Waiting for the host to start."))));
+  if(!me)return block("yellow",h("div.g2.wide",{},h("div",{},h("h1",{},"Anime draft"),h("p.lead",{},`${players.length} in the room`)),joinForm(room,{guestText:meta.phase==="done"?"This draft is over, but you can still look.":"No list here? Join as a guest to watch and vote."})));
   if(meta.phase!=="done")arm(room.code);
   if(meta.phase==="play")return playing(room,later);
 

@@ -150,8 +150,8 @@ def auction(r, seats, on=None, leaver=None, fixed=False, results=True, house=Non
         t = Tab(r, seat, size, fixed=fixed); tabs.append(t); t.go("draft" if not i else "room-" + code)
         if not i: t.js("await T.tap('Draft with friends');await T.until(()=>/^#room-/.test(location.hash))"); code = t.js("return location.hash.slice(6)")
         t.js(f"await T.tap('{who}');T.mode='{mode}'"); t.shot("lobby")
-    if house: tabs[0].js(f"const e=T.$('#house');e.value='{house}';e.dispatchEvent(new Event('change'));await T.W(300)"); tabs[1].js("await T.until(()=>/%s/.test(T.$('.house').innerText))" % {"none": "Off", "savers": "Savers"}.get(house, "."))
-    tabs[0].js("await T.tap('Start the auction')")
+    if house: tabs[0].js(f"T.$('[data-house={house}]').click();await T.W(300)"); tabs[1].js("await T.until(()=>/%s/.test(T.$('.house').innerText))" % {"none": "Off", "savers": "Savers"}.get(house, "."))
+    tabs[0].js("await T.tap('Start')")
     r.watch(tabs, ("vote",), (lambda s: on(tabs, s)) if on else lambda s: None)
     tabs = [t for t in tabs if t is not leaver]
     # The finished game has to add up, whatever anyone clicked
@@ -170,7 +170,7 @@ def auction(r, seats, on=None, leaver=None, fixed=False, results=True, house=Non
         host.js("await T.tap('Reveal')"); r.watch(tabs, ("results",)); tabs[0].js("await testReal(1300)")
         for t in tabs: t.seen.discard("results"); t.shot("results")
         if house:  # the next draft keeps the setting
-            kept = host.js("T.mode='off';const at=location.hash;await T.tap('Draft again');await T.until(()=>location.hash!==at&&T.$('#house,.house'),9000);return T.$('#house')?.value||T.$('.house').innerText")
+            kept = host.js("T.mode='off';const at=location.hash;await T.tap('Draft again');await T.until(()=>location.hash!==at&&T.$('.house'),9000);return T.$('[data-house][aria-pressed=true]')?.dataset.house||T.$('.house').innerText")
             if kept != house: r.errors.append(("", f"Draft again changed the house rule setting to {kept}"))
         t = tabs[0]; t.js("T.mode='off'"); t.go("gallery"); t.shot("gallery")
         if t.js("return document.querySelectorAll('#app img').length") < 8: r.errors.append(("", "gallery is missing the builds"))
@@ -309,6 +309,13 @@ def songlobby(r):  # picking a name once, switching, a taken name, a guest, and 
     b.js("await T.tap('Switch');await T.tap('JomDom');await T.until(()=>/JomDom/.test(T.$('.seats')?.innerText||''))"); err("a", a.js("await T.until(()=>/JomDom/.test(T.$('.seats').innerText));return !/sgout/.test(T.$('.seats').innerText)&&!T.$('.lb-start .go').disabled"), "switching names didn't arrive")
     c.go("room-" + code); c.js("await T.until('Join as guest');T.$('#guest-name').value='Bartholomew the 3rd';await T.tap('Join as guest');await T.until(()=>T.$('.seat')&&T.$('.known'))"); a.js("await T.W(400)"); a.shot("full")
     c.go("songs"); err("c", c.js("return /Playing as\\s*Bartholomew/.test(T.$('.who-bar').innerText)"), "a guest's name isn't remembered"); c.js("await T.tap('Play alone');await T.until(()=>T.$('.seat'))"); err("c", c.js(visible), "Start is off screen on a phone"); c.shot("solo")
+def draftlobby(r):  # the same lobby for the anime draft: straight in, house rules, a guest who only watches, no controls for friends
+    a, b, c = Tab(r, "a", DESK), Tab(r, "b", PHONE), Tab(r, "c", PHONE); err = lambda s, ok, what: ok or r.errors.append((s, what))
+    a.go("draft"); a.js("await T.tap('yMarsss');await T.W(200);await T.tap('Draft with friends');await T.until(()=>T.$('.seat'))"); err("a", a.js("return /yMarsss/.test(T.$('.seats').innerText)"), "asked for a name that was already picked")
+    waits = "return T.$('.lb-start .go').disabled&&/Waiting for one more/.test(T.$('.match').innerText)"; err("a", a.js(waits), "one player can start"); err("a", a.js("scrollTo(0,0);const s=T.$('.lb-start .go').getBoundingClientRect();return s.top>0&&s.bottom<=innerHeight"), "Start is off screen"); a.shot("alone")
+    code = a.js("return location.hash.slice(6)"); b.go("room-" + code); b.js("await T.until('Join as guest');T.$('#guest-name').value='Bartholomew the 3rd';await T.tap('Join as guest');await T.until(()=>T.$('.seat'))"); a.js("await T.until(()=>/Watching/.test(T.$('.seats').innerText))"); err("a", a.js(waits), "a draft can start with one list and a guest")
+    a.js("T.$('[data-house=broke]').click()"); err("b", b.js("await T.until(()=>/Broke/.test(T.$('.house').innerText));return /\\$60/.test(T.$('.now-top').innerText)&&!T.$('.game')&&!T.$('.lb-start .go')"), "a friend sees the wrong rule or the host's controls"); b.shot("guest")
+    c.go("room-" + code); err("c", c.js("await T.until('sgout');return T.$$('.who-btn').find(x=>/yMarsss/.test(x.innerText)).disabled"), "a taken name can be picked"); c.js("await T.tap('sgout');await T.until(()=>T.$('.seat'))"); err("a", a.js("await T.until(()=>/2 drafting, 1 watching/.test(T.$('.match').innerText));return !T.$('.lb-start .go').disabled"), "two lists can't start"); a.shot("full")
 def songday(r):  # the daily quiz: a refresh keeps your place, one try a day, a friend gets the same songs
     a = Tab(r, "a", PHONE); a.go("songs"); a.shot("home"); a.js("await T.tap('yMarsss');await T.tap('Play daily quiz');await T.until('Start')"); a.shot("ready"); a.js("await T.tap('Start');T.mode='normal';await T.until(()=>T.log.filter(x=>x==='answer').length>=3)")
     a.go("songday-yMarsss"); r.watch([a], ("results",)); get = "const m=JSON.parse(localStorage.getItem('club:rooms/SONGDAY-%s')).meta;return JSON.stringify([m.qs,m.round,m.phase])"
@@ -447,7 +454,7 @@ def sums(r):  # points shown have to add up, labels have to follow the ratings, 
     if not 40 <= g["wins"] <= 58: r.errors.append(("", f"going for glitched cards wins {g['wins']}%"))
     r.info = f"{s['cards']} cards add up, {s['neg']} below zero; {l['by']}; going for glitched cards wins {g['wins']}% ({g['took']} against {g['avoided']} a game)"
 
-ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songlobby": songlobby, "songday": songday, "songstory": songstory, "songkinds": songkinds, "songfull": songfull, "quiz": quiz, **{f"mix{i + 1}": mix(i) for i in range(3)}, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
+ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songlobby": songlobby, "draftlobby": draftlobby, "songday": songday, "songstory": songstory, "songkinds": songkinds, "songfull": songfull, "quiz": quiz, **{f"mix{i + 1}": mix(i) for i in range(3)}, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):

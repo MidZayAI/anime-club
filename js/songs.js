@@ -1,6 +1,6 @@
 // The songs quiz on screen: settings, clips, rounds, the showdown and rating the songs. The rules are in quiz.js.
 import {DB,block,h,num,paint,person,store,pic} from "./core.js";
-import {createRoom,joinForm,seatColor,whoAmI,whoBar} from "./room.js";
+import {createRoom,joinForm,seatColor,whoBar} from "./room.js";
 import {list,ratingOf} from "./market.js";
 import {sfx} from "./sound.js";
 import {carryOn,cue,hush,link,loop,pause,play,playing,relock,twist,unlock,warm} from "./clips.js";
@@ -15,6 +15,7 @@ import {groupLabel,rate,rater,ratings,watchRatings} from "./taste.js";
 import {songCard} from "./songcard.js";
 import {specOf} from "./spec.js";
 import {lobby,mixCfg} from "./lobby.js";
+import {slipIn} from "./frame.js";
 // Three loved songs whose shows are great at different things, for the picture next to the playlist draft
 const adSongs=()=>{const l=[];for(const s of DB.songs.slice().sort((a,b)=>b.love-a.love)){const x=specOf(s.id);if(x.level===4&&!l.some(o=>specOf(o.id).k===x.k||o.id===s.id))l.push(s);if(l.length===3)break}return l};
 
@@ -103,9 +104,7 @@ export function songRoom(room,later){
   const s=room.state,{meta}=s,me=room.me(),host=room.isHost(),players=room.players(),here=players.filter(p=>p.online),cfg=cfgOf(meta);
   if(ui.room!==room.code+meta.seed)Object.assign(ui,{room:room.code+meta.seed,round:-1,step:0,played:false,msg:"",bad:false,redraw:null});
   const green=(...k)=>{const b=block("green",...k);b.onclick=unlock;return b},watch=()=>watching??=watchRatings(()=>ui.redraw?.()).catch(()=>watching=null);
-  // Someone who has picked a name before goes straight in, unless it's taken here or the game has started
-  const known=whoAmI();if(!me&&meta.phase==="lobby"&&known&&ui.tried!==room.code&&!here.some(p=>p.list?p.list===known.list:p.name===known.name)){ui.tried=room.code;ui.joining=true;room.join(known).catch(()=>{}).finally(()=>{ui.joining=false;room.redraw()})}
-  if(!me&&ui.joining)return green(h("h1",{},"Songs quiz"),h("p.lead",{},`Joining as ${known?.name}…`));
+  const joining=slipIn(room);if(joining)return green(h("h1",{},"Songs quiz"),h("p.lead",{},`Joining as ${joining}…`));
   if(!me)return green(h("div.g2.wide",{},h("div",{},h("h1",{},room.solo?"Play alone":"Songs quiz"),h("p.lead",{},room.solo?"Get 60% right to win.":`${here.length} in the room`)),joinForm(room,{guestText:"No list here? Join as a guest and tick the shows you know."})));
   if(meta.phase==="lobby"){
     const known=new Set(String(me.knows||"").split(",").filter(Boolean).map(Number)),shows=[...new Set(DB.songs.map(fam))].sort((a,b)=>DB.anime[b].p-DB.anime[a].p).slice(0,120);

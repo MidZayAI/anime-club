@@ -87,8 +87,7 @@ export function soloHome(){
     play.href="#daily"+(who?"-"+who:"");play.textContent=who&&(played(who)||(on&&old.phase==="done"))?"See today's results":on?"Continue daily draft":"Play daily draft";
     const before=dayBefore(now),won=winnersOf(before),rule=RULES[ruleOf(now)][0];
     day.replaceChildren(...[h("div.g2.wide",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Today's draft"),h("p.lead",{},`${dayName(now)}. House rule: ${rule}.`),
-        h("p",{},`Everyone gets the same cards and one try. You have $${budget(ruleOf(now))} for eight shows, so you can't always afford the best one.`),
-        h("div.stack",{style:"gap:8px"},h("b",{},"You are"),h("div.row",{role:"group","aria-label":"You are"},DB.people.map(p=>h("button",{"aria-pressed":String(p.user===who),onclick:()=>{store.set("club-list",p.user);fill()}},p.user))))),
+        h("p",{},`Everyone gets the same cards and one try. You have $${budget(ruleOf(now))} for eight shows, so you can't always afford the best one.`)),
       h("div.stack",{},got===false&&h("p",{},"Couldn't load your friends' scores. You can still play, and your score is sent once you're back online."),got===null?h("p",{},"Loading scores…"):ranking(now,who),
         won.length>0&&h("p",{},h("b",{},"Yesterday: "),`${won.map(x=>x.by).join(" and ")} won with ${f(won[0].final)} points.`))),
       won.length>0&&DB.ready&&h("div.g2.odd",{style:"margin-top:28px"},won.map(x=>card(x)))].filter(Boolean));

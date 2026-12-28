@@ -678,3 +678,5 @@ body:has(.ent){overflow:hidden}body:has(.ent) :is(nav,footer,.logo){visibility:h
 .seat b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 @media(max-width:560px){.board .seat{align-content:center;grid-template-columns:minmax(0,1fr)}.seat button{grid-area:auto;justify-self:stretch;min-height:44px;margin-top:5px}.game{min-height:160px}.now-top dl{display:grid;grid-template-columns:repeat(3,auto);gap:7px;width:100%}.now-top dl>div{padding:7px 9px}.now-top dt{font-size:13px}.now-top dd{font-size:13.5px}}
 .now-top .lead{max-width:27em}@media(max-width:560px){.lb-code button{padding-inline:12px}.now-game::after{background:linear-gradient(100deg,#0f0c1ae6 10%,#0f0c1aa8 60%,#0f0c1a40),linear-gradient(#0000 130px,#0f0c1a 320px)}}
+/* the anime draft's lobby: the same page, on yellow */
+.at-draft .game[aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 8px #121216}.at-draft .games{gap:16px}.now-set .house h3{margin:0}.now-set .house p{margin:0}

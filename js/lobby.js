@@ -1,10 +1,9 @@
-// The songs lobby: who's here, what you're playing, and Start. The host sees the controls, everyone else sees the same page without them.
-import {DB,h,num,paint,store,tone} from "./core.js";
-import {invite,joinForm,seatColor} from "./room.js";
+// The songs lobby: every setting, and the games to pick from. The page itself is in frame.js, shared with the anime draft.
+import {DB,h,num,store} from "./core.js";
+import {artFor,frame,smallCards} from "./frame.js";
 import {unlock} from "./clips.js";
 import {leadOf} from "./ask.js";
 import {startPlaylist} from "./playlist.js";
-import {textureOf} from "./songcard.js";
 import {BASE,CLIPS,FULL,FILTERS,GROUPS,GRUDGE,KINDS,MIXES,MIX_SETS,PRESETS,ROUNDS,RULES,TIERS,TIMES,WHO,buildRounds,cfgOf,fam,poolOf,rulesFor,showsIn} from "./quiz.js";
 
 export const WHEEL=6.5; // seconds: the house rule wheel before the first song
@@ -38,7 +37,7 @@ function settings(room,players,x){
   const status=ok?`${num(pool.length)} songs from ${shows} shows match`:alone?(room.solo?"This one needs a friend":"Waiting for one more player"):!can?`${RULES[cfg.rule][0]} doesn't work with these settings or players.`:shows?`Only ${shows} ${shows===1?"show matches":"shows match"}, and you need ${need}. Loosen something.`:"Nothing matches. Loosen something.";
   return{bad:!ok&&!alone,status,start:h("button.go",{disabled:!ok,onclick:start},"Start"),
     inside:[mix&&h("div.set",{},h("h3",{},"Which kind of draft?"),h("div.mixes",{role:"group","aria-label":"Playlist draft"},Object.values(MIXES).map(([t,say,v])=>h("button",{"aria-pressed":String(same(v)),onclick:()=>save({...BASE,...v})},h("b",{},t),h("span",{},say))))),d],
-    others:h("div.games",{role:"group","aria-label":"Game"},games.map(([k,[t,say,v]])=>h("button.game."+art(k).tex,{"aria-pressed":String(k===now),style:art(k).style,onclick:()=>save(k==="mix"?mixCfg():{...BASE,...v})},h("i.game-art",{"aria-hidden":"true"}),h("b",{},t),h("span",{},say))))}}
+    others:smallCards("Game",games.map(([k,[title,say,v]])=>({title,say,pic:art(k),on:k===now,go:()=>save(k==="mix"?mixCfg():{...BASE,...v})})))}}
 
 // Which game the settings are closest to: the one that matches exactly, or the one they started from
 const nowOf=cfg=>{if(cfg.mode)return cfg.mode;const like=(v,ks)=>ks.every(k=>JSON.stringify({...BASE,...v}[k])===JSON.stringify(cfg[k])),l=Object.entries(PRESETS).filter(([,g])=>!g[2].mode);
@@ -47,22 +46,15 @@ const nowOf=cfg=>{if(cfg.mode)return cfg.mode;const like=(v,ks)=>ks.every(k=>JSO
 let arts=null;
 function art(k){
   if(!arts){arts={};const used=new Set(),people=DB.people.map(p=>({list:p.user,name:p.user}));
-    for(const [g,[,,v]] of Object.entries(PRESETS)){const l=poolOf(people,{...BASE,...v},"none").filter(s=>DB.anime[s.id].b&&!used.has(fam(s))).sort((a,b)=>(g==="hate"?0:b.love-a.love)||DB.anime[b.id].p-DB.anime[a.id].p),s=l[0]||DB.songs[0];used.add(fam(s));const a=DB.anime[s.id];
-      arts[g]={tex:textureOf(s.id),a,style:`--img:url("${a.b||a.l||a.c}");--col:${a.col||"#7a6cff"}`}}}
+    for(const [g,[,,v]] of Object.entries(PRESETS)){const l=poolOf(people,{...BASE,...v},"none").filter(s=>DB.anime[s.id].b&&!used.has(fam(s))).sort((a,b)=>(g==="hate"?0:b.love-a.love)||DB.anime[b.id].p-DB.anime[a.id].p),s=l[0]||DB.songs[0];used.add(fam(s));arts[g]=artFor({...DB.anime[s.id],id:s.id})}}
   return arts[k]}
 const minutes=(cfg,n)=>Math.max(2,Math.round((cfg.mode==="mix"?n*cfg.each*({relaxed:22,normal:18,fast:14}[cfg.pace]||18)+75:cfg.rounds*(cfg.mode==="bid"?38:cfg.clip===FULL?34:Math.min(cfg.time,22)+6))/60));
 
-// ---- the lobby: who's here, what you're playing, and Start
+// ---- the lobby itself
 export function lobby(room,later,x){
-  const {meta}=room.state,cfg=cfgOf(meta),host=room.isHost(),me=room.uid,players=room.players(),here=players.filter(p=>p.online),boss=players.find(p=>p.uid===meta.host),set=host?settings(room,here,x):null,now=nowOf(cfg),[t,say]=PRESETS[now],needs=cfg.mode?2:1,pic=art(now);
-  if(ui.room!==room.code+meta.seed)Object.assign(ui,{room:room.code+meta.seed,change:false});ui.redraw=()=>room.redraw();
-  if(ui.change)return shell(null,h("div.lb-change",{},joinForm(room,{guestText:"No list here? Join as a guest and tick the shows you know.",done:()=>{ui.change=false;room.redraw()}}),h("button",{onclick:()=>{ui.change=false;room.redraw()}},"Back")));
-  const seat=p=>h("div.seat"+(p.online?"":".left"),{style:paint(seatColor(p))},h("b.name",{},p.name),h("span",{},[p.uid===me&&"You",p.uid===meta.host&&!room.solo&&"Host",!p.online&&"Left"].filter(Boolean).join(", ")||"Ready"),p.uid===me&&h("button",{"data-quiet":"",onclick:()=>{ui.change=true;room.redraw()}},"Switch"));
-  const empty=room.solo?0:Math.max(here.length<3?1:0,2-here.length),facts=[["Time",`About ${minutes(cfg,Math.max(needs,here.length))} min`],["Players",needs>1?"2 or more":"Any number"],["To win",cfg.mode==="mix"?(here.length>2&&cfg.win!=="points"?"Best playlist":"Most points"):room.solo?"60% right":"Most points"]];
-  return shell(h("div.lb-bar",{},h("p"+(set?.bad?".match.short":".match"),{role:"status"},host?set.status:here.length<needs?"Waiting for one more player":`Waiting for ${boss?.name||"the host"} to start`),set?.start),
-    h("div.lb-who",{},h("h2",{},room.solo?"Playing alone":"Who's here"),h("div.board.seats",{},players.map(seat),Array.from({length:empty},()=>h("div.seat.open",{},h("b",{},"Empty seat"),h("span",{},"Send the code")))),!room.solo&&h("div.lb-code",{},invite(room))),
-    h("div.lb-what",{},h("h2",{},"What we're playing"),h("div.now-game."+pic.tex,{style:pic.style},h("i.game-art",{"aria-hidden":"true"}),h("i.game-tex",{"aria-hidden":"true"}),h("i.ent-grain",{"aria-hidden":"true"}),
-        h("div.now-top",{},h("h1",{},t),h("p.lead",{},say),h("dl",{},facts.map(([a,b])=>h("div",{},h("dt",{},a),h("dd",{},b))))),
-        h("div.now-set",{},host?set.inside:h("p.picked-set",{},chosen(cfg,cfg.rule).map(c=>h("span",{},c))))),
-      host&&h("h3",{},"Pick a game"),host&&set.others))}
-const shell=(bar,...k)=>h("section.block.lobby",{...tone("green"),onclick:unlock},h("i.lb-back",{"aria-hidden":"true"}),h("div.wrap",{},h("div.lb-grid",{},...k)),bar&&h("div.lb-start",{},h("div.wrap",{},bar)))
+  const {meta}=room.state,cfg=cfgOf(meta),host=room.isHost(),players=room.players(),here=players.filter(p=>p.online),boss=players.find(p=>p.uid===meta.host),set=host?settings(room,here,x):null,now=nowOf(cfg),[title,say]=PRESETS[now],needs=cfg.mode?2:1;
+  return frame(room,{color:"green",onclick:unlock,pic:art(now),title,say,
+    facts:[["Time",`About ${minutes(cfg,Math.max(needs,here.length))} min`],["Players",needs>1?"2 or more":"Any number"],["To win",cfg.mode==="mix"?(here.length>2&&cfg.win!=="points"?"Best playlist":"Most points"):room.solo?"60% right":"Most points"]],
+    inside:host?set.inside:h("p.picked-set",{},chosen(cfg,cfg.rule).map(c=>h("span",{},c))),below:host&&[h("h3",{},"Pick a game"),set.others],
+    status:host?set.status:here.length<needs?"Waiting for one more player":`Waiting for ${boss?.name||"the host"} to start`,bad:set?.bad,start:set?.start,
+    empty:room.solo?0:Math.max(here.length<3?1:0,2-here.length),guestText:"No list here? Join as a guest and tick the shows you know."})}
