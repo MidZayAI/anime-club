@@ -1,4 +1,4 @@
-// What this browser has heard in the songs quiz, so games bring new songs. No screens here.
+// What this browser has heard in the songs quiz and the playlist draft, so games bring new songs. No screens here.
 // It's saved as one text, oldest game first: "song,song|song,song". A song that comes back moves to the newest game.
 import {store} from "./core.js";
 

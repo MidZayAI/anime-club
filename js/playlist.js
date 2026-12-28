@@ -11,13 +11,14 @@ import {songCard,textureOf} from "./songcard.js";
 import {ratings} from "./taste.js";
 import {bonuses,goalOf,goalSays} from "./bonus.js";
 import {countScreen,crownScreen,pickScreen,sumUp,why} from "./mixend.js";
+import {mark} from "./heard.js";
 import {CARD,M,VERSION,averages,bonusOf,buildMix,canBuy,enter,freeze,isBig,lotOf,mixMoments,most,pace,quality,rescore,rivals,scoreAll,setOf,songAt,tableOf} from "./mix.js";
 
 const NIGHT="#14121f",ui={};
 // When a song's entrance starts and its bidding opens
 const turn=(room,q,cfg,wait)=>{const at=room.now()+wait;return{"meta/startAt":at,"meta/roundAt":at+enter(q,cfg).len}};
-export function startPlaylist(room,players,cfg){
-  const order=players.map(p=>p.uid),now=ratings(),{qs,spare,goals}=buildMix(players,cfg,room.state.meta.seed,now);
+export function startPlaylist(room,players,cfg,heard){
+  const order=players.map(p=>p.uid),now=ratings(),{qs,spare,goals}=buildMix(players,cfg,room.state.meta.seed,now,heard);
   room.put({"meta/order":order,"meta/qs":qs,"meta/spare":spare,"meta/taste":freeze(players,[...qs,...spare],now),"meta/group":averages(now,players,[...qs,...spare].map(q=>q.s)),"meta/mv":VERSION,"meta/goals":goals,"meta/rule":"none","meta/round":0,...turn(room,qs[0],cfg,M.lead),"meta/phase":"play"}).catch(()=>{})}
 const show=s=>DB.anime[s.id],plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 const color=(s,u)=>paint(seatColor({uid:u,...s.players[u]}));
@@ -46,7 +47,7 @@ function playScreen(room,later){
   const redrawAt=at=>{const id=setInterval(()=>{if(room.now()>=at){clearInterval(id);room.redraw()}},60);later(id)};
   const {len,hit}=enter(q,cfg),begin=meta.startAt??meta.roundAt-len,from=songAt(meta,cfg);
   // The song starts with the entrance and nothing below stops it: bids redraw the page, but the key stays the same
-  if(now>=from)music(room,key,q.s,from);else{quiet("wait"+key,.35);const id=setInterval(()=>{if(room.now()>=from){clearInterval(id);music(room,key,q.s,from);if(!lot.sold)room.redraw()}},40);later(id)}
+  if(now>=from){mark(meta.seed,[q.s]);music(room,key,q.s,from)}else{quiet("wait"+key,.35);const id=setInterval(()=>{if(room.now()>=from){clearInterval(id);mark(meta.seed,[q.s]);music(room,key,q.s,from);if(!lot.sold)room.redraw()}},40);later(id)}
   const wait=meta.roundAt-now;
   if(!lot.sold&&wait>0){redrawAt(meta.roundAt);
     if(cfg.show!=="off")return entrance({q,key,age:now-begin,len:meta.roundAt-begin,hit,players,later,skip:host&&wait>1200?()=>room.put({"meta/roundAt":room.now()+350}).catch(()=>{}):null,extra:tapFor(room)})}

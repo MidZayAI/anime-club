@@ -113,12 +113,13 @@ function options(kind,s,pool,players,r){
 // Everything about a game is decided here, once, by the host. Each round: s song, q question, o options, a which option is right, c card, x its multiplier.
 // Some have more: s2 the second song (then a and the answers are two bits, one for each right option), n the score somebody gave, v the wrong speed.
 // heard: {song: games ago}, see heard.js. Without it every show has the same chance.
-/* One list of songs for each show, the ones to play first at the front: n shows for this game, then the rest. About one in five is a song heard before, the longest ago first.
+/* One list of songs for each show, the ones to play first at the front: n shows for this game, then the rest. About one in five is a song heard before, the longest ago first,
+   but never while its show still has one nobody has heard.
    The others are new. Shows and songs from the last few games wait until there's nothing else. */
 function byMemory(lists,heard,n,r){
   const ago=s=>heard.get(sid(s))??Infinity,seen=new Map();for(const [id,a] of heard){const s=songOf(id);if(s&&!(seen.get(fam(s))<=a))seen.set(fam(s),a)}
   const tired=l=>seen.get(fam(l[0]))<REST,fresh=l=>l.filter(s=>ago(s)===Infinity),oldest=l=>l.slice().sort((a,b)=>ago(b)-ago(a))[0];
-  const old=lists.filter(l=>!tired(l)&&l.some(s=>ago(s)<Infinity)).map(l=>[oldest(l.filter(s=>ago(s)<Infinity))]).sort((a,b)=>ago(b[0])-ago(a[0])).slice(0,Math.round(n/5)),used=new Set(old.map(l=>fam(l[0])));
+  const old=lists.filter(l=>!tired(l)&&!fresh(l).length).map(l=>[oldest(l)]).sort((a,b)=>ago(b[0])-ago(a[0])).slice(0,Math.round(n/5)),used=new Set(old.map(l=>fam(l[0])));
   // Shows with more new songs left come up a bit more, so the last ones aren't all from the same few shows
   const left=lists.filter(l=>!used.has(fam(l[0]))),news=left.filter(l=>!tired(l)&&fresh(l).length).map(l=>[fresh(l),r()**(1/Math.sqrt(fresh(l).length))]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]),got=new Set(news.map(l=>fam(l[0])));
   const rest=left.filter(l=>!got.has(fam(l[0]))).map(l=>[fresh(l)[0]||oldest(l)]).sort((a,b)=>Math.min(ago(b[0]),1e6)-Math.min(ago(a[0]),1e6)||seen.get(fam(b[0]))-seen.get(fam(a[0])));
