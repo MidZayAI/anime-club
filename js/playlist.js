@@ -24,9 +24,10 @@ const show=s=>DB.anime[s.id],plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 const color=(s,u)=>paint(seatColor({uid:u,...s.players[u]}));
 const VOL=.8;
 // Everyone hears the same moment of the clip. from: when it started.
-function music(room,key,id,from){if(ui.song===key)return;ui.song=key;ui.bad=ui.tap=false;join(id,()=>Math.max(0,room.now()-from)/1000).then(()=>{if(ui.song===key&&!ui.low)dip(VOL,.1)},e=>{if(ui.song!==key||e.name==="AbortError")return;e.name==="NotAllowedError"?ui.tap=true:ui.bad=true;room.redraw()})}
+function music(room,key,id,from){if(ui.song===key)return;ui.song=key;ui.owner=room;ui.bad=ui.tap=false;join(id,()=>Math.max(0,room.now()-from)/1000).then(()=>{if(ui.song===key&&!ui.low)dip(VOL,.1)},e=>{if(ui.song!==key||e.name==="AbortError")return;e.name==="NotAllowedError"?ui.tap=true:ui.bad=true;room.redraw()})}
+addEventListener("club-sound",()=>{if(ui.tap){ui.tap=false;ui.owner?.redraw?.()}}); // a tap anywhere turned the sound on
 const quiet=(key,out=0)=>{if(ui.song!==key){ui.song=key;hush(out)}};
-const tapFor=room=>ui.tap&&h("button.go",{onclick:()=>{relock();ui.song=null;room.redraw()}},"Tap to turn on sound");
+const tapFor=room=>ui.tap&&h("button.go",{onclick:()=>{relock();ui.tap=false;room.redraw()}},"Tap to turn on sound");
 
 // Everyone's money, songs and open places. landing: the song flying in right now stays hidden until it arrives.
 function shelves(room,t,{lead,out=[],landing}={}){

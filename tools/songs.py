@@ -1,8 +1,10 @@
-"""Collect the openings and endings of every show the group has finished, and where to hear each one.
+"""Collect the openings, endings and best-known insert songs of every show the group has finished, and where to hear each one.
 
 Run after update.py:  python -X utf8 tools/songs.py     then:  python -X utf8 tools/song_facts.py
 Everything found is kept in tools/song_data.json, so a second run only looks up songs that are new. It saves as it goes: stop it any time.
   credits        MyAnimeList's show pages (cached in tools/.cache)
+  insert songs   picked by hand: "inserts" in tools/song_notes.json, [show, title, Japanese title, artist, Japanese artist],
+                 and the clip when the search finds a wrong one: d plus a Deezer id or a plus an Apple id
   where to hear  Deezer, then Apple's Japanese store. Only ids are kept; the site asks for a fresh 30-second preview when it plays.
   how known      guess rates from anisongdb.com, YouTube views and likes, Deezer's rank
 """
@@ -123,7 +125,7 @@ def guess_rates(songs, anime):
     """How often players of Anime Music Quiz name each song. Only the numbers are used."""
     ids, rows, by = sorted({s["id"] for s in songs}), [], {}
     for i in range(0, len(ids), 60):
-        body = json.dumps({"mal_ids": ids[i:i + 60], "ignore_duplicate": False, "opening_filter": True, "ending_filter": True, "insert_filter": False}).encode()
+        body = json.dumps({"mal_ids": ids[i:i + 60], "ignore_duplicate": False, "opening_filter": True, "ending_filter": True, "insert_filter": True}).encode()
         with urllib.request.urlopen(urllib.request.Request("https://anisongdb.com/api/mal_ids_request", body, {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"}), timeout=40) as r:
             rows += json.loads(r.read())
         time.sleep(1.5)
@@ -132,7 +134,9 @@ def guess_rates(songs, anime):
         for k in (("show", mal), ("all", anime.get(str(mal), {}).get("f"))):
             by.setdefault(k, []).append(d)
     for s in songs:
+        pick = lambda pool: [d for d in pool if d["songType"].startswith("Insert") == (s["k"] == "IN")]
         for pool in (by.get(("show", s["id"]), []), by.get(("all", anime[str(s["id"])]["f"]), [])):
+            pool = pick(pool)
             best = max(pool, key=lambda d: (like(d["songName"], s["n"]), d["songDifficulty"] or 0), default=None)
             alone = best and sum(same_artist(d["songArtist"], [s["by"]]) for d in pool) == 1 and same_artist(best["songArtist"], [s["by"]])
             if best and like(best["songName"], s["n"]) >= (.4 if alone else .75):
@@ -193,6 +197,11 @@ def main():
             if key(mal, title) not in have:
                 have.add(key(mal, title))
                 songs.append({"id": mal, "k": kind, "n": title, "nj": title_ja, "by": artist, "bj": artist_ja})
+    done = {r[0] for p in people for r in p["list"] if r[1] == 2}
+    for mal, title, title_ja, artist, artist_ja, *clip in json.loads((ROOT / "tools/song_notes.json").read_text("utf-8"))["inserts"]:
+        if mal in done and key(mal, title) not in have:
+            have.add(key(mal, title))
+            songs.append({"id": mal, "k": "IN", "n": title, "nj": title_ja, "by": artist, "bj": artist_ja, **({{"d": "dz", "a": "ap"}[clip[0][0]]: int(clip[0][1:])} if clip else {})})
     save()
     print(len(songs), "songs credited", flush=True)
 

@@ -29,9 +29,9 @@ class Server(http.server.ThreadingHTTPServer):
 
 class Chrome:
     """Just enough of the DevTools protocol, over a hand-made websocket."""
-    def __init__(self):
+    def __init__(self, sound=True):  # sound=False: the browser's normal rule, nothing plays before a tap
         self.dir = tempfile.mkdtemp(prefix="club-check-")
-        self.p = subprocess.Popen([CHROME[0], "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.dir}", "--no-first-run", "--mute-audio", "--autoplay-policy=no-user-gesture-required",
+        self.p = subprocess.Popen([CHROME[0], "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.dir}", "--no-first-run", "--mute-audio", "--autoplay-policy=" + ("no-user-gesture-required" if sound else "document-user-activation-required"),
             "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--hide-scrollbars", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         f = pathlib.Path(self.dir, "DevToolsActivePort")
         for _ in range(200):
@@ -312,7 +312,7 @@ def songlobby(r):  # picking a name once, switching, a taken name, a guest, and 
 def songmemory(r):  # the All songs quiz twice in a row: the second game is all new, a refresh doesn't count twice, and the list can be cleared
     a, b = Tab(r, "a", DESK), Tab(r, "b", PHONE); err = lambda ok, what: ok or r.errors.append(("a", what)); a.go("songs"); a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); code = a.js("return location.hash.slice(6)")
     b.go("room-" + code); b.js("await T.until('Join as guest');T.$('#guest-name').value='Bo';await T.tap('Join as guest');await T.until(()=>T.$('.seat'))")
-    a.js("await T.tap('All songs');T.$('.custom').open=true;await T.W(200)"); err(a.js("return /1,222 songs|" + "songs from/.test(T.$('.match').innerText)&&T.$('.now-top h1').innerText==='All songs'"), "the All songs quiz isn't picked"); a.shot("all")
+    a.js("await T.tap('All songs');T.$('.custom').open=true;await T.W(200)"); err(a.js("return /1,\\d{3} songs|" + "songs from/.test(T.$('.match').innerText)&&T.$('.now-top h1').innerText==='All songs'"), "the All songs quiz isn't picked"); a.shot("all")
     ids = "const l=s.meta.qs.flatMap(q=>[q.s,q.s2]).filter(Boolean);"; five = "[...document.querySelectorAll('.custom button')].find(b=>b.innerText.trim()==='5').click();await T.W(300);"
     a.js(five); err(a.js("return T.$('.now-top h1').innerText") == "All songs", "fewer songs changes the name of the game"); a.js("await T.tap('Start')"); [t.js("T.mode='normal'") for t in (a, b)]; r.watch([a, b], ("results",))
     keep = "const h=JSON.parse(localStorage['club-heard']).t;"; one = json.loads(a.js(ROOM + ids + keep + "return JSON.stringify([l.sort().join(),h.split(',').sort().join(),h])")); err(one[0] == one[1], f"heard {one[1]} instead of {one[0]}")
@@ -320,6 +320,36 @@ def songmemory(r):  # the All songs quiz twice in a row: the second game is all 
     [t.js("T.mode='off'") for t in (a, b)]; a.js("await T.tap('Play again');await T.until(()=>/^#room-/.test(location.hash)&&location.hash.slice(6)!=='%s'&&T.$('.lb-start .go'));await T.until(()=>/are new to/.test(T.$('.match').innerText))" % code); a.shot("again")
     a.js("await T.until(()=>!T.$('.lb-start .go').disabled);await T.tap('Start');await T.until(()=>T.$('.ask'))"); two = a.js("const s=JSON.parse(localStorage[Object.keys(localStorage).find(k=>k==='club:rooms/'+location.hash.slice(6))]);" + ids + "return l.join()").split(","); err(not set(two) & set(one[0].split(",")), "the second game repeats a song")
     a.go("songs"); a.js("await T.tap('Play alone');await T.until(()=>T.$('.custom'));T.$('.custom').open=true;await T.tap('Forget what');await T.tap('Sure?');await T.until(()=>!T.$('.forget'))"); err(not a.js(keep + "return h"), "forgetting doesn't work")
+def songtap(r):  # someone gets into a room without a tap (an invite link, or the page updated itself after Play again): the lobby asks for one, and a bid never stops the song
+    c = Chrome(sound=False); q = Run("songtap", c, r.base, 1); err = lambda ok, what: ok or r.errors.append(("b", what))
+    def js(t, x, tap=False):
+        v = t.do("Runtime.evaluate", expression="(async()=>{%s})()" % x, awaitPromise=True, returnByValue=True, userGesture=tap)
+        if "exceptionDetails" in v: raise RuntimeError(str(v["exceptionDetails"])[:400])
+        return v["result"].get("value")
+    def go(t, url):  # without the tap that Tab.go would count as
+        t.do("Page.navigate", url=url); time.sleep(.5)
+        for _ in range(150):
+            try:
+                if js(t, "return !!window.T&&!/^(Loading|Connecting|$)/.test(document.querySelector('#app')?.innerText||'')"): return
+            except RuntimeError: pass
+            time.sleep(.1)
+    def click(t, sel):
+        x, y = js(t, "const e=document.querySelector('%s');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]" % sel)
+        for k in ("mousePressed", "mouseReleased"): t.do("Input.dispatchMouseEvent", type=k, x=x, y=y, button="left", clickCount=1)
+    clip = "const C=await import([...performance.getEntriesByType('resource')].map(r=>r.name).find(n=>/js\\/clips\\.js/.test(n))),w=C.what();return [w.playing,w.src.startsWith('http'),w.at,!![...document.querySelectorAll('button')].find(b=>b.innerText.startsWith('Tap to turn'))]"
+    try:
+        a, b, d = Tab(q, "a", DESK), Tab(q, "b", PHONE), Tab(q, "c", PHONE); go(a, r.base + "/#songs")
+        js(a, "await T.tap('yMarsss');await T.tap('Start a playlist draft');await T.until(()=>/^#room-/.test(location.hash)&&T.$('.seat'))", True); room = js(a, "return location.hash")
+        for t, who in ((b, "sgout"), (d, "JomDom")): js(a, "localStorage['club-list']=JSON.stringify('%s')" % who); go(t, r.base + "/" + room); js(t, "await T.until(()=>T.$('.seat')&&T.$('.sound-on'),20000)")
+        b.shot("lobby"); click(d, ".sound-on"); js(d, "await T.until(()=>!T.$('.sound-on'))")
+        js(a, "await T.tap('Start')", True); ready = "await T.until(()=>T.$('.mix-bid:not(:disabled)'),30000);await T.W(900);"
+        js(d, ready); w = js(d, clip); err(w[0] and not w[3], f"no sound after the lobby's button: {w}")
+        w = js(b, clip); err(not w[0] and w[3], f"without a tap there should be a button: {w}")
+        for i in range(3):
+            if i: js(a, "T.$('.mix-bid:not(:disabled)')?.click();await T.W(400)")
+            click(b, ".mix-bid:not(:disabled)"); time.sleep(.8); w = js(b, clip); w2 = js(d, clip); err(w[0] and w[1] and not w[3], f"bid {i + 1} stops the song: {w}"); err(w2[0] and abs(w[2] - w2[2]) < 1, f"not at the same spot: {w} {w2}")
+        r.info = f"at {w[2]:.1f} s and {w2[2]:.1f} s"; r.errors += q.errors
+    finally: c.close()
 def draftlobby(r):  # the same lobby for the anime draft: straight in, house rules, a guest who only watches, no controls for friends
     a, b, c = Tab(r, "a", DESK), Tab(r, "b", PHONE), Tab(r, "c", PHONE); err = lambda s, ok, what: ok or r.errors.append((s, what))
     a.go("draft"); a.js("await T.tap('yMarsss');await T.W(200);await T.tap('Draft with friends');await T.until(()=>T.$('.seat'))"); err("a", a.js("return /yMarsss/.test(T.$('.seats').innerText)"), "asked for a name that was already picked")
@@ -337,11 +367,11 @@ def songday(r):  # the daily quiz: a refresh keeps your place, one try a day, a 
     a.js("T.mode='normal'"); r.watch([a], ("results",)); a.go("songs"); n = a.js("await T.until(()=>document.querySelectorAll('.ranking .points').length);return document.querySelectorAll('.ranking .points').length"); a.shot("ranking")
     if n != 2: r.errors.append(("a", f"the ranking shows {n} scores, not 2"))
 def quiz(r):  # the rules, in thousands of games: one right answer, no repeats, settings respected, fair cards and rules
-    t = Tab(r); t.go("songs"); out = t.js((ROOT / "tools/test/quiz.js").read_text("utf-8"), timeout=120); r.info = out["info"]
+    t = Tab(r); t.go("songs"); out = t.js((ROOT / "tools/test/quiz.js").read_text("utf-8"), timeout=220); r.info = out["info"]
     for e in out["bad"]: r.errors.append(("", e))
 def mix(part):  # the playlist draft's rules and formula: nobody ends up empty, and no way of spending wins by itself
     def f(r):
-        t = Tab(r); t.go("songs"); out = t.js(f"const mixPart={part};" + (ROOT / "tools/test/mix.js").read_text("utf-8"), timeout=120); r.info = out["info"]
+        t = Tab(r); t.go("songs"); out = t.js(f"const mixPart={part};" + (ROOT / "tools/test/mix.js").read_text("utf-8"), timeout=220); r.info = out["info"]
         for e in out["bad"]: r.errors.append(("", e))
     return f
 def songmix(how):
@@ -466,7 +496,7 @@ def sums(r):  # points shown have to add up, labels have to follow the ratings, 
     if not 40 <= g["wins"] <= 58: r.errors.append(("", f"going for glitched cards wins {g['wins']}%"))
     r.info = f"{s['cards']} cards add up, {s['neg']} below zero; {l['by']}; going for glitched cards wins {g['wins']}% ({g['took']} against {g['avoided']} a game)"
 
-ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songlobby": songlobby, "songmemory": songmemory, "draftlobby": draftlobby, "songday": songday, "songstory": songstory, "songkinds": songkinds, "songfull": songfull, "quiz": quiz, **{f"mix{i + 1}": mix(i) for i in range(3)}, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
+ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songlobby": songlobby, "songmemory": songmemory, "songtap": songtap, "draftlobby": draftlobby, "songday": songday, "songstory": songstory, "songkinds": songkinds, "songfull": songfull, "quiz": quiz, **{f"mix{i + 1}": mix(i) for i in range(3)}, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):

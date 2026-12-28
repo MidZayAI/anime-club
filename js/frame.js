@@ -1,6 +1,7 @@
 // The lobby both games share: who's here, what you're playing, and Start. lobby.js fills it in for the songs, draftlobby.js for the anime draft.
 import {h,paint,tone} from "./core.js";
 import {invite,joinForm,seatColor,whoAmI} from "./room.js";
+import {needsTap,unlock} from "./clips.js";
 import {textureOf} from "./songcard.js";
 
 const ui={};
@@ -19,7 +20,7 @@ export function frame(room,{color,cls="",title,say,facts,pic,inside,below,status
   const shell=(bar,...k)=>h("section.block.lobby"+cls,{...tone(color),onclick},h("i.lb-back",{"aria-hidden":"true"}),h("div.wrap",{},h("div.lb-grid",{},...k)),bar&&h("div.lb-start",{},h("div.wrap",{},bar))),change=on=>{ui.change=on;room.redraw()};
   if(ui.change)return shell(null,h("div.lb-change",{},joinForm(room,{guestText,done:()=>change(false)}),h("button",{onclick:()=>change(false)},"Back")));
   const seat=p=>h("div.seat"+(p.online?"":".left"),{style:paint(seatColor(p))},h("b.name",{},p.name),h("span",{},[p.uid===me&&"You",p.uid===meta.host&&!room.solo&&"Host",!p.online&&"Left"].filter(Boolean).join(", ")||ready(p)),p.uid===me&&h("button",{"data-quiet":"",onclick:()=>change(true)},"Switch"));
-  return shell(h("div.lb-bar",{},h("p"+(bad?".match.short":".match"),{role:"status"},status),start),
+  return shell(h("div.lb-bar",{},h("p"+(bad?".match.short":".match"),{role:"status"},status),start||needsTap()&&!!room.me()&&h("button.sound-on",{"data-quiet":"",onclick:()=>{unlock();setTimeout(()=>room.redraw(),60)}},"Tap for sound")),
     h("div.lb-who",{},h("h2",{},room.solo?"Playing alone":"Who's here"),h("div.board.seats",{},players.map(seat),Array.from({length:empty},()=>h("div.seat.open",{},h("b",{},"Empty seat"),h("span",{},"Send the code")))),!room.solo&&h("div.lb-code",{},invite(room))),
     h("div.lb-what",{},h("h2",{},"What we're playing"),h("div.now-game."+pic.tex,{style:pic.style},h("i.game-art",{"aria-hidden":"true"}),h("i.game-tex",{"aria-hidden":"true"}),h("i.ent-grain",{"aria-hidden":"true"}),
         h("div.now-top",{},h("h1",{},title),h("p.lead",{},say),h("dl",{},facts.map(([a,b])=>h("div",{},h("dt",{},a),h("dd",{},b))))),h("div.now-set",{},inside)),

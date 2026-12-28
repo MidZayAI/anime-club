@@ -37,6 +37,7 @@ export function songsHome(go){
 }
 
 export {hush};
+addEventListener("club-sound",()=>{if(ui.msg==="tap"){ui.msg="";ui.owner?.redraw?.()}});
 const ui={};
 // ---- the house rule wheel
 function wheel(room,later){
@@ -129,7 +130,7 @@ export function songRoom(room,later){
   if(bid&&!reveal&&ui.gavel!==r){ui.gavel=r;if(room.now()<at-BID.lead+900)sfx.gavel()}
   if(reveal)mark(meta.seed,[q.s,q.s2]);
   if(reveal&&!ui.turned){ui.turned=Date.now();if(cfg.clip!==FULL||bid||twisted(q)||!playing())hush();sfx.flip();setTimeout(()=>got.why.some(w=>w[0].startsWith("Stolen"))?sfx.steal():got.ok?(tens.length?sfx.sign(0):sfx.right(got.run)):got.near?sfx.go():sfx.wrong(),260);if(q.c==="glitch")setTimeout(()=>sfx.rolled(q.x),900)}
-  const start=()=>(twisted(q)?twist(q,steps[ui.step]):play(q.s,steps[ui.step])).then(()=>{ui.msg="";ui.bad=false},e=>{if(e.name==="AbortError")return;e.name==="NotAllowedError"?ui.msg="tap":ui.bad=true;room.redraw()});
+  ui.owner=room;const start=()=>(twisted(q)?twist(q,steps[ui.step]):play(q.s,steps[ui.step])).then(()=>{ui.msg="";ui.bad=false},e=>{if(e.name==="AbortError")return;e.name==="NotAllowedError"?ui.msg="tap":ui.bad=true;room.redraw()});
   // The song keeps playing once it's out, until the next one
   const sing=(up=.5)=>loop(ui.other&&q.s2||q.s,{up}).then(()=>{if(ui.msg==="tap"){ui.msg="";room.redraw()}},e=>{if(e.name==="NotAllowedError"){ui.msg="tap";room.redraw()}else if(e.name!=="AbortError"){ui.bad=true;room.redraw()}});
   if(reveal&&ui.song!==r){ui.song=r;const here=location.hash;if(playing()&&!bid&&!twisted(q))carryOn();else setTimeout(()=>ui.round===r&&ui.song===r&&location.hash===here&&room.state.meta.phase==="play"&&sing(),ui.turned===1?0:1000)}

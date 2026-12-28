@@ -4,18 +4,31 @@ let stopAt=null,unlocked=false,loud=false,want=0; // want: counts what was asked
 // The clip goes through the page's mixer, for the volume slider (iPhones ignore audio.volume) and the sound wave. A browser that refuses that gets the plain player.
 let audio=null,plain=false,source=null,fade=null,ears=null,bins=null;
 function make(){audio=new Audio();audio.preload="auto";if(!plain)audio.crossOrigin="anonymous";const a=audio;
+  // Something outside the page stopped the song (a call, another app, headphones): try once to carry on, otherwise the next tap does it
+  a.addEventListener("pause",()=>{if(a!==audio||!asked?.over||!asked.on||asked.mine!==want||stopAt==null||asked.off||a.ended)return;asked.off=true;setTimeout(revive,400)});
   a.addEventListener("timeupdate",()=>{if(a===audio&&!fade)a.volume=Math.min(1,loudness*volume("music"));if(a===audio&&stopAt!=null&&a.currentTime>=stopAt)a.pause();
     // A repeating clip fades out and back in where it starts over, so the join isn't a jump
     if(a===audio&&fade&&a.loop&&loud&&a.duration>5){const left=a.duration-a.currentTime;if(!seam&&left<.7){seam=1;level(.05*rest,Math.max(.05,left-.05))}else if(seam&&left>1){seam=0;level(rest,.5)}}})}
 make();
 quietWhen(()=>!loud&&(stopAt!=null&&!audio.paused||twisting())); // no sound effects over a clip while you're listening for it
 function wire(){if(source||plain)return;const m=mixer();if(!m)return;
-  try{source=m.ctx.createMediaElementSource(audio);fade=m.ctx.createGain();ears=m.ctx.createAnalyser();ears.fftSize=1024;ears.smoothingTimeConstant=.78;ears.minDecibels=-82;ears.maxDecibels=-18;bins=new Uint8Array(ears.frequencyBinCount);source.connect(fade);fade.connect(ears);fade.connect(m.music);audio.volume=1}catch{source=null}}
+  try{source=m.ctx.createMediaElementSource(audio);fade=m.ctx.createGain();ears=m.ctx.createAnalyser();ears.fftSize=1024;ears.smoothingTimeConstant=.78;ears.minDecibels=-82;ears.maxDecibels=-18;bins=new Uint8Array(ears.frequencyBinCount);source.connect(fade);fade.connect(ears);fade.connect(m.music);fade.gain.value=loudness;audio.volume=1}catch{source=null}}
 let rest=1,seam=0; // rest: how loud the clip should be. seam: a repeating clip is fading over its end
 let loudness=1; // the plain player has no mixer, so it follows the slider here
 const level=(v,secs=0)=>{loudness=v;if(fade){const g=fade.gain,t=mixer().ctx.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(secs?g.value:v,t);if(secs)g.linearRampToValueAtTime(v,t+secs)}else audio.volume=Math.min(1,v*volume("music"))};
 const SILENCE="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
-export function unlock(){wake();wire();if(unlocked)return;unlocked=true;audio.src=SILENCE;audio.play().catch(()=>{})}
+// The song that should be playing: what run() was asked for. off: it isn't, because the browser wants a tap first or something stopped it.
+let asked=null;
+// The first tap lets the page play sound. It never touches a song that's already there: a bid can be somebody's first tap.
+export function unlock(){wake();wire();if(revive()||unlocked)return;unlocked=true;if(!audio.paused||stopAt!=null)return;const quick=!!audio.src;if(!quick)audio.src=SILENCE;audio.play().catch(()=>{});if(quick)audio.pause()}
+// Brings the song back where everyone else is. Has to run inside a tap, so play() comes first.
+function revive(){const l=asked;if(!l?.off||l.mine!==want||stopAt==null||!audio.src)return false;l.off=false;unlocked=true;
+  const m=!plain&&source&&mixer(),p=audio.play();if(audio.readyState){const t=Math.max(0,l.at());try{audio.currentTime=l.secs?0:t%(audio.duration||30)}catch{}}level(l.v,.15);rest=l.v;
+  Promise.all([p,m&&m.ctx.state!=="running"?m.ctx.resume():0]).then(()=>{if(asked===l&&l.mine===want)l.on=true,dispatchEvent(new Event("club-sound"))}).catch(()=>{if(asked===l){l.on=false;l.off=true}});return true}
+for(const e of["click","keydown","touchend"])addEventListener(e,()=>{if(asked?.off){wake();wire();revive()}},true);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&asked?.off)revive()});
+// Whether this browser still waits for a tap before it lets the page play anything
+export const needsTap=()=>navigator.userActivation?!navigator.userActivation.hasBeenActive:false;
 export const relock=()=>{unlocked=true;wake();wire()};
 const links=new Map();
 export function link(id){const old=links.get(id);if(old&&Date.now()-old.t<6e5)return old.p;
@@ -26,13 +39,13 @@ const stale=()=>Object.assign(Error("a newer clip took over"),{name:"AbortError"
 export async function cue(id){const url=await link(id);if(audio.src!==url){audio.src=url;audio.load()}}
 // secs: stop after this many seconds, or 0 to repeat. at(): where to start. over: sound effects stay on. up: seconds to fade in.
 async function run(id,{secs=0,at=()=>0,over=false,up=0,v=1}){
-  const mine=++want,url=await link(id);if(mine!==want)throw stale();
+  const mine=++want,me=asked={mine,at,over,v,secs,off:false},url=await link(id);if(mine!==want)throw stale();
   const go=async()=>{wire();calmDown();if(audio.src!==url){audio.src=url;audio.load()}loud=over;audio.loop=!secs;stopAt=secs||1e9;
     if(audio.readyState<1&&at())await new Promise((ok,no)=>{audio.addEventListener("loadedmetadata",ok,{once:true});audio.addEventListener("error",()=>no(Object.assign(Error("clip"),{name:"NotSupportedError"})),{once:true});setTimeout(()=>no(Error("slow")),8000)});if(mine!==want)throw stale();
-    const t=Math.max(0,at());audio.currentTime=secs?t:t%(audio.duration||30);level(up?0:v);await audio.play();if(up)level(v,up);rest=v};
-  try{await go()}catch(e){if(plain||e.name!=="NotSupportedError"||mine!==want)throw e;plain=true;source=fade=ears=null;make();await go()}
+    const t=Math.max(0,at());audio.currentTime=secs?t:t%(audio.duration||30);level(up?0:v);await audio.play();me.on=true;if(up)level(v,up);rest=v};
+  try{await go()}catch(e){if(e.name==="NotAllowedError")me.off=true;if(plain||e.name!=="NotSupportedError"||mine!==want)throw e;plain=true;source=fade=ears=null;make();await go()}
   // Playing into a mixer that's still asleep makes no sound, so ask for a tap.
-  const m=!plain&&source&&mixer();if(m&&m.ctx.state!=="running"){await Promise.race([m.ctx.resume(),new Promise(r=>setTimeout(r,400))]).catch(()=>{});if(m.ctx.state!=="running"&&mine===want){audio.pause();throw Object.assign(Error("tap"),{name:"NotAllowedError"})}}}
+  const m=!plain&&source&&mixer();if(m&&m.ctx.state!=="running"){await Promise.race([m.ctx.resume(),new Promise(r=>setTimeout(r,400))]).catch(()=>{});if(m.ctx.state!=="running"&&mine===want){me.off=true;me.on=false;audio.pause();throw Object.assign(Error("tap"),{name:"NotAllowedError"})}}}
 export const play=(id,secs)=>run(id,{secs});
 
 // ---- the sound twists: the clip is loaded as data, so it can go backwards, run too fast, share the speakers or sit underwater
@@ -62,7 +75,7 @@ export const dip=(v,secs=.3)=>{if(stopAt!=null&&!audio.paused){rest=v;level(v,se
 export function hush(out=0){want++;stopAt=null;calmDown(out||.04);if(out&&fade&&!audio.paused){const mine=want;level(0,out);setTimeout(()=>{if(mine===want)audio.pause()},out*1000)}else audio.pause();loud=false}
 export const playing=()=>stopAt!=null&&!audio.paused||twisting();
 export const carryOn=()=>{loud=true;audio.loop=true;stopAt=1e9}; // the clip that's playing stops stopping
-export const pause=()=>{audio.paused?audio.play().catch(()=>{}):audio.pause();return audio.paused};
+export const pause=()=>{asked=null;audio.paused?audio.play().catch(()=>{}):audio.pause();return audio.paused};
 export const what=()=>({src:audio.src,at:audio.currentTime,playing:playing(),mixed:!!source,plain,twist:twisting()?odd.kind:""}); // for tests
 
 // A sound wave that moves to the clip. One loop draws whichever canvas is on the page, so a redraw doesn't interrupt it.
