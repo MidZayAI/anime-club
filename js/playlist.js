@@ -37,7 +37,7 @@ function shelves(room,t,{lead,out=[],landing}={}){
       h("span.small",{},p.online===false?"Left":u===lead?(landing===undefined?"Highest bid":"Won it"):full?"Full":out.includes(u)?"Out":open?`${open} to go`:`${t.won[u].length} songs`))}))}
 const sign=n=>`${n>0?"+":""}${n}`;
 
-const tagOf=q=>q.g?{anthem:"Group anthem",split:"Splits the room",banned:"Banned"}[q.g]:q.e==="main"?"Iconic favorite":q.e==="icon"?"Iconic":q.e==="ten"?(q.k==="signature"?"Signature show":"10/10"):q.e==="rust"?"Hated":q.k?CARD[q.k][0]:"";
+const tagOf=q=>q.g?{anthem:"Group anthem",split:"Splits the room",banned:"Banned"}[q.g]:q.e==="main"?"Iconic favorite":q.e==="icon"?"Iconic":q.e==="ten"?(q.k==="signature"?"Signature show":q.n===9?"9/10":"10/10"):q.e==="rust"?"Hated":q.k?CARD[q.k][0]:"";
 export const tagFor=q=>{const t=tagOf(q),p=q.k&&q.k!=="glitch"?CARD[q.k][1]:0;return t&&(q.k==="glitch"?`${t}, +0 to +3`:p?`${t}, ${sign(p)}`:t)};
 const joke=(name,c,q,love)=>q.e==="rust"&&c>=15?`${name} paid $${c} for that.`:c>=40?`${name} really wanted it. $${c}!`:love>=7.5&&c<=5?`${name} steals it for $${c}!`:`${name} gets it for $${c}`;
 

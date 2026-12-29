@@ -17,6 +17,7 @@ export const loadLive=()=>fresh??=load().then(()=>get("live.json")).then(({updat
 let past=null;export const loadPast=()=>past??=get("history.json").catch(()=>{past=null;return[]});
 export const folks=()=>DB.live||DB.people;
 // Characters and songs, for rooms, the song game and the Gallery.
+let nights=null;export const loadHeard=()=>nights??=get("heard.json").catch(()=>{nights=null;return[]}); // songs from drafts before the site remembered them
 export const loadRest=()=>rest??=Promise.all([get("cast.json"),get("songs.json").catch(()=>[]),load()]).then(([cast,songs])=>{for(const id in cast)if(DB.anime[id])DB.anime[id].ch=cast[id];DB.songs=songs;DB.ready=true}).catch(e=>{rest=null;throw e});
 export const WATCHING=1,DONE=2,HOLD=3,DROPPED=4,PLAN=6;
 export const person=u=>DB.people.find(p=>p.user===u);

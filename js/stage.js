@@ -2,6 +2,7 @@
 import {DB,block,h,onColor,paint,person as member,pic,store,TONES} from "./core.js";
 import {GENRES,GLITCH,RULES,SLOTS,STACKED,T,VARIANTS,autoPick,autoSlot,belongs,choices,clock,comboName,comboWith,drawRule,fairly,isStar,lostPrice,owes,read,ruleText,scoreBuild,slotName,steps,suggest,tagOf,teams,tenth} from "./auction.js";
 import {list,ratingOf,worth} from "./market.js";
+import {specOf} from "./spec.js";
 import {createRoom,joinForm,seatColor} from "./room.js";
 import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
@@ -63,7 +64,7 @@ function entrance(sp,quiet,card){
   else if(sp.kind==="shared"){sfx.heart();flash("clash",sp.by.slice(0,2).map(listColor),"Shared favorite")}
   else entrance(sp,true)}
 const RIBBON={...Object.fromEntries(Object.entries(VARIANTS).map(([k,[t,,n]])=>[k,()=>n?`${t} +${n}`:`${t} x-1 to x3`])),signature:s=>`${s.owner}'s signature`,shared:()=>"Shared favorite",big:()=>"Big name",flop:s=>s.score===2?"Bottom of the barrel":s.by?.length>1?"Everyone hates it":`${s.owner}'s 1/10`};
-const ribbonStyle=sp=>isArt(sp)?frame(sp):sp.kind==="shared"?`--c:${listColor(sp.by[0])};--d:${listColor(sp.by[1])}`:null;
+const ribbonStyle=sp=>isArt(sp)?frame(sp):sp.kind==="shared"?`--c:${listColor(sp.by[0])};--d:${listColor(sp.by[1])};--e:${listColor(sp.by[2]||sp.by[1])}`:null;
 const label=s=>s.tens?(s.tens>1?`${["Double","Triple"][s.tens-2]||s.tens+"x"} 10/10`:"Everyone loves it"):s.ten?`${s.ten}'s 10/10${s.kind==="signature"?s.owner===s.ten?" signature":`, ${s.owner}'s signature`:s.kind==="shared"?", shared favorite":""}`:RIBBON[s.kind](s);
 // How a special card looks: galaxy for a perfect 10, moving foil for the good ones, grime for the bad ones. Every redraw picks it up where it was.
 const own=s=>s?.kind==="signature"?styleOf(s.owner):"";
@@ -76,7 +77,7 @@ const frame=s=>{if(s.kind==="signature")return paint(listColor(s.owner));const c
   return s.tens?`--c:#ff7fae;--on:#fff;--frame:linear-gradient(135deg,${[...c,c[0]].join(",#fff,")})`:isDoom(s)?`--c:#ff3b1f;--on:#fff${c.length>1?`;--ca:${c[0]};--cb:${c[1]}`:""}`:"--c:#5a4632;--on:#fff"};
 // Long titles get smaller letters.
 const fitted=t=>({style:`--fit:${t.length>46?.62:t.length>28?.78:1}`});
-const look=(s,id)=>(isArt(s)?`.${isFull(s)?"full":"hated"}.${s.kind}.${pack(s,id)}${own(s)?"."+own(s):""}${s.ten||s.tens>1?".ten":""}${isDoom(s)&&s.by?.length>1?".twin":""}`:s?.ten?galaxyClass:s?.kind==="glitch"?".glitch":VARIANTS[s?.kind]?".metal."+s.kind:s?.kind?".shiny."+{shared:"shared",big:"famous"}[s.kind]:""),beat=()=>`--t:-${Date.now()%240000}ms`;
+const look=(s,id)=>(isArt(s)?`.${isFull(s)?"full":"hated"}.${s.kind}.${pack(s,id)}${own(s)?"."+own(s):""}${s.ten||s.tens>1?".ten":""}${isDoom(s)&&s.by?.length>1?".twin":""}`:s?.ten?galaxyClass:s?.kind==="glitch"?".glitch":VARIANTS[s?.kind]?".metal."+s.kind:s?.kind==="shared"?`.fans.${s.by.length>2?"f3.":""}${textureFor(id)}`:s?.kind?".shiny.famous":""),beat=()=>`--t:-${Date.now()%240000}ms`;
 export const cosmos=big=>h("span.cosmos",{"aria-hidden":"true"},h("i"),h("i"),h("i"),big&&Array.from({length:12},(_,i)=>h("i.star",{style:`--s:${i};--x:${(i*61+7)%97}%;--y:${(i*37+11)%93}%`})));
 // etch: the pattern, always faintly there. foil: light moving across it. drift: petals and sparks, 10/10s only. seal: whose card it is.
 const layers=(s,src)=>s.kind==="flop"?(isDoom(s)?[
@@ -85,7 +86,11 @@ const layers=(s,src)=>s.kind==="flop"?(isDoom(s)?[
   :[h("i.etch",{"aria-hidden":"true"}),h("i.hazard",{"aria-hidden":"true"}),h("span.stamp",{"aria-hidden":"true"},"2/10",h("small",{},s.owner)),h("i.wear",{"aria-hidden":"true"})])
   :[h("i.etch",{"aria-hidden":"true"}),h("i.foil",{"aria-hidden":"true"}),(s.ten||s.tens>1)&&h("span.drift",{"aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("i",{style:`--s:${i}`}))),h("i.seal",{"aria-hidden":"true"})];
 export const static_=src=>h("span.static",{"aria-hidden":"true"},h("i",{style:`background-image:url("${src}")`}),h("i",{style:`background-image:url("${src}")`}),h("i"));
-const shine=(s,big,src)=>isArt(s)?layers(s,src):s?.ten?cosmos(big):s?.kind==="glitch"?static_(src):VARIANTS[s?.kind]?h("span.foil",{"aria-hidden":"true"}):s?.kind&&[h("span.foil",{"aria-hidden":"true"}),big&&s.kind==="shared"&&[0,1,2,3,4,5].map(i=>h("i.spark",{"aria-hidden":"true",style:`--s:${i}`}))];
+// Shared favorites without a 10 sit between a basic card and full art: a piece of card for each fan, in their color, with light along the seam and the texture of what the show is best at.
+const textureFor=id=>DB.songs.length?specOf(id).tex:"contour",hide={"aria-hidden":"true"};
+export const halves=s=>h("span.fanbits",hide,s.by.slice(0,3).map((u,i)=>h("i.fanbit",{style:`--h:${listColor(u)};--s:${i}`})),h("i.etch"),s.by.slice(1,3).map((_,i)=>h("i.seam",{style:`--s:${i}`})));
+const isFans=s=>s?.kind==="shared"&&!isArt(s)&&!s.ten;
+const shine=(s,big,src)=>isFans(s)?null:isArt(s)?layers(s,src):s?.ten?cosmos(big):s?.kind==="glitch"?static_(src):s?.kind&&h("span.foil",{"aria-hidden":"true"});
 // In Blind faith, anything that comes from a rating stays secret until the show is sold.
 const visible=(g,sp,sold)=>g.rule==="blind"&&!sold?{kind:sp.kind==="big"||VARIANTS[sp.kind]?sp.kind:""}:sp;
 
@@ -100,9 +105,9 @@ export function face(g,id,sp,user,{sold,since=9e9,age=9e9,big,back,tag,dear,hint
   if(isFull(s))return h("div.lot"+look(s,id)+(big?".hero":"")+(age<1400?".in":""),{style:`${frame(s)};${beat()};--late:${-Math.max(0,Math.round(age))}ms`},
     h("span.art",{},h("img",{src:a.l||a.c,alt:""}),big&&a.b&&h("img.wide",{src:a.b,alt:""}),layers(s,a.l||a.c)),price,sold&&h("span.sold",{style:`--late:${-Math.max(0,Math.round(since))}ms`},sold),
     h("span.plate",{},h("span.whose",{},label(s)),h("b",fitted(a.t),a.t),blind?h("span.rate",{},"Ratings are hidden"):rates(g,id,user),hints));
-  return h("div.lot"+look(s,id)+(big?".hero":"")+(age<1400?".in":""),{style:`${ribbonStyle(s)||""};${beat()};--late:${-Math.max(0,Math.round(age))}ms`},
+  return h("div.lot"+look(s,id)+(big?".hero":"")+(age<1400?".in":""),{style:`${ribbonStyle(s)||""};${beat()};--late:${-Math.max(0,Math.round(age))}ms`},isFans(s)&&halves(s),
     h("span.art",{},h("img",{src:a.l||a.c,alt:""}),shine(s,true,a.l||a.c),s.kind&&h("span.ribbon",{},label(s)),price,sold&&h("span.sold",{style:`--late:${-Math.max(0,Math.round(since))}ms`},sold)),
-    h("b",{},a.t),h("span.small",{},[a.y,a.ty].filter(Boolean).join(", ")),fits(id),blind?h("span.rate",{},"Ratings are hidden"):rates(g,id,user),hints)}
+    h("b",isFans(s)?fitted(a.t):{},a.t),h("span.small",{},[a.y,a.ty].filter(Boolean).join(", ")),fits(id),blind?h("span.rate",{},"Ratings are hidden"):rates(g,id,user),hints)}
 // What a show would do for combos if it were taken now, for this player and for anyone who could still take it instead.
 const nth=n=>n+(["th","st","nd","rd"][n%100>10&&n%100<14?0:n%10]||"th"),say=c=>`${nth(c.ids.length)} ${c.kind==="year"?`show ${comboName(c)}`:`${comboName(c)} show`}, x${c.n}`;
 function hintsFor(s,g,me,id){
@@ -114,7 +119,7 @@ const comboList=l=>l?.length>0&&h("div.combos",{},l.map(c=>h("p",{},h("b",{},`x$
 export function board({name,color:c,picks,genre,combos},extra){
   return h("div.poster",{style:paint(c)},h("h3",{style:"font-size:24px;font-weight:800"},name),h("div.grid.eight",{},SLOTS.map(([k,,w])=>{
     const p=picks.find(x=>x.slot===k),a=p&&DB.anime[p.id],who=a?chars(a,p.ch):[],sp=a&&(p.special||p.sp);
-    return h("figure",{},a?h("span.duo-pic"+look(sp,p.id),{style:sp?.kind?`${ribbonStyle(sp)||""};${beat()}`:null},(who.length?who:[null]).map(x=>pic(a,{src:x?x[1]:a.c})),shine(sp,false,a.c)):h("div.ph"),h("div",{style:"opacity:.85"},slotName(k,genre),a?` $${p.c}`:h("span.worth",{},times(w))),h("div",{},a?(who.length?`${who.map(x=>x[0]).join(" and ")} (${a.t})`:a.t):"Empty"))})),comboList(combos),extra)}
+    return h("figure",{},a?h("span.duo-pic"+look(sp,p.id),{style:sp?.kind?`${ribbonStyle(sp)||""};${beat()}`:null},isFans(sp)&&halves(sp),(who.length?who:[null]).map(x=>pic(a,{src:x?x[1]:a.c})),shine(sp,false,a.c)):h("div.ph"),h("div",{style:"opacity:.85"},slotName(k,genre),a?` $${p.c}`:h("span.worth",{},times(w))),h("div",{},a?(who.length?`${who.map(x=>x[0]).join(" and ")} (${a.t})`:a.t):"Empty"))})),comboList(combos),extra)}
 
 const atLeast=c=>c>1?`, $${c} or more`:"";
 const sinceBid=(room,g)=>g.top?-Math.max(0,Math.round(room.now()-(g.top.at||room.now()))):-9999;
@@ -201,7 +206,7 @@ function bidPanel(room,g){
 // Every show in the round. Shows already picked say who has them. While cards are being dealt and turned over, each one works out how far along it is, so a redraw never starts it again.
 export function tally(g,p,score,x={}){
   const a=DB.anime[p.id],s=p.special||p.sp||{kind:""},src=a.l||a.c,who=chars(a,p.ch).map(c=>c[0]).join(" and ");
-  return h((x.tag||"div")+".lot.tally"+look(s,p.id)+(x.cls||""),{style:`${(s.kind&&ribbonStyle(s))||""};${beat()}`,...x.on},h("span.art",{},h("img",{src,alt:""}),shine(s,true,src)),
+  return h((x.tag||"div")+".lot.tally"+look(s,p.id)+(x.cls||""),{style:`${(s.kind&&ribbonStyle(s))||""};${beat()}`,...x.on},isFans(s)&&halves(s),h("span.art",{},h("img",{src,alt:""}),shine(s,true,src)),
     h("span.plate",{},h("b",fitted(a.t),a.t),who&&h("span.role",{},who),h("strong"+(score<0?".minus":""),{},score.toFixed(1))))}
 const glow=s=>s?.kind==="signature"?listColor(s.owner):s?.kind==="shared"?listColor(s.by[0]):isDoom(s)?"#ff3b1f":s?.kind==="flop"?"#8a6a3a":{gold:"#ffcf3f",prism:"#ff9be0",glitch:"#19f0ff"}[s?.kind]||"#fff";
 function table(room,g,user,x={}){

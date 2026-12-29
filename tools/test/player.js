@@ -37,7 +37,8 @@ async function step(){const mode=T.mode;if(mode==="off"||mode==="sleep")return;c
   const mk=$$(".mk:not(:disabled):not(.out)");if(mk.length){(mk.find(x=>x.matches(".galaxy"))||mk[R(mk.length)]).click();await W(150);const g=$("#app .buy:not(:disabled)")||$("#app .go:not(:disabled)");g?.click();T.note("buy");return W(500)}
   const ps=$$(".pick-set:not(:disabled)");if(ps.length){ps[R(ps.length)].click();T.note("vote");return W(400)}
   const mb=$$(".mix-bid:not(:disabled)");if(mb.length&&mode!=="low"){const now=+($(".pb-price strong")?.innerText||"$0").slice(1);if(now>R(26)||Math.random()<.2){$(".mix-out").click();T.note("out")}else{mb[Math.random()<.04?mb.length-1:R(Math.min(3,mb.length))].click();T.note("bid")}return W(350)}
-  const sb=$$(".sec-bid:not(:disabled)");if(sb.length){if(Math.random()<.45){$(".sec-out").click();T.note("out")}else{sb[R(sb.length)].click();T.note("bid")}return W(500)}
+  const sb=$$(".sec-bid:not(:disabled)");if(sb.length){if(Math.random()<.45){$(".sec-out").click();T.note("out")}else{const tw=$$(".sec-twists button:not(:disabled)");if(tw.length&&Math.random()<.4){tw[R(tw.length)].click();await W(120)}const l=$$(".sec-bid:not(:disabled)");if(l.length){l[R(Math.min(4,l.length))].click();T.note("bid")}}return W(500)}
+  const fi=$("#find-show:not(:disabled)");if(fi){if(!fi.value){fi.value=["naruto","bocchi","clannad","shigatsu","one"][R(5)];fi.dispatchEvent(new Event("input",{bubbles:true}));return W(300)}const l=$$(".find-list button");if(l.length){l[R(l.length)].click();T.note("answer")}else{fi.value="a";fi.dispatchEvent(new Event("input",{bubbles:true}))}return W(400)}
   const o=$$(".opts button:not(:disabled):not([aria-pressed=true])");if(o.length){o[R(o.length)].click();T.note("answer");return W(400)}
   const n=B("Next song")||B("See results");if(n){n.click();T.note("next");return W(600)}}
 (async()=>{for(;;){await W(350+R(250));try{await step()}catch(e){once("player: "+e.message)}}})();

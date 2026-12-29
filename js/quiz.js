@@ -9,17 +9,17 @@ export const GRUDGE="grudge",FILTERS={...LABELS,[GRUDGE]:"From a show someone ha
 export const WHO={all:"Everyone has seen it",half:"At least half have",any:"Anyone has",open:"Doesn't matter"};
 export const KINDS={anime:"Name the anime",name:"Name the song or artist",who:"Whose show is it?",gave:"Who gave the show that score?",one:"Who gave the song that score?",duel:"Which song did they like more?",mean:"What's our score for it?",char:"Which character?",year:"What year?",blur:"Blurry cover",back:"Backwards",speed:"Wrong speed",two:"Two at once",under:"Underwater"};
 export const GROUPS={Classic:["anime","name"],"About us":["who","gave","one","duel","mean"],Knowledge:["char","year","blur"],"Sound twists":["back","speed","two","under"]};
-// The daily quiz and bid on seconds stay with the first three, and the daily's songs depend on that.
+// The daily quiz stays with the first three, and the daily's songs depend on that.
 export const FIRST_KINDS=["anime","name","who"];
 export const twisted=q=>GROUPS["Sound twists"].includes(q.q);
 const early=q=>q.q==="blur"||q.q==="under"; // these get easier by themselves, so the points fall with the time
 export const CLIPS=[1,3,5,10,30],TIMES=[10,15,30],ROUNDS=[5,10,15,20];
 const LADDER=[1,3,5,10,20];export const FULL=30; // the whole preview
-export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:Object.keys(KINDS),cards:true,rule:"none",mode:"",each:6,show:"full",big:"normal",hate:true,pace:"normal",bonus:true,goals:true,win:"points",score:"song",gap:1.8};
+export const BASE={tiers:[1,2],from:0,to:0,genres:[],labels:[],who:"half",rounds:10,clip:5,time:30,kinds:Object.keys(KINDS),cards:true,rule:"none",mode:"",each:6,show:"full",big:"normal",hate:true,pace:"normal",bonus:true,goals:true,win:"points",score:"song",gap:1.8,hints:"normal"};
 // Online rooms drop empty lists and turn some into objects
-export const cfgOf=meta=>{const c={...BASE,...meta.cfg};for(const k of["tiers","genres","labels","kinds"])c[k]=list(meta.cfg?.[k]??BASE[k]);return c};
+export const cfgOf=meta=>{const c={...BASE,...meta.cfg};for(const k of["tiers","genres","labels","kinds"])c[k]=list(meta.cfg?.[k]??BASE[k]);if(c.mode==="bid")c.kinds=["anime"];return c};
 export const PRESETS={quick:["Quick play","Songs most of you should know.",{}],all:["All songs","Every song on the site, from easy to brutal.",{tiers:[1,2,3,4],who:"open"}],party:["Party","15 songs, every kind of question and a house rule.",{tiers:[1,2,3],rounds:15,rule:"wheel"}],
-  bid:["Bid on seconds","Bid down how little you need to hear. The lowest bid has to name it.",{mode:"bid",kinds:["anime","name"],tiers:[1,2,3]}],
+  bid:["Bid on seconds","Bid on how little you need to hear, backwards if you dare. Miss it and you lose the points.",{mode:"bid",kinds:["anime"],tiers:[1,2,3]}],
   mix:["Playlist draft","Spend $100 on songs. The best playlist wins, even if it's only one great song.",{mode:"mix",tiers:[1,2,3],who:"any"}],
   chaos:["Chaos","Backwards, wrong speed, two at once. Nothing sounds right.",{kinds:["back","speed","two","under","blur"]}],
   deep:["Deep cuts","Hard songs and long clips.",{tiers:[3,4],clip:10,who:"any"}],bangers:["Only bangers","Iconic, award-winning and underrated.",{tiers:[1,2,3,4],labels:["iconic","critics","better","under"],who:"any"}],
@@ -35,14 +35,28 @@ export const MIX_SETS=[["score","Scoring",Object.entries(SCORES).map(([k,[t]])=>
 export const RULES={blink:["Blink","Every clip starts at 1 second."],careful:["Careful","A wrong answer costs 300 points."],comeback:["Comeback","Whoever is last scores double.",1],
   throwback:["Throwback night","Only songs from before 2010."],streaks:["On fire","Every right answer in a row is worth 100 more than the last."],rush:["Rush hour","Half the time to answer."],
   loaded:["Loaded","Every song is a special card."],opposite:["Opposite day","Songs from shows someone gave 4 or less are worth double."]};
-/* Bid on seconds. A bid is saved as 21 minus the seconds, because the database only takes bids that go up.
-   lots[round] = {bids: [{uid,c,at,p}], out: {uid: true}, sold: {at, n: how many bids count}} */
+/* Bid on seconds. A bid is a number of seconds and maybe a twist, and the one worth more points wins. That's what the database needs too: it only takes bids that go up.
+   lots[round] = {bids: [{uid,c: points,n: seconds,w: twist,at,p}], out: {uid: true}, sold: {at, n: how many bids count}}
+   The winner hears exactly that, once. Right: they get the points. Wrong: they lose them, and the others get to steal: a few seconds more, no twist, and the first right answer takes the points. */
 const BID_RULES=["comeback","throwback","loaded","opposite"];
-export const BID={first:15000,next:7000,lead:3500,open:10},OPEN=300;
-export const secsOf=c=>21-c,worth=n=>Math.round((200+800*((20-n)/19)**1.5)/10)*10;
+export const BID={first:15000,next:7000,lead:3500,open:10,more:5,late:1200},OPEN=200,PASS=-1;
+export const STEPS=[15,12,10,8,6,5,4,3,2.5,2,1.5,1,.75,.5,.25],PAY=[100,150,200,250,300,350,400,500,550,600,700,800,900,1000,1200];
+// name, what it multiplies the points by, how a bid says it. The harder it is to recognize a song, the more it pays.
+export const TWISTS={"":["No twist",1,""],under:["Underwater",1.2,"underwater"],speed:["Wrong speed",1.5,"at the wrong speed"],back:["Backwards",2,"backwards"]};
+export const worth=(n,w="")=>Math.round((PAY[STEPS.indexOf(n)]||0)*(TWISTS[w]||TWISTS[""])[1]/10)*10,TOP=worth(.25,"back");
+export const secsText=n=>`${n} ${n===1?"second":"seconds"}`,bidText=(n,w)=>[secsText(n),TWISTS[w]?.[2]].filter(Boolean).join(" ");
+// name, what you get, how many choices. Without choices you type the show.
+export const HINTS={easy:["Easy","The year, how hard the song is, and four choices.",4],normal:["Normal","Four choices, and nothing else to go on.",4],hard:["Hard","Eight choices that are a lot alike.",8],expert:["Expert","No choices. You type the show.",0]};
 export function lotOf(meta,lots,r){
   const l=lots?.[r]||{},bids=list(l.bids).slice(0,l.sold?+l.sold.n||0:99),top=bids.at(-1);
-  return{bids,out:Object.keys(l.out||{}),sold:l.sold,uid:top?.uid,secs:top?secsOf(top.c):0,ends:top?top.at+BID.next:meta.roundAt+BID.first,at:l.sold?l.sold.at+BID.lead:Infinity}}
+  return{bids,out:Object.keys(l.out||{}),sold:l.sold,uid:top?.uid,secs:top?.n||0,w:top?.w||"",v:top?.c||0,ends:top?top.at+BID.next:meta.roundAt+BID.first,at:l.sold?l.sold.at+BID.lead:Infinity}}
+// Seconds to answer: what they hear and time to think, more when they have to type
+export const thinkTime=(cfg,secs)=>secs+(cfg.hints==="expert"?20:12);
+export const rightOf=(q,o)=>o!=null&&(o===q.a||list(q.ok).includes(o));
+// After a miss, worked out from the bidder's answer alone. from: when they missed. at: when the others hear the clip. Before the time is up, no answer isn't a miss yet, so check from.
+export function stealOf(cfg,q,lot,got){
+  const x=got?.[lot.uid];if(!lot.uid||!lot.sold||rightOf(q,x?.o))return null;
+  const from=x?lot.at+x.t*1000+500:lot.at+thinkTime(cfg,lot.secs)*1000+BID.late,secs=lot.secs+BID.more;return{from,at:from+BID.lead,secs,limit:thinkTime(cfg,secs)}}
 export const CARDS={gold:["Gold",1/6,1.5],prism:["Prismatic",1/12,2],glitch:["Glitched",1/8]};
 export const GLITCH=[.5,0,.5,1.5,2,3]; // a glitched song can pay nothing, but it never costs points
 
@@ -135,6 +149,7 @@ function byMemory(lists,heard,n,r){
   const left=lists.filter(l=>!used.has(fam(l[0]))),news=left.filter(l=>!tired(l)&&fresh(l).length).map(l=>[fresh(l),r()**(1/Math.sqrt(fresh(l).length))]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]),got=new Set(news.map(l=>fam(l[0])));
   const rest=left.filter(l=>!got.has(fam(l[0]))).map(l=>[fresh(l)[0]||oldest(l)]).sort((a,b)=>Math.min(ago(b[0]),1e6)-Math.min(ago(a[0]),1e6)||seen.get(fam(b[0]))-seen.get(fam(a[0])));
   const next=[...news,...rest];return[...shuffle([...old,...next.slice(0,n-old.length)],r),...next.slice(n-old.length)]}
+const odd=r=>[.58,.66,1.55,1.75][Math.floor(r()*4)]; // how fast the wrong speed is
 export function buildRounds(players,cfg,rule,seed,only,heard,ra){
   const r=rng(seed),pool=poolOf(players,cfg,rule),shows=new Map();for(const s of shuffle(pool,r))shows.get(fam(s))?.push(s)??shows.set(fam(s),[s]);
   let order=only||shuffle([...shows.values()],r);if(heard?.size)order=byMemory(order,heard,cfg.rounds,r);
@@ -154,7 +169,8 @@ export function buildRounds(players,cfg,rule,seed,only,heard,ra){
     if(k==="year"){const[o,y]=options(k,s,pool,players,r);return{s:sid(s),q:k,o,a:o.indexOf(y)}}
     if(k==="two"){const twin2=sameSong(s),at=Math.max(0,spare.findIndex(x=>!twin2.has(fam(x)))),s2=spare.splice(at,1)[0],not=sameSong(s2),f2=fam(s2),o=shuffle([fam(s),f2,...options("anime",s,pool,players,r)[0].slice(1).filter(f=>f!==f2&&!not.has(f)).slice(0,2)],r);return{s:sid(s),s2:sid(s2),q:k,o,a:1<<o.indexOf(fam(s))|1<<o.indexOf(f2)}}
     const ask=k==="blur"||GROUPS["Sound twists"].includes(k)?"anime":k;
-    let[o,a]=options(ask,s,pool,players,r);if(ask==="anime")o=o.slice(0,4);const mixed=k==="who"?o:shuffle(o,r);seen.add(twin(s));return{s:sid(s),q:k,o:mixed,a:mixed.indexOf(a),...(k==="speed"?{v:[.58,.66,1.55,1.75][Math.floor(r()*4)]}:{})}});
+    let[o,a]=options(ask,s,pool,players,r);if(cfg.mode==="bid"&&!HINTS[cfg.hints||"normal"][2]){const ok=[...sameSong(s)].filter(f=>f!==fam(s));seen.add(twin(s));return{s:sid(s),q:k,a:fam(s),...(ok.length?{ok}:{}),v:odd(r)}}
+    if(ask==="anime")o=o.slice(0,cfg.mode==="bid"?HINTS[cfg.hints||"normal"][2]:4);const mixed=k==="who"?o:shuffle(o,r);seen.add(twin(s));return{s:sid(s),q:k,o:mixed,a:mixed.indexOf(a),...(k==="speed"||cfg.mode==="bid"?{v:odd(r)}:{})}});
   // The first song is always the classic question
   rounds=shuffle(rounds,r);const first=rounds.findIndex(x=>x.q==="anime");if(first>0)[rounds[0],rounds[first]]=[rounds[first],rounds[0]];
   return rounds.map((x,i)=>{let c="",m=1;if(cfg.cards||rule==="loaded"){let p=r()*(rule==="loaded"?.375:1);for(const k in CARDS)if(!c&&(p-=CARDS[k][1])<0)c=k;m=c==="glitch"?GLITCH[Math.floor(r()*6)]:c?CARDS[c][2]:1}
@@ -177,13 +193,14 @@ const spare=(q,why)=>{const n=why.reduce((s,x)=>s+x[1],0);if(q.c==="glitch"&&n<0
 export function scoreGame(meta,players,answers,lots){
   const cfg=cfgOf(meta),qs=list(meta.qs),uids=Object.keys(players||{}),sum=Object.fromEntries(uids.map(u=>[u,0])),run=Object.fromEntries(uids.map(u=>[u,0])),all=Object.values(players||{}),limit=limitOf(cfg,meta.rule),done=meta.phase==="done"?qs.length:meta.round+(meta.reveal?1:0);
   return qs.slice(0,done).map((q,i)=>{
-    const got=answers?.[i]||{},right=uids.filter(u=>got[u]?.o===q.a),song=songOf(q.s),tens=song?tenOf(all,song.id):[],low=Math.min(...uids.map(u=>sum[u])),last=uids.filter(u=>sum[u]===low),out={};
+    const got=answers?.[i]||{},right=uids.filter(u=>rightOf(q,got[u]?.o)),song=songOf(q.s),tens=song?tenOf(all,song.id):[],low=Math.min(...uids.map(u=>sum[u])),last=uids.filter(u=>sum[u]===low),out={};
     const first=right.slice().sort((a,b)=>got[a].t-got[b].t||(a<b?-1:1))[0],steal=first&&tens.length&&!tens.includes(players[first].list)?first:null,double=meta.rule==="opposite"&&song&&hatedBy(all,song.id).length;
-    // One player answers for the lowest bid. If they miss, they lose half the points and the others share them all. Without that loss, blind guesses at 1 second win too often. With no bids, everyone answers for less.
-    if(cfg.mode==="bid"){const lot=lotOf(meta,lots,i),w=lot.uid,v=worth(lot.secs),hit=w&&got[w]?.o===q.a;
-      for(const u of uids){const why=[],ok=w?u===w&&hit:right.includes(u);if(!w){if(ok)why.push(["Right answer",OPEN])}else if(u===w)why.push(ok?[`Right with ${lot.secs} ${lot.secs===1?"second":"seconds"}`,v]:["Missed it",-Math.round(v/20)*10]);else if(!hit)why.push([`${players[w]?.name||"The bidder"} missed it`,Math.round(v/Math.max(1,uids.length-1)/10)*10]);
+    // The best bid answers alone, for all of its points or against them. After a miss the others can steal: the first right answer takes the points, and a wrong one costs half, or guessing would pay.
+    if(cfg.mode==="bid"){const lot=lotOf(meta,lots,i),w=lot.uid,v=lot.v,hit=w&&right.includes(w),thief=w&&!hit?right.slice().sort((a,b)=>got[a].t-got[b].t||(a<b?-1:1))[0]:null;
+      for(const u of uids){const why=[],ok=w?(hit?u===w:u===thief):right.includes(u),tried=!!w&&u!==w&&!hit&&got[u]&&got[u].o!==PASS;
+        if(!w){if(ok)why.push(["Right answer",OPEN])}else if(u===w)why.push(hit?[`Right with ${bidText(lot.secs,lot.w)}`,v]:["Missed it",-v]);else if(ok)why.push([`Stolen from ${players[w]?.name||"the bidder"}`,v]);else if(tried&&!right.includes(u))why.push(["Missed the steal",-Math.round(v/20)*10]);
         if(why.length){let now=why[0][1];const times=(m,t)=>{if(m!==1){const d=Math.round(now*(m-1)/10)*10;why.push([t,d]);now+=d}};if(q.c&&(now>0||q.c!=="glitch"))times(q.x,`${CARDS[q.c][0]} x${q.x}`);if(double)times(2,"Opposite day x2");if(now>0&&meta.rule==="comeback"&&uids.length>1&&last.length<uids.length&&last.includes(u))times(2,"Comeback x2");spare(q,why)}
-        const sat=!!w&&u!==w;if(!sat)run[u]=ok?run[u]+1:0;out[u]={ok,pts:why.reduce((s,x)=>s+x[1],0),run:run[u],why,t:got[u]?.t,answered:!!got[u],sat,secs:u===w?lot.secs:0,missed:u===w&&!hit,v}}
+        const sat=!!w&&u!==w&&!tried;if(!sat)run[u]=ok?run[u]+1:0;out[u]={ok,pts:why.reduce((s,x)=>s+x[1],0),run:run[u],why,t:got[u]?.t,answered:!!got[u]&&!sat,sat,late:tried&&right.includes(u)&&!ok,secs:u===w?lot.secs:0,w:u===w?lot.w:"",missed:u===w&&!hit,v}}
       for(const u of uids)sum[u]+=out[u].pts;return out}
     // Whoever the question is about sits it out, and gets what the others make on average
     const sits=u=>!!q.u&&players[u].list===q.u,quiet=uids.filter(sits);
@@ -207,9 +224,9 @@ export function standings(meta,players,answers,lots){
 export function moments(meta,players,answers,lots){
   const rounds=scoreGame(meta,players,answers,lots),qs=list(meta.qs),name=u=>players[u].name,out=[],flat=rounds.flatMap((r,i)=>Object.entries(r).map(([u,x])=>({u,i,...x,s:songOf(qs[i].s)}))).filter(x=>x.s),many=Object.keys(players).length>1;
   const fast=flat.filter(x=>x.ok).sort((a,b)=>a.t-b.t)[0],run=flat.filter(x=>x.ok).sort((a,b)=>b.run-a.run)[0],steal=flat.filter(x=>x.why.some(w=>w[0].startsWith("Stolen"))).sort((a,b)=>b.pts-a.pts)[0],big=flat.slice().sort((a,b)=>b.pts-a.pts)[0],hard=flat.filter(x=>x.ok).sort((a,b)=>a.s.ease-b.s.ease)[0],none=rounds.map((r,i)=>[i,Object.values(r).every(x=>!x.ok&&!x.near)]).filter(x=>x[1]).map(([i])=>songOf(qs[i].s)).filter(Boolean).sort((a,b)=>b.ease-a.ease)[0];
-  const brave=flat.filter(x=>x.ok&&x.secs).sort((a,b)=>a.secs-b.secs||a.s.ease-b.s.ease)[0],flop=flat.filter(x=>x.missed).sort((a,b)=>a.secs-b.secs)[0],sec=n=>`${n} ${n===1?"second":"seconds"}`;
-  if(brave)out.push(["Best ear",`${name(brave.u)} named ${brave.s.n} after ${sec(brave.secs)}.`]);
-  if(flop)out.push(["Overconfident",`${name(flop.u)} bid ${sec(flop.secs)} on ${flop.s.n} and missed.`]);
+  const brave=flat.filter(x=>x.ok&&x.secs).sort((a,b)=>b.v-a.v||a.s.ease-b.s.ease)[0],flop=flat.filter(x=>x.missed).sort((a,b)=>b.v-a.v)[0];
+  if(brave)out.push(["Best ear",`${name(brave.u)} named ${brave.s.n} from ${bidText(brave.secs,brave.w)}.`]);
+  if(flop)out.push(["Overconfident",`${name(flop.u)} bid ${bidText(flop.secs,flop.w)} on ${flop.s.n} and lost ${flop.v} points.`]);
   if(fast&&!brave)out.push(["Fastest answer",`${name(fast.u)} got ${fast.s.n} in ${Math.max(.1,fast.t).toFixed(1)} seconds.`]);
   if(steal)out.push(["Best steal",`${name(steal.u)} took ${steal.s.n} from ${steal.why.find(w=>w[0].startsWith("Stolen"))[0].slice(12)}.`]);
   if(run?.run>2)out.push(["Longest streak",`${name(run.u)} got ${run.run} in a row.`]);

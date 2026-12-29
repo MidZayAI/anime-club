@@ -1,6 +1,6 @@
 // What the finished games say about each player. The records come from data/history.json (before December 28, 2026) and the online gallery (js/results.js, and the anime drafts' own builds).
 import {avg} from "./core.js";
-import {THEME} from "./results.js";
+import {THEME} from "./theme.js";
 import {list} from "./market.js";
 
 // Rooms I used to test the live site. Their results never count.

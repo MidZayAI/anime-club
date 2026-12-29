@@ -14,14 +14,19 @@ function localBackend(){
   const bus=new BroadcastChannel("anime-club"),key=p=>"club:"+p.split("/").slice(0,p.startsWith("rooms/")?2:1).join("/");
   const inner=p=>p.split("/").slice(p.startsWith("rooms/")?2:1).join("/");
   const subs=new Set();const tell=k=>{for(const s of subs)if(s.k===k)s.cb(store.get(k,null))};
-  bus.onmessage=e=>tell(e.data);addEventListener("storage",e=>e.key&&tell(e.key)); // storage can lag behind the message, so listen to both
-  return{uid,now:()=>Date.now(),stamp:()=>Date.now(),
+  const turn={};
+  bus.onmessage=({data:m})=>{if(!m.left)return tell(m);const k=key(m.left);if([...subs].some(s=>s.k===k)&&store.get(k,null))backend.put({[m.left]:false})};addEventListener("storage",e=>e.key&&tell(e.key)); // storage can lag behind the message, so listen to both
+  const backend={uid,now:()=>Date.now(),stamp:()=>Date.now(),
     watch(path,cb){const s={k:key(path),cb};subs.add(s);cb(store.get(s.k,null));return()=>subs.delete(s)},
-    async put(map,fresh=[]){const k=key(Object.keys(map)[0]);
-      await navigator.locks.request(k,async()=>{const t=store.get(k,null)||{};
+    // Other tabs see a save a moment later, and one of them saving before that would undo it. So a tab keeps its turn for 60 real ms, and can save again meanwhile.
+    put(map,fresh=[]){const k=key(Object.keys(map)[0]),write=()=>{const t=store.get(k,null)||{};
         for(const f of fresh)if(dig(t,inner(f))!==undefined)throw Error("taken");
-        for(const p in map)plant(t,inner(p),map[p]);store.set(k,t);if(k==="club:gallery")await new Promise(r=>setTimeout(r,30))}); /* other tabs see a change a moment later, and must not write over it */bus.postMessage(k);tell(k)},
-    leave(path){const off=()=>{const k=key(path),t=store.get(k,null);if(t){plant(t,inner(path),false);store.set(k,t);bus.postMessage(k)}};addEventListener("pagehide",off);return()=>{removeEventListener("pagehide",off);off()}}};
+        for(const p in map)plant(t,inner(p),map[p]);store.set(k,t);bus.postMessage(k);turn[k]=(turn[k]||0)+1;tell(k)};
+      return new Promise((ok,no)=>{const go=()=>{try{write();ok()}catch(e){no(e)}};if(turn[k])return go();
+        navigator.locks.request(k,async()=>{go();for(let n=-1;turn[k]&&n!==turn[k];){n=turn[k];await new Promise(r=>AbortSignal.timeout(60).addEventListener("abort",r))}turn[k]=0})})},
+    // A page that closes can't wait for its turn, so the tabs still in the room save it once more
+    leave(path){const off=()=>{const k=key(path),t=store.get(k,null);if(t){plant(t,inner(path),false);store.set(k,t);bus.postMessage(k);bus.postMessage({left:path})}};addEventListener("pagehide",off);return()=>{removeEventListener("pagehide",off);off()}}};
+  return backend
 }
 const at="https://www.gstatic.com/firebasejs/11.1.0/firebase-",parts=()=>Promise.all(["app.js","auth.js","database.js"].map(f=>import(at+f)));
 export const warm=()=>{if(online)parts().catch(()=>{})}; // fetch the online code early, so starting a room is quick

@@ -2,11 +2,11 @@
 // kind: mix, quiz or bid. place: 1 is the winner, and n how many played. Written once: the database never lets a record change.
 import {DB,store} from "./core.js";
 import {list} from "./market.js";
+import {THEME} from "./theme.js";
 import {cfgOf,scoreGame,standings} from "./quiz.js";
 import {rankMix,tableOf} from "./mix.js";
 
 const r1=x=>Math.round(x*10)/10,named=o=>Object.keys(o).length?o:null;
-export const THEME="song";
 // Everything worth keeping about how one player did, worked out from the room alone. null: nothing to save.
 export function recordOf(state,uid,at){
   const {meta,players,lots,answers}=state,p=players?.[uid],qs=list(meta.qs);if(meta.phase!=="done"||!p?.list||!DB.people.some(x=>x.user===p.list)||meta.day)return null;
@@ -16,13 +16,15 @@ export function recordOf(state,uid,at){
     const {l}=rankMix(meta,players,lots,state.votes),i=l.findIndex(x=>x.uid===uid),x=l[i],t=tableOf(meta,lots),counts=new Set(x.songs.map(y=>y.r));if(l.length<2)return null;
     return{...base,kind:"mix",n:l.length,place:i+1,with:l.filter(y=>y.uid!==uid).map(y=>y.p.name),total:x.total,left:t.money[uid],each:meta.cfg.each,gap:meta.cfg.gap,
       // s song, c price, r round, k its card, u: owned but not counted
-      songs:x.all.map(y=>({s:y.s,c:y.c,r:y.r,...(qs[y.r]?.k?{k:qs[y.r].k}:{}),...(counts.has(y.r)?{}:{u:1})})),of:qs.length,rows:Object.fromEntries(x.rows),got:x.got.map(([k])=>k),goal:x.goal?.k||"",done:x.done,
+      songs:x.all.map(y=>({s:y.s,c:y.c,r:y.r,...(qs[y.r]?.k?{k:qs[y.r].k}:{}),...(counts.has(y.r)?{}:{u:1})})),of:qs.length,heard:qs.slice(0,meta.round+1).map(q=>q.s).join(","),rows:Object.fromEntries(x.rows),got:x.got.map(([k])=>k),goal:x.goal?.k||"",done:x.done,
       // whom this player outbid on the last bid, and who outbid them
       beat:named(duels(state,uid,1)),lost:named(duels(state,uid,-1))}}
   const table=standings(meta,players,answers,lots).filter(x=>DB.people.some(y=>y.user===players[x.uid]?.list)||Object.values(answers||{}).some(a=>a?.[x.uid])),i=table.findIndex(x=>x.uid===uid),bid=cfgOf(meta).mode==="bid";if(table.length<2||i<0)return null;
   const kinds={};let time=0,timed=0;scoreGame(meta,players,answers,lots).forEach((r,k)=>{const x=r[uid];if(!x||x.sat)return;const q=qs[k].q;kinds[q]??=[0,0];kinds[q][1]++;if(x.ok)kinds[q][0]++;if(x.answered){time+=x.t;timed++}});
   const place=1+table.filter(x=>x.pts>table[i].pts).length;
-  return{...base,kind:bid?"bid":"quiz",n:table.length,place,with:table.filter(y=>y.uid!==uid).map(y=>players[y.uid].name),total:table[i].pts,of:qs.length,right:table[i].right,kinds,time:timed?r1(time/timed):0}}
+  return{...base,kind:bid?"bid":"quiz",n:table.length,place,with:table.filter(y=>y.uid!==uid).map(y=>players[y.uid].name),total:table[i].pts,of:qs.length,heard:qs.slice(0,meta.round+1).flatMap(q=>[q.s,q.s2]).filter(Boolean).join(","),right:table[i].right,kinds,time:timed?r1(time/timed):0,
+    // each bid this player won: seconds, twist, and whether they got it. For pricing the twists by how hard they really are.
+    ...(bid?{hints:cfgOf(meta).hints,bids:scoreGame(meta,players,answers,lots).map(r=>r[uid]).filter(x=>x?.secs).map(x=>({n:x.secs,w:x.w,ok:x.ok?1:0}))}:{})}}
 // dir 1: {list, or name without one: how often this player won against their last bid}. dir -1: the other way around.
 function duels({meta,players,lots},uid,dir){
   const out={};for(const l of Object.values(lots||{})){if(!l?.sold)continue;const b=list(l.bids).slice(0,+l.sold.n||0),w=b.at(-1)?.uid,second=b.filter(x=>x.uid!==w).at(-1)?.uid;if(!second)continue;

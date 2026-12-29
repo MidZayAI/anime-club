@@ -59,16 +59,24 @@ function data(id){if(raw.has(id))return raw.get(id);const O=window.OfflineAudioC
 const idsOf=q=>[q.s,q.s2].filter(Boolean);
 export const warm=q=>Promise.all(idsOf(q).map(data));
 export const CLEAR=12; // seconds until an underwater song is clear
-function flip(b,secs,c){const n=Math.min(b.length,Math.floor(secs*b.sampleRate)),o=c.createBuffer(b.numberOfChannels,n,b.sampleRate);for(let k=0;k<b.numberOfChannels;k++){const a=b.getChannelData(k),z=o.getChannelData(k);for(let i=0;i<n;i++)z[i]=a[n-1-i]}return o}
+function flip(b,secs,c,off=0){const skip=Math.floor(off*b.sampleRate),n=Math.min(b.length-skip,Math.floor(secs*b.sampleRate)),o=c.createBuffer(b.numberOfChannels,n,b.sampleRate);for(let k=0;k<b.numberOfChannels;k++){const a=b.getChannelData(k),z=o.getChannelData(k);for(let i=0;i<n;i++)z[i]=a[skip+n-1-i]}return o}
 function calmDown(out=.04){if(!odd)return;const{bus,from}=odd,c=mixer().ctx,t=c.currentTime;odd=null;bus.gain.cancelScheduledValues(t);bus.gain.setValueAtTime(bus.gain.value,t);bus.gain.linearRampToValueAtTime(0,t+out);for(const s of from)try{s.stop(t+out+.02)}catch{}}
-export async function twist(q,secs){
+// The first moment that's about as loud as the rest of the clip. Some fade in, and then a quarter of a second is silence.
+const starts=new WeakMap();
+export function loudAt(b){if(starts.has(b))return starts.get(b);const a=b.getChannelData(0),w=Math.floor(b.sampleRate*.05),l=[];for(let i=0;i+w<=a.length;i+=w){let s=0,n=0;for(let j=i;j<i+w;j+=6,n++)s+=a[j]*a[j];l.push(s/n)}
+  const need=l.reduce((x,y)=>x+y,0)/(l.length||1),near=i=>(l[i]+l[i+1]+l[i+2]+l[i+3]+l[i+4])/5;let at=-1,top=0;
+  for(let i=0;i<240&&i+5<l.length;i++){if(l[i]>.3*need&&near(i)>.6*need){at=i;break}if(l[i]>.5*near(i)&&near(i)>near(top))top=i}at=(at<0?top:at)*.05;starts.set(b,at);return at} // a slow build-up starts at its loudest early moment
+export const twist=(q,secs)=>sound(q,secs);
+// Bid on seconds: exactly this long, from a moment you can hear, and an underwater clip never clears up
+export const snip=(q,secs,w)=>sound({s:q.s,q:w,v:q.v},secs,true);
+async function sound(q,secs,exact){
   const mine=++want;audio.pause();calmDown();const bufs=await warm(q);if(mine!==want)throw stale();
   const m=mixer(),asleep=()=>Object.assign(Error("tap"),{name:"NotAllowedError"});if(!m)throw asleep();wire();const c=m.ctx;
   if(c.state!=="running"){await Promise.race([c.resume(),new Promise(r=>setTimeout(r,400))]).catch(()=>{});if(mine!==want)throw stale();if(c.state!=="running")throw asleep()}
   const bus=c.createGain(),t=c.currentTime+.03,end=t+secs,g=bus.gain,top=q.q==="two"?.75:1;let into=bus;
-  if(q.q==="under"){into=c.createBiquadFilter();into.type="lowpass";into.Q.value=.7;into.frequency.setValueAtTime(170,t);into.frequency.exponentialRampToValueAtTime(900,t+CLEAR*.6);into.frequency.exponentialRampToValueAtTime(18000,t+CLEAR);into.connect(bus)}
-  const from=bufs.map(b=>{const s=c.createBufferSource();s.buffer=q.q==="back"?flip(b,secs,c):b;s.loop=true;s.playbackRate.value=q.q==="speed"?q.v:1;s.connect(into);s.start(t);s.stop(end+.05);return s});
-  g.setValueAtTime(0,t);g.linearRampToValueAtTime(top,t+.03);g.setValueAtTime(top,end-.1);g.linearRampToValueAtTime(0,end);if(ears)bus.connect(ears);bus.connect(m.music);odd={bus,from,end,kind:q.q,start:t};loud=false}
+  if(q.q==="under"){into=c.createBiquadFilter();into.type="lowpass";into.Q.value=.7;into.frequency.setValueAtTime(exact?420:170,t);if(!exact){into.frequency.exponentialRampToValueAtTime(900,t+CLEAR*.6);into.frequency.exponentialRampToValueAtTime(18000,t+CLEAR)}into.connect(bus)}
+  const from=bufs.map(b=>{const s=c.createBufferSource(),off=exact?loudAt(b):0;s.buffer=q.q==="back"?flip(b,secs,c,off):b;s.loop=true;s.playbackRate.value=q.q==="speed"?q.v:1;s.connect(into);s.start(t,q.q==="back"?0:off);s.stop(end+.05);return s});
+  g.setValueAtTime(0,t);g.linearRampToValueAtTime(top,t+(exact?.008:.03));g.setValueAtTime(top,end-(exact?.012:.1));g.linearRampToValueAtTime(0,end);if(ears)bus.connect(ears);bus.connect(m.music);odd={bus,from,end,kind:q.q||"snip",start:t};loud=false}
 const twisting=()=>!!odd&&mixer().ctx.currentTime<odd.end;
 // Joins a repeating clip where everyone else is, "at" seconds in.
 export const join=(id,at)=>run(id,{at,over:true,v:.75,shared:true});

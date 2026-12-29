@@ -33,41 +33,42 @@ export function bonusOf(q,uid,players,taste){
   if(!q.k)return 0;if(q.k==="glitch")return Math.max(0,+q.x||0);if(q.k==="signature"&&players[uid]?.list!==q.o)return STOLEN;
   const likes=(opinion(uid,players[uid],songOf(q.s),taste)??0)>=FORGIVE;if((q.k==="rust"||q.k==="banned")&&likes||q.k==="split"&&!likes)return 0;return CARD[q.k]?.[1]||0}
 
-export const SAME=2;
+export const SAME=2,REST=10;
 const listsOf=players=>[...new Set(players.map(p=>p.list).filter(Boolean))];
 /* Up to two songs from a show (SAME), never back to back, with a few spares so nobody ends up with an empty playlist. The host decides everything here, once.
    Every round: s song, e entrance, k card, by whose rating it is, n that rating, o whose signature show, x what a glitch is worth,
    w which scene and texture it gets, v which version of a big entrance, g what the group's ratings made of it. For a song that splits the room: by and n who loves it, lo and ln who doesn't. */
-// heard: {song: games ago}, see heard.js. A show that comes back brings the song that has waited longest, new ones first.
+/* heard: {song: games ago}, see heard.js. Only songs nobody in the room has heard, for as long as there are any: the big entrances run out of iconic songs first, then of 9s and 10s,
+   and then go to the best-loved song that's still new. After that it's random again, but never from the last REST games unless there's nothing else.
+   Hated songs are few, so they get there first: every draft has them, even while other songs are still new. */
 export function buildMix(players,cfg,seed,taste,heard=new Map()){
   const r=rng(seed),lists=listsOf(players),names=Object.fromEntries(players.filter(p=>p.list).map(p=>[p.list,p.name])),g={lists,seed},say=l=>l.map(u=>names[u]||u);
   const all=shuffle(poolOf(players,cfg),r),n=songsUp(cfg,players.length,showsIn(all)),used={},gone=new Set(),info=new Map();
   const rate=(u,s)=>Math.max(ratingOf(u,s.id)||0,taste?.[u]?.[sid(s)]||0);
   const about=s=>{const at=info.get(s);if(at)return at;const c=cardOf(g,s.id),low=lists.map(u=>[u,ratingOf(u,s.id)||0]).filter(x=>x[1]&&x[1]<=3).sort((a,b)=>a[1]-b[1]),tens=lists.filter(u=>rate(u,s)===10),fans=tens.length?tens:lists.filter(u=>rate(u,s)===9),sign=c.kind==="signature"?c.owner:"";
     const x={icon:!!s.lb?.includes("iconic"),fans,tens,sign,low,love:c.kind==="shared",g:groupOf(taste,sid(s))};info.set(s,x);return x};
-  const free=s=>!gone.has(s)&&(used[fam(s)]||0)<SAME,use=s=>{if(s){gone.add(s);used[fam(s)]=(used[fam(s)]||0)+1}return s},since=new Map(heard.size?all.map(s=>[s,heard.get(sid(s))??Infinity]):[]),ago=s=>since.get(s)??Infinity,family={};if(heard.size)for(const s of all)(family[fam(s)]??=[]).push(s);
-  const next=s=>free(s)&&!family[fam(s)]?.some(x=>!gone.has(x)&&ago(x)>ago(s)),take=(f,any)=>use(all.find(s=>next(s)&&f(about(s),s))||any&&all.filter(s=>free(s)&&f(about(s),s)).sort((a,b)=>ago(b)-ago(a)||0)[0]);
+  const free=s=>!gone.has(s)&&(used[fam(s)]||0)<SAME,use=s=>{if(s){gone.add(s);used[fam(s)]=(used[fam(s)]||0)+1}return s},since=new Map(heard.size?all.map(s=>[s,heard.get(sid(s))??Infinity]):[]),ago=s=>since.get(s)??Infinity;
+  let step=0;const late=[...all].sort((a,b)=>ago(a)===ago(b)?0:ago(b)-ago(a)),line=()=>step>1?late:all,ripe=s=>free(s)&&(ago(s)===Infinity?true:step===1?ago(s)>=REST:step>1),take=f=>use(line().find(s=>ripe(s)&&f(about(s),s)));
+  // Tries everything with new songs first, then with any that have rested, then with the ones heard longest ago
+  const deal=f=>{for(step=0;step<3;step++){const x=f();if(x){step=0;return x}}step=0};
   const row=(s,e)=>{const x=about(s),q={s:sid(s),e},g=x.g;
     if(g&&(g.k==="anthem"?e==="main"||e==="icon":g.k==="banned"?e==="rust":e==="split"))return{...q,...(g.k==="anthem"?{e:"main"}:{}),g:g.k,by:say(g.by||g.hi),n:g.n||g.hn,...(g.lo?{lo:say(g.lo),ln:g.ln}:{}),...(cfg.cards?{k:g.k}:{})};
     if(e==="rust"){const n=x.low[0][1],by=x.low.filter(y=>y[1]===n).map(y=>y[0]);return{...q,...(cfg.cards?{k:"rust"}:{}),by:say(by),n}}
-    if(x.fans.length&&(e==="main"||e&&x.tens.length))Object.assign(q,{by:say(x.fans),n:x.tens.length?10:9});if(e&&x.sign)q.o=x.sign;if(e&&cfg.cards){const k=x.sign?"signature":x.tens.length?"ten":x.love?"shared":"";if(k)q.k=k}return q};
+    if(x.fans.length&&(e==="main"||e==="ten"||e&&x.tens.length))Object.assign(q,{by:say(x.fans),n:x.tens.length?10:9});if(e&&x.sign)q.o=x.sign;if(e&&cfg.cards){const k=x.sign?"signature":x.tens.length?"ten":x.love?"shared":"";if(k)q.k=k}return q};
   // The special ones first. At least one iconic song, a main event if there is one, and then somebody's favorites.
   const big=Math.max(2,Math.round(n*(cfg.big==="stacked"?.36:.18))),bad=cfg.hate?(n>=15?2:1):0,special=[];
   const fine=x=>!x.g||x.g.k==="anthem",club=()=>{const s=take(x=>x.g&&x.g.k!=="banned");return s&&row(s,about(s).g.k==="split"?"split":"main")};
-  const main=any=>{const s=take(x=>x.icon&&x.fans.length&&fine(x),any);return s&&row(s,"main")},icon=any=>{const s=take(x=>x.icon&&fine(x),any);return s&&row(s,about(s).fans.length?"main":"icon")},ten=()=>{const s=take(x=>!x.icon&&!x.g&&(x.tens.length||x.sign));return s&&row(s,"ten")};
-  // Nothing iconic left: the best-loved song gets the entrance
-  const best=()=>{const left=all.filter(next),s=(left.some(s=>fine(about(s)))?left.filter(s=>fine(about(s))):left).sort((a,b)=>b.love-a.love)[0];if(!s)return;use(s);return{...row(s,about(s).fans.length?"main":"icon"),best:true}};
-  for(let i=0;i<big;i++){const q=i===0?main()||icon()||main(true)||icon(true)||best():(i===1||i===3)&&club()||(i%2?ten()||icon():icon()||ten());if(q)special.push(q)}
-  for(let i=0;i<bad;i++){const s=i===0&&take(x=>x.g?.k==="banned")||take(x=>x.low.length&&!x.icon&&!x.tens.length&&!x.sign&&!x.g);if(s)special.push(row(s,"rust"))}
+  const main=()=>{const s=take(x=>x.icon&&x.fans.length&&fine(x));return s&&row(s,"main")},icon=()=>{const s=take(x=>x.icon&&fine(x));return s&&row(s,about(s).fans.length?"main":"icon")},ten=()=>{const s=take(x=>!x.icon&&!x.g&&(x.tens.length||x.sign));return s&&row(s,"ten")},nine=()=>{const s=take(x=>!x.icon&&!x.g&&x.fans.length);return s&&row(s,"ten")};
+  // Nothing iconic left: the best-loved song gets the entrance. Not one somebody hates.
+  const best=()=>{const left=line().filter(s=>ripe(s)&&fine(about(s))&&!about(s).low.length).sort((a,b)=>b.love-a.love),s=left[step?Math.floor(r()*Math.min(40,left.length)):0];if(!s)return;use(s);return{...row(s,about(s).fans.length?"main":"icon"),best:true}};
+  for(let i=0;i<big;i++){const q=deal(()=>i===0?main()||icon()||best():(i===1||i===3)&&club()||(i%3===1?icon()||ten()||nine():i%3===2?ten()||nine():nine()||ten())||best());if(q)special.push(q)}
+  for(let i=0;i<bad;i++){const s=deal(()=>i===0&&take(x=>x.g?.k==="banned")||take(x=>x.low.length&&!x.icon&&!x.tens.length&&!x.sign&&!x.g));if(s)special.push(row(s,"rust"))}
   // The rest: songs that aren't big, unless there's nothing else. Some of them turn up as a card.
   // Of the next few that fit, the one whose show is best at something that hasn't come up much, so the entrances differ.
-  const had={},kind=s=>specOf(s.id).k,vary=f=>{const l=[];for(const s of all){if(next(s)&&f(about(s),s))l.push(s);if(l.length===12)break}const s=l.sort((a,b)=>(had[kind(a)]||0)-(had[kind(b)]||0))[0];if(s)had[kind(s)]=(had[kind(s)]||0)+1;return use(s)};
-  // Songs somebody has rated come back: up to a third of the game, fewer while there are only a few of them
-  const rated=new Set(Object.values(taste||{}).flatMap(x=>Object.keys(x||{}).filter(k=>+x[k]))),known=s=>rated.has(String(sid(s))),again=Math.floor(Math.min(n/3,all.filter(known).length/6));
-  const calm=(x,s)=>!x.icon&&!x.tens.length&&!x.sign&&!x.low.length&&!x.g,back=()=>rest.concat(special).filter(q=>rated.has(String(q.s))).length<again&&vary((x,s)=>calm(x,s)&&known(s));
-  const normal=()=>back()||vary(calm)||take(x=>x.g?.k!=="banned",true)||take(()=>true,true),rest=[];let loved=0;
+  const had={},kind=s=>specOf(s.id).k,vary=f=>{const l=[];for(const s of line()){if(ripe(s)&&f(about(s),s))l.push(s);if(l.length===12)break}const s=l.sort((a,b)=>(had[kind(a)]||0)-(had[kind(b)]||0))[0];if(s)had[kind(s)]=(had[kind(s)]||0)+1;return use(s)};
+  const calm=(x,s)=>!x.icon&&!x.tens.length&&!x.sign&&!x.low.length&&!x.g;
+  const normal=()=>deal(()=>vary((x,s)=>calm(x,s)&&!x.fans.length)||vary(calm)||take(x=>x.g?.k!=="banned")||take(()=>true)),rest=[];let loved=0;
   while(special.length+rest.length<n){const s=normal();if(!s)break;const q={s:sid(s),e:""};if(cfg.cards){if(about(s).love&&loved<Math.ceil(n/8)){loved++;q.k="shared";q.by=say(lists.filter(u=>rate(u,s)>=8))}else{let x=r();for(const k in PLAIN)if(!q.k&&(x-=PLAIN[k])<0)q.k=k;if(q.k==="glitch")q.x=GLITCH[Math.floor(r()*GLITCH.length)]}}rest.push(q)}
-  if(again)rest.splice(0,rest.length,...shuffle(rest,r)); // or the rated ones would all come first
   // Never two special ones in a row, and never first
   const total=special.length+rest.length,many=Math.min(special.length,Math.floor(total/2)),spots=shuffle(Array.from({length:total-many},(_,i)=>i),r).slice(0,many).sort((a,b)=>a-b).map((x,i)=>x+i+1),qs=Array(total),mixed=shuffle(special,r);
   spots.forEach((at,i)=>qs[at]=mixed[i]);const left=[...rest,...mixed.slice(many).map(q=>({s:q.s,e:""}))];for(let i=0;i<total;i++)qs[i]??=left.shift();

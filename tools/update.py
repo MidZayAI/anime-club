@@ -129,4 +129,9 @@ def main():
 
 
 if __name__ == "__main__":
-    cast_only() if "--cast" in sys.argv else main()
+    if "--cast" in sys.argv:
+        cast_only()
+    else:
+        main()
+        import titles
+        titles.main()
