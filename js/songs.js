@@ -1,9 +1,10 @@
 // The songs quiz on screen: settings, clips, rounds, the showdown and rating the songs. The rules are in quiz.js.
 import {mark} from "./heard.js";
+import {keep,quiet} from "./bgm.js";
 import {DB,block,h,num,paint,person,store,pic} from "./core.js";
 import {createRoom,joinForm,seatColor,whoBar} from "./room.js";
 import {list,ratingOf} from "./market.js";
-import {sfx} from "./sound.js";
+import {sfx,clock} from "./sound.js";
 import {carryOn,cue,hush,link,loop,pause,play,playing,relock,snip,twist,unlock,warm} from "./clips.js";
 import {ASK,answer,blurry,bonus,cls,front,leadOf,look,shapes,times} from "./ask.js";
 import {running,story} from "./wrapped.js";
@@ -98,7 +99,7 @@ function bidding(room,later,{q,song,show,lot,rounds,table,here,rule,cfg}){
   const kinds=h("div.sec-twists",{role:"group","aria-label":"Twist"},Object.entries(TWISTS).map(([k,[t,x]])=>h("button",{"data-quiet":"","aria-pressed":String(ui.tw===k),disabled:mine||gone,onclick:()=>{sfx.tap();ui.tw=k;room.redraw()}},h("b",{},t),h("span",{},k?`x${x} points`:"x1"))));
   let sent=false;const tick=()=>{const now=room.now(),wait=meta.roundAt-now,left=Math.max(0,lot.ends-now),len=lot.uid?BID.next:BID.first;
     if(wait>0){const c=Math.ceil(wait/1000);say.textContent=`Bidding opens in ${c}`}else{const t=lot.uid?(mine?"It's yours, unless someone goes further.":gone?`${players[lot.uid]?.name} has it`:`${players[lot.uid]?.name} has it. Go further?`):"How little do you need to hear?";if(say.textContent!==t)say.textContent=t;if(!off()){buttons.forEach((b,i)=>b.disabled=low(STEPS[i]));pass.disabled=false}}
-    bar.style.width=wait>0?"100%":100*left/len+"%";const c=Math.ceil(left/1000);if(wait<=0&&left>0&&c<4&&ui.beep!==r+"b"+n+c){ui.beep=r+"b"+n+c;if(!mine&&!gone)sfx.beep()}
+    bar.style.width=wait>0?"100%":100*left/len+"%";if(wait<=0&&!mine&&!gone)clock(r+"b"+n,left,len);
     // The host closes the bidding. If they're gone, someone else does it a moment later.
     if(wait<=0&&!sent&&over()&&(room.isHost()||now>lot.ends+2000)){sent=true;put({[`lots/${r}/sold`]:{n:String(n),at:room.stamp()}},[`lots/${r}/sold`]).then(()=>setTimeout(()=>sent=false,1500))}};
   tick();later(setInterval(tick,100));
@@ -112,6 +113,7 @@ export function songRoom(room,later){
   const s=room.state,{meta}=s,me=room.me(),host=room.isHost(),players=room.players(),here=players.filter(p=>p.online),cfg=cfgOf(meta);
   if(ui.room!==room.code+meta.seed)Object.assign(ui,{room:room.code+meta.seed,round:-1,step:0,played:false,msg:"",bad:false,redraw:null});
   const green=(...k)=>{const b=block("green",...k);b.onclick=unlock;return b},watch=()=>watching??=watchRatings(()=>ui.redraw?.()).catch(()=>watching=null);
+  if(meta.phase==="lobby"){keep();later(setInterval(keep,500))}else quiet(.6); // gone before the first song
   const joining=slipIn(room);if(joining)return green(h("h1",{},"Songs quiz"),h("p.lead",{},`Joining as ${joining}…`));
   if(!me)return green(h("div.g2.wide",{},h("div",{},h("h1",{},room.solo?"Play alone":"Songs quiz"),h("p.lead",{},room.solo?"Get 60% right to win.":`${here.length} in the room`)),joinForm(room,{guestText:"No list here? Join as a guest and tick the shows you know."})));
   if(meta.phase==="lobby"){
@@ -153,7 +155,7 @@ export function songRoom(room,later){
   const box=typing&&!reveal&&can&&!mine?searchBox(ui,f=>reply(f),room.now()<at):null,said=typing&&reveal?players.filter(p=>s.answers?.[r]?.[p.uid]?.o>0):[];
   const tick=()=>{const t=(room.now()-at)/1000,n=Math.ceil(-t);
     if(!reveal){if(t<0){count.textContent=n;count.classList.add("wait");if(n<4&&ui.beep!==n){ui.beep=n;sfx.beep()}}else{if(!ui.played){ui.played=true;start();if(!mine&&can){buttons.forEach(b=>b.disabled=false);box?.open()}}const say=mine&&can?"Locked in":can?"Go!":sits?"Sit this one out":thief?"They can steal it":`${boss.name}'s turn`;count.classList.remove("wait");if(count.textContent!==say)count.textContent=say}
-      bar.style.width=Math.min(100,Math.max(0,100-t/limit*100))+"%";
+      bar.style.width=Math.min(100,Math.max(0,100-t/limit*100))+"%";if(t>=0&&can&&!mine)clock(r+"q"+!!thief,(limit-t)*1000,limit*1000,.6); // softer, the song is playing
       if(miss&&!thief&&room.now()>=miss.from&&here.some(p=>p.uid!==lot.uid))return room.redraw();
       if(bid&&t>limit&&!mine)buttons.forEach(b=>b.disabled=true);
       if(host&&!ui.advance&&(all||t>limit&&(!bid||!lot.uid||thief||room.now()>lot.at+limit*1000+BID.late+800))){ui.advance=true;setTimeout(()=>room.put({"meta/reveal":true}).catch(()=>ui.advance=false),all?500:0)}}};

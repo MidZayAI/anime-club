@@ -1,16 +1,16 @@
 // Sound effects. The recordings are in one file, audio/sounds.mp3, made by tools/sounds.py. Nothing plays before the first tap, while muted, or over a song clip.
 import {store} from "./core.js";
-const AT={"slide0":[0.09,0.22],"slide1":[0.4,0.22],"slide2":[0.71,0.22],"slide3":[1.02,0.22],"flip0":[1.33,0.3],"flip1":[1.72,0.3],"flip2":[2.11,0.3],"flip3":[2.5,0.3],"fan":[2.89,0.6],"shove":[3.58,0.3],"chip0":[3.97,0.16],"chip1":[4.22,0.16],"chip2":[4.47,0.16],"chips":[4.72,0.298],"wood":[5.108,0.1],"knock":[5.298,0.16],"plank":[5.548,0.3],"thud":[5.938,0.4],"punch":[6.428,0.35],"crack":[6.868,0.5],"pop":[7.458,0.09],"chime":[7.638,0.95],"bell":[8.678,1.9],"swell":[10.668,1.75],"boom":[12.508,1.5],"shimmer":[14.098,2.6]};
-// Two volumes, 0 to 1, and one mute for everything. The old speaker button only turned the effects off.
-const vols={music:.85,fx:store.get("club-mute",false)?0:.85,off:false,...store.get("club-volume",{})};
-let ctx=null,bus=null,echo=null,out=null,music=null,clips=null,busy=()=>false;
+const AT={"slide0":[0.09,0.22],"slide1":[0.4,0.22],"slide2":[0.71,0.22],"slide3":[1.02,0.22],"flip0":[1.33,0.3],"flip1":[1.72,0.3],"flip2":[2.11,0.3],"flip3":[2.5,0.3],"fan":[2.89,0.6],"shove":[3.58,0.3],"chip0":[3.97,0.16],"chip1":[4.22,0.16],"chip2":[4.47,0.16],"chips":[4.72,0.298],"wood":[5.108,0.1],"knock":[5.298,0.16],"plank":[5.548,0.3],"thud":[5.938,0.4],"punch":[6.428,0.35],"crack":[6.868,0.5],"pop":[7.458,0.09],"draw":[7.638,0.868],"cut":[8.596,0.55],"clash":[9.236,0.6],"charge":[9.926,1.3],"shot":[11.316,0.5],"blast":[11.906,1.3],"beam":[13.296,0.383],"ufo":[13.769,2.9],"alien":[16.759,1.5],"rain":[18.349,3.0],"stream":[21.439,3.0],"dive":[24.529,1.1],"plunge":[25.719,0.8],"bubble":[26.609,0.45],"wind":[27.149,2.2],"gust":[29.439,0.9],"paper0":[30.429,0.4],"paper1":[30.919,0.5],"paper2":[31.509,0.5],"gate":[32.099,0.5],"glass0":[32.689,0.35],"glass1":[33.129,0.6],"glass2":[33.819,0.6],"glass3":[34.509,0.5],"gong":[35.099,1.3],"radio":[36.489,0.3],"chime":[36.879,0.95],"bell":[37.919,1.9],"swell":[39.909,1.75],"boom":[41.749,1.5],"shimmer":[43.339,2.6]};
+// Three volumes, 0 to 1 (back: background music), and one mute for everything. The old speaker button only turned the effects off.
+const vols={music:.85,back:.5,fx:store.get("club-mute",false)?0:.85,off:false,...store.get("club-volume",{})};
+let ctx=null,bus=null,echo=null,out=null,music=null,back=null,clips=null,busy=()=>false;
 export const quietWhen=f=>busy=f;
 export const isMuted=()=>vols.off;
 export const volume=k=>vols.off?0:vols[k],slider=k=>vols[k];
-const spread=()=>{if(ctx){const t=ctx.currentTime;music.gain.setTargetAtTime(volume("music")**1.6,t,.03);out.gain.setTargetAtTime(volume("fx")**1.6,t,.03)}};
+const spread=()=>{if(ctx){const t=ctx.currentTime;music.gain.setTargetAtTime(volume("music")**1.6,t,.03);back.gain.setTargetAtTime(volume("back")**1.6,t,.03);out.gain.setTargetAtTime(volume("fx")**1.6,t,.03)}};
 export function setVolume(k,v){vols[k]=v;if(k!=="off"&&v>0)vols.off=false;store.set("club-volume",vols);spread();wake()}
 // What the song player plugs into. It only exists after the first tap.
-export const mixer=()=>ctx&&{ctx,music};
+export const mixer=()=>ctx&&{ctx,music,back};
 // Everything goes through one limiter, so sounds that land together never distort. Some of it also goes through a small room.
 export function setup(c){
   const end=c.createDynamicsCompressor(),out=c.createGain(),tone=c.createBiquadFilter(),wet=c.createGain(),hall=c.createConvolver(),n=Math.floor(c.sampleRate*1.1),b=c.createBuffer(2,n,c.sampleRate);
@@ -20,15 +20,15 @@ export function setup(c){
 const load=c=>fetch(new URL("audio/sounds.mp3"+(window.FILES?.["sounds.mp3"]?"?v="+window.FILES["sounds.mp3"]:""),document.baseURI)).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,no)=>c.decodeAudioData(b,ok,no)));
 let trying=false;
 export function wake(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
-  if(!ctx){ctx=new A();({bus,echo,out}=setup(ctx));music=ctx.createGain();music.connect(ctx.destination);spread()}
+  if(!ctx){ctx=new A();({bus,echo,out}=setup(ctx));music=ctx.createGain();music.connect(ctx.destination);back=ctx.createGain();back.connect(ctx.destination);spread()}
   if(!clips&&!trying){trying=true;load(ctx).then(b=>clips=b).catch(()=>{}).finally(()=>trying=false)} // no file, no sound: the next tap tries again
   if(ctx.state!=="running")ctx.resume().catch(()=>{})}
-// v: how loud. at: seconds from now. rate: speed and pitch. pan: -1 left to 1 right. wet: how much room. len: cut it short.
+// v: how loud. up: seconds to fade in. at: seconds from now. rate: speed and pitch. pan: -1 left to 1 right. wet: how much room. len: cut it short.
 let desk=null;
 export const playOn=d=>desk=d; // for tests: play into another context
-function play(name,{v=1,at=0,rate=1,pan=0,wet=.12,len}={}){
+function play(name,{v=1,at=0,rate=1,pan=0,wet=.12,len,up=0}={}){
   const d=desk||(ctx&&clips&&volume("fx")&&!busy()?{ctx,bus,echo,clips}:null),a=AT[name];if(!d||!a)return;const c=d.ctx,t=c.currentTime+at,s=c.createBufferSource(),g=c.createGain(),long=len??a[1]/rate;
-  s.buffer=d.clips;s.playbackRate.value=rate;g.gain.setValueAtTime(v,t);if(len){g.gain.setValueAtTime(v,t+len*.6);g.gain.linearRampToValueAtTime(0,t+len)}
+  s.buffer=d.clips;s.playbackRate.value=rate;if(up){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+up)}else g.gain.setValueAtTime(v,t);if(len){g.gain.setValueAtTime(v,t+len*.6);g.gain.linearRampToValueAtTime(0,t+len)}
   let last=s.connect(g);if(pan&&c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=pan;last=last.connect(p)}
   last.connect(d.bus);if(wet){const w=c.createGain();w.gain.value=wet;last.connect(w).connect(d.echo)}
   s.start(t,a[0],long*rate)}
@@ -55,13 +55,41 @@ export const sfx={
   // Everything falls in, the bottom drops out, and one low broken chord is left. Twice as heavy when two people hate it.
   doom:twin=>{play("swell",{v:1,wet:.4,rate:.8});for(let i=0;i<12;i++)play("thud",{v:.2+i*.045,at:.15+1.5*(1-(1-i/12)**1.7),rate:.72-i*.025});[12,11,8,6,3,1,0,-4,-6,-11].forEach((n,i)=>note(n-5,{v:.24,at:.2+i*.14,wet:.5}));
     play("boom",{v:1.2,at:1.7,rate:.7});play("crack",{v:.8,at:1.7,rate:.6});[-17,-12,-11,-6].forEach((n,i)=>note(n,{on:"bell",v:.45,at:1.72+i*.02,wet:.6}));if(twin){play("boom",{v:.9,at:2,rate:.6});play("crack",{v:.7,at:2.02,rate:.8})}},
+  // A hated show gets no fanfare.
+  dud:()=>{play("shove",{v:.45,rate:.7});play("thud",{v:.5,rate:.7,at:.05});note(-11,{v:.28,at:.1,wet:.05})},
+  // One for each signature show: real recordings, placed on what happens on screen. The card lands after 2.7 seconds. song: the show's own song is playing (intro in clips.js). Without it, chords and melodies take its place.
+  signature:(k,song)=>{const L=2.7,q=song?.68:1,at=(name,t,v=.6,o={})=>play(name,{at:t,v:v*q,...o}),land=(v=1,rate=.9)=>{at("boom",L,1.1*v,{rate});at("blast",L,.5*v,{wet:.3})};
+    const chord=(ns,t=L,v=.38)=>song||ns.forEach((n,i)=>note(n,{on:"bell",v,at:t+i*.04,wet:.7})),tones=(ns,step,o)=>song||tune(ns,step,o),shine=(t=L+.05,v=.4)=>play("shimmer",{v:v*q,at:t,wet:.5}),rise=(v=.5,rate=1)=>song||play("swell",{v,at:L-1.48/rate,rate,wet:.4});
+    (({
+      // Drawn slowly, one cut, silence, and both halves slam together
+      slash:()=>{at("draw",.45,.7,{wet:.5});at("wind",.1,.25,{len:1.4,up:.4});at("cut",1.42,1.1,{wet:.4});at("clash",1.62,.6,{wet:.6,rate:.9});at("gate",L,.8,{rate:.7});land(1.1);at("clash",L,.5,{rate:.7,wet:.5});rise();chord([-12,-5,0,3,7])},
+      // Radio, a railgun charging, the shot, and its blast
+      steel:()=>{[.22,.65,1.08,1.5].forEach((t,i)=>at("radio",t,.45,{pan:i%2?.5:-.5}));at("charge",1.42,.8,{wet:.3});at("shot",2.17,1);at("blast",2.18,.9,{rate:1.25,wet:.4});land(.9,.7);at("gust",L,.35);chord([-12,-7,0,5,9])},
+      // Under water: every X pops, and one falls in
+      water:()=>{at("stream",0,song?.18:.4,{len:2.9,up:.5,rate:.7});[.35,.72,1.15,1.6,1.95].forEach((t,i)=>at("bubble",t,song?.22:.55,{rate:.8+i%3*.25,pan:i%2?.4:-.4}));at("plunge",2.46,.45);at("dive",L,.55,{wet:.5});song||at("boom",L,.7,{rate:.8});at("bubble",3.3,song?.15:.4,{rate:1.3});at("bubble",3.75,song?.12:.3,{rate:1.6,pan:.4});tones([0,4,2,7],.48,{v:.35,wet:.9});chord([0,4,7,11,16],L,.4)},
+      // A quiet night: wind, a gong when the moon lights them up
+      moon:()=>{at("wind",0,.3,{len:2.2,up:.8,rate:.8});at("wind",2,.22,{len:2.2,up:.6,rate:.75,pan:.3});at("gong",L,.5,{rate:.8,wet:.7});shine(L,.3);tones([0,7,9,16],.42,{v:.36,at:.2,wet:.9});chord([-12,0,4,7,14],L,.36)},
+      // Two eyes light up, blink, and the stage goes off
+      stars:()=>{play("chime",{v:.5*q,at:.4,rate:2,pan:-.4,wet:.6});play("chime",{v:.5*q,at:.55,rate:2.52,pan:.4,wet:.6});at("pop",1.32,.4);play("chime",{v:.4*q,at:1.5,rate:3,wet:.6});at("gust",2.05,.45,{rate:.8});land(.8,1.1);at("gust",L,.7);at("gust",L+.45,.4,{pan:.4,rate:1.1});shine(L,.75);tones([0,4,7,12,16,19],.3,{v:.4,at:.3});chord([0,4,7,12,16])},
+      // Pages in the rain, then the pencil
+      hatch:()=>{at("rain",0,.2,{len:3,up:.6});[.2,.42,.62,.85].forEach((t,i)=>at("paper"+i%3,t,.75,{pan:i%2?.45:-.45,rate:1+i*.05}));[1.3,1.52,1.7].forEach((t,i)=>at("paper0",t,.3,{rate:1.7+i*.2}));at("paper1",2.1,.9,{wet:.3});at("thud",L,.7);at("paper2",L+.12,.4,{rate:1.3});at("paper0",L+.42,.35,{rate:1.6});chord([0,7,12,16],L,.3);tones([12,11,7,4,0],.26,{v:.3,at:L+.4,wet:.6})},
+      // Two doors slide shut, a heart beats twice, and they fly open
+      petals:()=>{at("shove",.1,.6,{pan:-.6,rate:.7});at("shove",.14,.6,{pan:.6,rate:.75});at("gate",1.04,.8);[1.42,1.86].forEach(t=>{at("thud",t,.9,{rate:.8});at("thud",t+.16,.55,{rate:.7})});at("shove",L,.8,{rate:.9});at("gust",L,.6);at("boom",L,.6,{rate:1.2});shine(L,.55);tones([0,4,7,4,9,7],.18,{v:.4,at:.2});chord([0,4,7,12,16])},
+      // Shards fly in faster and faster, and all of it shatters
+      glass:()=>{for(let i=0;i<13;i++)at("glass"+i%4,.25+2.2*(1-(1-i/13)**1.8),.22+i*.025,{rate:1.5-i%4*.13,pan:i%2?.55:-.55,wet:.5});at("cut",2.5,.35,{rate:1.2});land(.8);[0,.03,.07,.13].forEach((t,i)=>at("glass"+(3-i),L+t,.9-i*.12,{pan:i%2?.5:-.5,rate:.85+i*.1,wet:.35}));shine(L+.1,.45);rise(.6);chord([-9,0,3,7,10])},
+      // It hovers in, the beam comes on, and up you go
+      spiral:()=>{at("ufo",0,.45,{len:2.6,up:.7,wet:.3});at("beam",1.18,.8,{wet:.4});at("beam",1.34,.4,{rate:1.4});at("charge",1.9,.7,{rate:1.15});land(1,1);at("alien",L+.05,.5,{wet:.3});rise(.5,1.3);chord([0,1,6,12],L,.4)}})[k]||(()=>{rise(.8);land();chord([0,4,7,12]);shine()}))()},
   shine:(i=0)=>{tune([[7,12],[4,9,16],[0,4,9,14,19]][i],.075,{v:.36+i*.06,wet:.4});if(i)play("shimmer",{v:.12+i*.1,at:.12})},
   glitch:()=>{[0,.07,.11,.2,.24,.33].forEach((at,i)=>{play("crack",{v:.28,at,len:.05,rate:1.5+i%3*.5,pan:i%2?.4:-.4});note([12,3,15,1,10,6][i],{v:.3,at,len:.06,wet:0})});play("punch",{v:.35,at:.4,rate:.8})},
   rolled:n=>n>1?(tune(n>2?[7,12,16,19]:[7,12],.07,{v:.5}),n>2&&play("shimmer",{v:.3,at:.1})):n<0?(play("crack",{v:.7,rate:.7}),play("boom",{v:.5,rate:.8}),tune([-6,-9,-14],.1,{v:.5})):n<1?(note(-6,{v:.45}),play("punch",{v:.3,rate:.8})):note(4,{v:.35}),
   combo:()=>{[0,7].forEach((n,i)=>note(n,{v:.42,at:i*.07,wet:.3}));note(12,{on:"bell",v:.26,at:.14,wet:.4})},
   lucky:()=>{tune([0,4,7,12,16,19],.07,{v:.5,wet:.4});play("shimmer",{v:.45,at:.2})},
-  galaxy:()=>{play("swell",{v:1,wet:.4});for(let i=0;i<14;i++)play("thud",{v:.18+i*.045,at:.2+1.45*(1-(1-i/14)**1.7),rate:.8+i*.03});tune([0,2,4,7,9,12,14,16,19,21],.13,{v:.2,at:.35,wet:.6});
-    play("boom",{v:1.2,at:1.7});play("crack",{v:.45,at:1.7,rate:.7});[-12,-5,0,4,7,12,16].forEach((n,i)=>note(n,{on:"bell",v:.42,at:1.72+i*.035,wet:.7}));play("shimmer",{v:.7,at:1.85,wet:.5});tune([19,24,28,31],.16,{v:.22,at:2.3,wet:.7})},
+  // A 10/10: the 10 slams at half a second and breaks open into the card after 1.3. song: its song is playing, so no melodies.
+  perfect:song=>{const q=song?.42:1;song||play("swell",{v:.8,rate:1.6});play("boom",{v:.9*q,at:.5,rate:1.15});play("punch",{v:.7*q,at:.5});play("shot",{v:.35*q,at:.5,rate:.8});
+    play("crack",{v:.45*q,at:1.3,rate:.8});play("boom",{v:song?.5:1.2,at:1.3});play("blast",{v:.45*q,at:1.3,wet:.3});play("shimmer",{v:.7*q,at:1.4,wet:.5});if(song)return;
+    note(-12,{on:"bell",v:.4,at:.5,wet:.5});tune([0,4,7,12,16,19,24],.09,{v:.32,at:.62,wet:.4});[-12,-5,0,4,7,12,16].forEach((n,i)=>note(n,{on:"bell",v:.42,at:1.32+i*.03,wet:.7}));tune([19,24,28],.14,{v:.22,at:1.8,wet:.7})},
+  // A torn card: paper ripping, then two notes that don't agree.
+  rip:()=>{[0,.05,.1,.16,.22].forEach((at,i)=>play("slide"+i%4,{v:.5,at:.12+at,rate:2.2-i*.2}));play("crack",{v:.4,at:.34,rate:1.6});note(7,{v:.4,at:.4,pan:-.4});note(1,{v:.4,at:.52,pan:.4})},
   roll:()=>{for(let i=0;i<24;i++)play("knock",{v:.1+i*.018,at:1.78*(1-(1-i/24)**1.5),rate:.75+i*.012,pan:i%2?.2:-.2});play("swell",{v:.5,at:.1})},
   stacked:()=>{play("swell",{v:.6,rate:3});play("boom",{v:1,at:.5});[-12,-5,0,4,7].forEach((n,i)=>note(n,{on:"bell",v:.42,at:.52+i*.03,wet:.5}));tune([7,12,16],.13,{v:.5,at:.8,wet:.4});play("shimmer",{v:.35,at:1})},
   // Entrances. again: the shorter hit when the song comes out.
@@ -85,6 +113,7 @@ export const sfx={
   beep:()=>note(9,{v:.35,wet:.05,len:.16}),
   // Wheel, scores and scenes
   tick:(x=0)=>play("wood",{v:.26,rate:1+x*.45,wet:.05}),
+  clock:(i,p,at,v=1)=>play("wood",{v:(.3+.3*p)*v,rate:(i%2?1.45:1.9)*(1+p*.2),wet:.08,at}),
   ruled:()=>{play("boom",{v:.7});[0,4,7,12].forEach((n,i)=>note(n,{v:.5,at:i*.045,wet:.4}));note(12,{on:"bell",v:.35,at:.2,wet:.4})},
   scene:i=>note(up(i%10),{v:.4,wet:.4}),
   right:(streak=1)=>{const k=Math.min(streak-1,6);tune([0,4,7].map(n=>n+up(k)),.075,{v:.55})},
@@ -93,3 +122,9 @@ export const sfx={
   lose:()=>{tune([7,4,2],.17,{v:.5});note(0,{v:.5,at:.55,wet:.4});note(-5,{v:.3,at:.55})}};
 for(const e of ["pointerup","touchend","keydown","click"])addEventListener(e,wake,{capture:true,passive:true});
 addEventListener("click",e=>{const b=e.target.closest?.("button,a,label,select");if(b&&!b.disabled&&!b.dataset.quiet)b.classList.contains("go")?sfx.go():sfx.tap()},{capture:true});
+// The clock ticks once a second, then twice, then four times as time runs out. Call it often, with the ms left. It starts at 10 seconds, or halfway if there's less time.
+export const paceOf=left=>left>5000?1000:left>2000?500:250;
+let ticked="";
+export function clock(key,left,len,v=1){
+  const from=Math.min(10000,len/2);if(!(left>0)||left>from+150)return;const step=paceOf(left-1),n=Math.ceil(left/step)-1,at=n*step,k=key+"@"+at;
+  if(at<=0||at>from||left-at>140||k===ticked)return;ticked=k;sfx.clock(at/step,1-at/10000,(left-at)/1000,v)}

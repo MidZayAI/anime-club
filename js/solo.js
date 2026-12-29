@@ -1,14 +1,17 @@
-// The daily draft: everyone gets the same cards once a day. Also practice games, the ranking and a record for each house rule.
+// The daily draft: everyone gets the same cards once a day. Also practice games, the ranking and everyone's record.
 // The game itself is the auction's (auction.js and stage.js) with meta.solo set. Scores go in the online gallery, where nobody can change them afterwards.
+import {keep} from "./bgm.js";
 import {DB,block,h,paint,person,rng,shuffle,store} from "./core.js";
-import {GENRES,RULES,SLOTS,baseScore,cardOf,deal,budget,drawRule,glitchOf,read,ruleName,ruleText,scoreBuild,tagOf} from "./auction.js";
-import {board as build,cut,fresh,outdated,playing,plus,recent} from "./stage.js";
+import {baseScore,cardOf,deal,glitchOf,read,ruleName,scoreBuild,tagOf} from "./auction.js";
+import {boardOf,isPitch,offers} from "./pitch.js";
+import {eventOf} from "./events.js";
+import {board as build,cut,fresh,outdated,playing,recent,recentPitches} from "./stage.js";
 import {arm,finale} from "./finale.js";
 import {backend,startSolo,watchGallery} from "./room.js";
 import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 
-const V=4; // goes up when scores from before an update can't be compared anymore. Records start over then.
+const V=8; // goes up when scores from before an update can't be compared anymore. Records start over then.
 const f=n=>n.toFixed(1);
 export const place=n=>n+(["th","st","nd","rd"][n%100>10&&n%100<14?0:n%10]||"th");
 
@@ -17,18 +20,16 @@ export const today=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].
 export const dayNumber=day=>{const [y,m,d]=day.split("-").map(Number);return Math.floor(Date.UTC(y,m-1,d)/864e5)};
 export const dayBefore=day=>{const [y,m,d]=day.split("-").map(Number);return today(new Date(y,m-1,d-1))};
 export const dayName=day=>{const [y,m,d]=day.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-US",{month:"short",day:"numeric"})};
-// Every house rule comes up once before any repeats.
-export const ruleOf=day=>{const keys=Object.keys(RULES),n=dayNumber(day);return shuffle(keys,rng("rules"+Math.floor(n/keys.length)))[n%keys.length]};
-// past: shows from recent games, which practice avoids. The daily draft has none, since everyone gets the same cards.
-const setup=(seed,rule,past)=>({seed,rule,...(past?.length?{past}:{}),solo:true,lists:DB.people.map(p=>p.user).sort(),order:["me"]});
-// A fingerprint of the cards, their prices and their scores. If an update changes them in the middle of a day, scores from before aren't compared with scores from after.
-export function deckOf(meta){const D=deal(meta,{}),g={solo:true,seed:meta.seed,rule:meta.rule,lists:meta.lists},r=rng(JSON.stringify([V,budget(meta.rule),Object.entries(D).map(([k,ids])=>ids.map(id=>[id,tagOf(g,id,ids),baseScore(id,k),cardOf(g,id).kind,glitchOf(g.seed,id)]))]));return Math.floor(r()*2**31).toString(36)}
+// past and seen: shows and pitches from recent games, which practice avoids. The daily draft has none, since everyone gets the same cards.
+const setup=(seed,past,seen)=>({seed,...(past?.length?{past}:{}),...(seen?.length?{seen}:{}),solo:true,lists:DB.people.map(p=>p.user).sort(),order:["me"]});
+// A fingerprint of the pitches, the cards, their prices and their scores. If an update changes them in the middle of a day, scores from before aren't compared with scores from after.
+export function deckOf(meta){const g={solo:true,seed:meta.seed,lists:meta.lists},l=offers(meta,1)[0],e=eventOf(meta),r=rng(JSON.stringify([V,l,e,deal(meta,l).map((p,c)=>p.ids.map(id=>[id,tagOf({...g,dark:e?.kind==="blackout"&&e.cat===c},id,p.ids),l.flatMap(boardOf).map(k=>baseScore(g.seed,id,k)),DB.scores.badges[id],DB.scores.chars[id],DB.scores.duos[id],cardOf(g,id).kind,glitchOf(g.seed,id)]))]));return Math.floor(r()*2**31).toString(36)}
 
 // Scores: what's online, plus any that couldn't be sent yet.
 let online=null,sending=false;
 const waiting=()=>store.get("club-out",{});
 const all=()=>[...Object.entries(online||{}),...Object.entries(waiting()).filter(([id])=>!Object.keys(online||{}).some(k=>k.startsWith(id+"_")))].map(([id,x])=>({...x,id}))
-  .filter(x=>x.theme==="solo"&&ruleName(x.rule)&&Number.isFinite(x.final)&&person(x.by)).sort((a,b)=>a.at-b.at);
+  .filter(x=>x.theme==="solo"&&(isPitch(x.pitch)||ruleName(x.rule))&&Number.isFinite(x.final)&&person(x.by)).sort((a,b)=>a.at-b.at);
 async function send(){
   if(sending)return;sending=true;
   try{const b=await backend(false);for(const [id,x] of Object.entries(waiting())){const key=`gallery/${id}_${b.uid}`,drop=()=>{const o=waiting();delete o[id];store.set("club-out",o)};
@@ -45,7 +46,7 @@ export function watchBoard(cb){
 export function scoresOf(day){
   const by=new Map();for(const x of all())if(x.day===day&&!by.has(x.by))by.set(x.by,x);
   const l=[...by.values()],count={};for(const x of l)count[x.deck]=(count[x.deck]||0)+1;
-  const now=day===today()?deckOf(setup("daily-"+day,ruleOf(day))):null,deck=now??Object.keys(count).sort((a,b)=>count[b]-count[a])[0];
+  const now=day===today()?deckOf(setup("daily-"+day)):null,deck=now??Object.keys(count).sort((a,b)=>count[b]-count[a])[0];
   const same=l.filter(x=>x.deck===deck).sort((a,b)=>b.final-a.final);return{same:same.map(x=>({...x,place:1+same.filter(y=>y.final>x.final).length})),other:l.filter(x=>x.deck!==deck)}}
 export const winnersOf=day=>{const {same}=scoresOf(day);return same.length>1?same.filter(x=>x.place===1):[]};
 function career(user){
@@ -53,20 +54,20 @@ function career(user){
   for(const d of days)if(winnersOf(d).some(x=>x.by===user))wins++;
   for(let d=mine.has(today())?today():dayBefore(today());mine.has(d);d=dayBefore(d))streak++;
   return{wins,streak}}
-export const recordOf=(rule,except)=>all().filter(x=>x.v===V&&x.rule===rule&&(!except||!x.id.startsWith(except))).reduce((b,x)=>!b||x.final>b.final?x:b,null);
+export const recordOf=except=>all().filter(x=>x.v===V&&(!except||!x.id.startsWith(except))).reduce((b,x)=>!b||x.final>b.final?x:b,null);
 
 // Games are kept in this browser, one per person, so closing the page loses nothing and practice can't touch the daily draft.
 const saved=(page,who)=>store.get(`club:rooms/${page.toUpperCase()}-${who}`,null);
-let wanted=null;
-const begin=(page,who,seed,rule,extra={},past)=>{const meta=setup(seed,rule,past);return startSolo(`${page.toUpperCase()}-${who}`,{game:"draft",v:V,mine:who,phase:"play",deck:deckOf(meta),startedAt:Date.now(),...extra,...meta},{name:who,list:who})};
+let again=false;
+const begin=(page,who,seed,extra={},past,seen)=>{const meta=setup(seed,past,seen);return startSolo(`${page.toUpperCase()}-${who}`,{game:"draft",v:V,mine:who,phase:"play",deck:deckOf(meta),startedAt:Date.now(),...extra,...meta},{name:who,list:who})};
 // Gets the right game ready and returns its room, or null if today's was already played on another device.
 export async function enter(page,who){
-  const old=saved(page,who)?.meta,good=old?.v===V&&old.deck===deckOf(setup(old.seed,old.rule,old.past));store.set("club-list",who);
-  if(page==="daily"){const day=today();if(!(good&&old.day===day)){if(scoresOf(day).same.concat(scoresOf(day).other).some(x=>x.by===who))return null;await begin(page,who,"daily-"+day,ruleOf(day),{day})}}
-  else if(wanted||!good){const rule=RULES[wanted]?wanted:drawRule([old?.rule]);wanted=null;await begin(page,who,Math.random().toString(36).slice(2),rule,{},recent())}
+  const old=saved(page,who)?.meta,good=old?.v===V&&old.deck===deckOf(setup(old.seed,old.past,old.seen));store.set("club-list",who);
+  if(page==="daily"){const day=today();if(!(good&&old.day===day)){if(scoresOf(day).same.concat(scoresOf(day).other).some(x=>x.by===who))return null;await begin(page,who,"daily-"+day,{day})}}
+  else if(again||!good){again=false;await begin(page,who,Math.random().toString(36).slice(2),{},recent(),recentPitches())}
   return`${page.toUpperCase()}-${who}`}
-export function practice(rule){
-  wanted=rule||"any";const who=person(store.get("club-list",""))?.user,to="#practice"+(who?"-"+who:"");
+export function practice(){
+  again=true;const who=person(store.get("club-list",""))?.user,to="#practice"+(who?"-"+who:"");
   if(location.hash===to&&who)enter("practice",who);else location.hash=to}
 export const whoPage=page=>block("yellow",h("div.stack.center",{},h("h1",{},"Who's playing?"),h("p.lead",{},"Your own ratings decide what each show is worth to you."),
   h("div.row.center",{},DB.people.map(p=>h("button.go",{style:`background:${p.color};color:${p.on}`,onclick:()=>location.hash=`#${page}-${p.user}`},p.user)))));
@@ -77,26 +78,23 @@ function ranking(day,who){
   const row=(user,left,right)=>{const c=career(user),facts=[c.wins&&`${c.wins} ${c.wins===1?"day":"days"} won`,c.streak>1&&`${c.streak} days in a row`].filter(Boolean).join(", ");
     return h("div"+(user===who?".you":""),{},h("span.rank",{},h("b",{},left),h("span.dot",{style:paint(person(user).color)}),h("span",{},user,facts&&h("span.small",{},facts))),right)};
   return h("div.board.ranking",{},same.map(x=>row(x.by,place(x.place),h("b.points",{},f(x.final)))),other.map(x=>row(x.by,"",h("span",{},`${f(x.final)}, with different cards`))),rest.map(p=>row(p.user,"",h("span",{},"Hasn't played yet"))))}
-const card=(x,note)=>build({name:String(x.name),color:person(x.by).color,picks:Object.values(x.picks||{}),genre:x.genre},h("p",{},note||`${x.title}. ${f(x.final)} points`));
+const card=(x,note)=>build({name:x.by,color:person(x.by).color,picks:Object.values(x.picks||{}),genre:x.genre,pitch:x.pitch},h("p",{},note||`${f(x.final)} points`));
 
 // The top of the draft page. fill() runs again whenever a score arrives.
 export function soloHome(){
-  const play=h("a.btn.go",{href:"#daily"},"Play daily draft"),day=h("div",{}),rules=h("div.rules.records",{});let got=null;
+  const play=h("a.btn.go",{href:"#daily"},"Play daily draft"),day=h("div",{});let got=null;
   const fill=state=>{
     got=state??got;const who=person(store.get("club-list",""))?.user,now=today(),old=who&&saved("daily",who)?.meta,on=old?.day===now&&old.v===V;
     play.href="#daily"+(who?"-"+who:"");play.textContent=who&&(played(who)||(on&&old.phase==="done"))?"See today's results":on?"Continue daily draft":"Play daily draft";
-    const before=dayBefore(now),won=winnersOf(before),rule=RULES[ruleOf(now)][0];
-    day.replaceChildren(...[h("div.g2.wide",{},h("div.stack",{},h("h2.title",{style:"margin:0"},"Today's draft"),h("p.lead",{},`${dayName(now)}. House rule: ${rule}.`),
-        h("p",{},`Everyone gets the same cards and one try. You have $${budget(ruleOf(now))} for eight shows, so you can't always afford the best one.`)),
+    const before=dayBefore(now),won=winnersOf(before),best=recordOf();
+    day.replaceChildren(h("div.g2.wide",{},h("div.stack",{style:"align-content:start"},h("h2.title",{style:"margin:0"},"Today's draft"),h("p.lead",{style:"margin:0"},`${dayName(now)}. Same cards for everyone, one try.`),h("div.row",{},play)),
       h("div.stack",{},got===false&&h("p",{},"Couldn't load your friends' scores. You can still play, and your score is sent once you're back online."),got===null?h("p",{},"Loading scores…"):ranking(now,who),
-        won.length>0&&h("p",{},h("b",{},"Yesterday: "),`${won.map(x=>x.by).join(" and ")} won with ${f(won[0].final)} points.`))),
-      won.length>0&&DB.ready&&h("div.g2.odd",{style:"margin-top:28px"},won.map(x=>card(x)))].filter(Boolean));
-    rules.replaceChildren(...Object.entries(RULES).map(([k,[t]])=>{const r=recordOf(k);return h("div",{},h("b",{},t),h("span",{},ruleText(k,true)),h("div.record",{},h("span",{},r?[h("b.points",{},f(r.final)),` ${r.by}`]:"No record yet"),h("button",{"aria-label":`${r?"Beat":"Set"} the ${t} record`,onclick:()=>practice(k)},r?"Beat it":"Set it")))}));
+        won.length>0&&h("p",{},h("b",{},"Yesterday: "),`${won.map(x=>x.by).join(" and ")} won with ${f(won[0].final)} points.`),best&&h("p",{},h("b",{},"Record: "),`${f(best.final)} by ${best.by}.`))));
   };
-  fill();return{play,day,rules,fill}}
+  fill();return{day,fill}}
 
-// Colors for how much each slot earned, so a shared result gives nothing away.
-const squares=rows=>rows.map(r=>r.points>=16?"🟩":r.points>=8?"🟨":"🟥").join("");
+// Green for a fit, so a shared result gives nothing away. The two big slots come first.
+const squares=rows=>rows.map(r=>r.fit>1?"🟩":r.fit>0?"🟨":r.fit?"🟥":"⬜").join("");
 function copy(text){const b=h("button",{onclick:async()=>{try{await navigator.clipboard.writeText(text);b.textContent="Copied"}catch{b.textContent="Couldn't copy"}}},"Copy result");return b}
 function friends(who){const {same,other}=scoresOf(today()),l=[...same,...other].filter(x=>x.by!==who);
   return[block("pink",h("h2.title",{},"Today's ranking"),h("div",{style:"max-width:640px"},ranking(today(),who))),l.length>0&&block("cream",h("h2.title",{},"What the others built"),h("div.g2.odd",{},l.map(x=>card(x))))]}
@@ -110,23 +108,23 @@ export function soloRoom(room,later){
   if(meta.v!==V||!person(who))return outdated();
   fresh(room.code+meta.seed);
   if(meta.phase==="play"){arm(room.code+meta.seed);return playing(room,later)}
-  const g=read(s,Infinity);if(g.phase!=="over")return outdated();
-  const r=scoreBuild(g,"me"),final=Math.round(r.total*10)/10,id=meta.day?`day-${meta.day}-${who}`:`rec-${meta.rule}-${meta.seed}-${who}`;
-  const record=recordOf(meta.rule,id),best=all().filter(x=>x.v===V&&x.rule===meta.rule&&x.by===who&&!x.id.startsWith(id)).reduce((m,x)=>Math.max(m,x.final),0),top=!record||final>record.final;
-  // Daily scores always count. Practice is only kept when it's this person's best for the rule.
-  if(ui.saved!==id&&(meta.day||final>best)){ui.saved=id;if(!Object.keys(online||{}).some(k=>k.startsWith(id+"_"))){store.set("club-out",{...waiting(),[id]:{theme:"solo",v:V,...(meta.day?{day:meta.day}:{}),rule:meta.rule,by:who,name:`${who}'s anime`,color:person(who).color,genre:g.genres.me.g,title:r.id.title,picks:g.builds.me.map(cut),final,left:g.money.me,deck:meta.deck,at:room.now()}});send()}}
+  const g=read(s,Infinity);if(g.phase!=="over")return outdated();keep();later(setInterval(keep,500));
+  const r=scoreBuild(g,"me"),final=Math.round(r.total*10)/10,id=meta.day?`day-${meta.day}-${who}`:`rec-${meta.seed}-${who}`;
+  const record=recordOf(id),best=all().filter(x=>x.v===V&&x.by===who&&!x.id.startsWith(id)).reduce((m,x)=>Math.max(m,x.final),0),top=!record||final>record.final;
+  // Daily scores always count. Practice is only kept when it's this person's best.
+  if(ui.saved!==id&&(meta.day||final>best)){ui.saved=id;if(!Object.keys(online||{}).some(k=>k.startsWith(id+"_"))){store.set("club-out",{...waiting(),[id]:{theme:"solo",v:V,...(meta.day?{day:meta.day}:{}),pitch:g.pitch.me,by:who,name:`${who}'s anime`,color:person(who).color,title:r.title,picks:g.builds.me.map(cut),final,left:g.money.me,deck:meta.deck,at:room.now()}});send()}}
   const {same}=meta.day?scoresOf(meta.day):{same:[]},mine=same.find(x=>x.by===who),n=same.length,tied=mine&&same.filter(x=>x.place===mine.place).length>1,first=mine?.place===1;
   const head=!online?"All done":meta.day?(!mine||n<2?"First score of the day":first?(tied?"Tied for first":"You're in first place"):`You're ${place(mine.place)} today`):top?"New record!":final>best?"Your best yet":"Good try";
-  const why=!online?"You're offline. Your score is saved here and gets sent once you're back.":meta.day?(top?`That's also the ${RULES[meta.rule][0]} record.`:""):top?(record?`${record.by} had ${f(record.final)}.`:"You're the first to set one."):`The record is ${f(record.final)}, by ${record.by}.`;
+  const why=!online?"You're offline. Your score is saved here and gets sent once you're back.":meta.day?(top?"That's also the record.":""):top?(record?`${record.by} had ${f(record.final)}.`:"You're the first to set one."):`The record is ${f(record.final)}, by ${record.by}.`;
   const win=meta.day?first||top:top;
-  const text=[`Anime club daily, ${meta.day&&dayName(meta.day)}`,`House rule: ${RULES[meta.rule][0]}`,squares(r.rows),`${f(final)} points${n>1?`, ${place(mine.place)} of ${n} so far`:""}`,location.href.split(/[?#]/)[0]+"#draft"].join("\n");
+  const text=[`Anime club daily, ${meta.day&&dayName(meta.day)}`,r.title,squares(r.rows),`${f(final)} points${n>1?`, ${place(mine.place)} of ${n} so far`:""}`,location.href.split(/[?#]/)[0]+"#draft"].join("\n");
   return[finale({key:room.code+meta.seed,draw:()=>room.redraw(),cheer:()=>win?(sfx.win(),confetti()):sfx.lose(),best,
-    sides:[{who,name:`${who}'s anime`,color:person(who).color,g,u:"me",s:r,final,plus:plus(g,"me",r)}],head,lead:`${meta.day?"Daily draft":"Practice"}. House rule: ${RULES[meta.rule][0]}. $${g.money.me} left.`,
-    after:[why&&h("p.lead.center",{},why),h("div.row.center",{},meta.day?[copy(text),h("button.go",{onclick:()=>practice()},"Practice")]:[h("button.go",{onclick:()=>practice(meta.rule)},"Play again"),h("button",{onclick:()=>practice()},"Random rule")],h("a.btn",{href:"#draft"},"Back to the draft"))],
+    sides:[{who,color:person(who).color,g,u:"me",s:r,final,plus:[]}],head,lead:why,
+    after:h("div.row.center",{},meta.day?[copy(text),h("button.go",{onclick:()=>practice()},"Practice")]:h("button.go",{onclick:()=>practice()},"Play again"),h("a.btn",{href:"#draft"},"Back to the draft")),
     below:meta.day&&meta.day===today()&&friends(who)})].flat().filter(Boolean)}
 
 // Daily builds for the Gallery. Today's stay hidden until you've played.
 export function dailyWall(){
   const who=person(store.get("club-list",""))?.user,l=all().filter(x=>x.day&&(x.day<today()||(x.day===today()&&who&&played(who)))),days=[...new Set(l.map(x=>x.day))].sort().reverse().slice(0,14);
-  return days.flatMap(d=>{const {same,other}=scoresOf(d),won=d<today()?winnersOf(d):[];return[...same,...other].map(x=>card(x,`${dayName(d)}, ${ruleName(x.rule)}. ${f(x.final)} points${won.some(y=>y.by===x.by)?", winner":""}`))})}
+  return days.flatMap(d=>{const {same,other}=scoresOf(d),won=d<today()?winnersOf(d):[];return[...same,...other].map(x=>card(x,`${dayName(d)}${x.rule?`, ${ruleName(x.rule)}`:""}. ${f(x.final)} points${won.some(y=>y.by===x.by)?", winner":""}`))})}
 export const seeGallery=g=>{online=g||{}};

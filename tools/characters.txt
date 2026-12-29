@@ -1,0 +1,2586 @@
+# Every show's main characters, by series: how good each one is from 1 to 10, the types of anime they suit, and iconic pairs. Claude scored these by hand.
+# r rom-com, s slow burn, h harem chaos, y hype, d dread, b bittersweet, c cozy, u unhinged. A line of pairs starts with +. Then run:  python -X utf8 tools/scores.py
+
+1  # Cowboy Bebop
+9.5 yu Spike Spiegel
+8.5 yu Faye Valentine
+8 u Edward Wong Hau Pepelu Tivrusky IV
+9.5 y Jet Black
+8 db Vincent Volaju
+7 b Electra Ovilo
++ Spike Spiegel + Jet Black
++ Spike Spiegel + Faye Valentine
+
+20  # Naruto
+9 y Kakashi Hatake
+8.5 y Naruto Uzumaki
+8.5 yd Sasuke Uchiha
+6 - Sakura Haruno
++ Naruto Uzumaki + Sasuke Uchiha
++ Kakashi Hatake + Sasuke Uchiha
+
+59  # Chobits
+6.5 cr Chii
+6 r Hideki Motosuwa
++ Chii + Hideki Motosuwa
+
+147  # Rumbling Hearts
+7 b Mitsuki Hayase
+6.5 b Haruka Suzumiya
+5.5 b Takayuki Narumi
++ Mitsuki Hayase + Haruka Suzumiya
+
+164  # Princess Mononoke
+9 y San
+9 y Ashitaka
++ San + Ashitaka
+
+185  # Initial D First Stage
+7.5 y Takumi Fujiwara
+6.5 u Itsuki Takeuchi
+6.5 - Kouichirou Iketani
+6 - Natsuki Mogi
++ Takumi Fujiwara + Itsuki Takeuchi
+
+189  # Love Hina
+6.5 hr Naru Narusegawa
+6.5 h Motoko Aoyama
+6.5 hc Shinobu Maehara
+6.5 hu Mitsune Konno
+6 h Keitarou Urashima
+6.5 hu Kaolla Suu
++ Naru Narusegawa + Keitarou Urashima
+
+199  # Spirited Away
+8.5 b Haku
+9 c Chihiro Ogino
++ Haku + Chihiro Ogino
+
+223  # Dragon Ball Z
+8.5 yu Gokuu Son
+9.5 y Vegeta
+8 y Gohan Son
+9 y Piccolo
+7.5 uc Kuririn
+7.5 - Bulma
+7.5 hu Muten Roushi
+6 u Yamcha
+6.5 u Lunch
+7.5 u Whis
+7.5 y Trunks
+6 - Pan
+5 - Giru
+6.5 y Broly
+8 yu Beerus
+9 d Freeza
+6.5 d Cooler
+5 - Higashi no Kaioushin
+5.5 u Panzy
+5 - Glorio
++ Gokuu Son + Vegeta
++ Gohan Son + Piccolo
+
+226  # Elfen Lied
+7.5 d Lucy
+6.5 d Nana
+6.5 b Mayu
+4 - Kouta
+4 - Yuka
++ Lucy + Nana
+
+227  # FLCL
+8.5 u Haruko Haruhara
+7 b Mamimi Samejima
+7.5 us Naota Nandaba
++ Haruko Haruhara + Naota Nandaba
+
+268  # Golden Boy
+9 uh Kintarou Ooe
+6 h Onna Shachou
+6.5 h Ayuko Hayamizu
+6 h Reiko Terayama
+6 h Naoko Katsuda
+6 h Chie
+
+269  # Bleach
+7.5 y Ichigo Kurosaki
+8 y Rukia Kuchiki
+6.5 - Orihime Inoue
+7.5 yu Renji Abarai
+7.5 y Uryuu Ishida
+7.5 y Yasutora Sado
++ Ichigo Kurosaki + Rukia Kuchiki
++ Ichigo Kurosaki + Renji Abarai
+
+390  # Fuuka
+6 b Fuuka Akitsuki
+6 s Koyuki Hinashi
+5.5 - Sara Iwami
+5 r Yuu Haruna
+5.5 - Makoto Mikasa
+5.5 - Suzuka Asahina
+6.5 b Yamato Akitsuki
++ Fuuka Akitsuki + Yuu Haruna
+
+431  # Howl's Moving Castle
+9 cr Howl
+9 cs Sophie Hatter
++ Howl + Sophie Hatter
+
+437  # Perfect Blue
+9.5 d Mima Kirigoe
+
+481  # Yu-Gi-Oh!
+8.5 yd Yami Yuugi
+9 yu Seto Kaiba
+7.5 y Katsuya Jonouchi
+7.5 - Yuugi Mutou
+6.5 d Yami Bakura
+6 - Anzu Mazaki
+6 - Ryou Bakura
++ Yami Yuugi + Seto Kaiba
++ Yami Yuugi + Yuugi Mutou
+
+512  # Kiki's Delivery Service
+9 c Kiki
+
+513  # Castle in the Sky
+7.5 y Pazu
+7.5 c Sheeta
+8.5 u Dola
+8 d Muska
++ Pazu + Sheeta
+
+523  # My Neighbor Totoro
+9.5 cu Totoro
+8.5 c Satsuki Kusakabe
+9 c Mei Kusakabe
++ Satsuki Kusakabe + Mei Kusakabe
++ Totoro + Mei Kusakabe
+
+527  # Pokémon
+5 - Narrator
+7.5 yc Satoshi
+9 c Pikachu
+8.5 uc Kojirou
+8.5 uc Musashi
+7.5 h Takeshi
+7.5 u Kasumi
+8.5 d Mewtwo
+6.5 c Mew
+7.5 y Red
+7 y Green Okido
+6.5 c Hikari
+7 c Pocchama
+6.5 d Darkrai
+6 b Alice
+6.5 c Haruka
+5.5 - Deoxys
+5.5 - Masato
+6 - Iris
+6 - Dent
+5.5 - Kibago
+5 - Yanappu
+5.5 c Manaphy
+7.5 b N Harmonia
+6.5 y Wataru
+5.5 d Akagi
++ Satoshi + Pikachu
++ Kojirou + Musashi
++ Red + Green Okido
+
+857  # Air Gear
+6.5 yu Itsuki Minami
+6.5 y Kazuma Mikura
+5.5 h Ringo Noyamano
++ Itsuki Minami + Kazuma Mikura
+
+1195  # The Familiar of Zero
+7 hr Louise Françoise Le Blanc de La Vallière
+5.5 h Saito Hiraga
+6.5 u Derflinger
+5.5 h Henrietta de Tristain
++ Louise Françoise Le Blanc de La Vallière + Saito Hiraga
+
+1281  # Ghost Stories
+7 u Amanojaku
+7 u Momoko Koigakubo
+7.5 u Hajime Aoyama
+7.5 u Keiichirou Miyanoshita
+6 - Satsuki Miyanoshita
+7.5 u Reo Kakinoki
++ Amanojaku + Momoko Koigakubo
+
+1535  # Death Note
+9.5 du L Lawliet
+9.5 du Light Yagami
+6.5 h Misa Amane
+8.5 u Ryuk
+7 - Nate River
+7.5 d Mihael Keehl
++ L Lawliet + Light Yagami
++ Light Yagami + Ryuk
++ Nate River + Mihael Keehl
+
+1575  # Code Geass: Lelouch of the Rebellion
+9.5 yd Lelouch Lamperouge
+8.5 - C.C.
+7.5 y Kallen Stadtfeld
+8 d Suzaku Kururugi
++ Lelouch Lamperouge + C.C.
++ Lelouch Lamperouge + Suzaku Kururugi
+
+1689  # 5 Centimeters per Second
+6.5 bs Takaki Tohno
+6.5 bs Akari Shinohara
+7.5 b Kanae Sumida
++ Takaki Tohno + Akari Shinohara
+
+1943  # Paprika
+9 u Paprika
+8.5 - Atsuko Chiba
+8 d Toshimi Konakawa
+7.5 u Kousaku Tokita
++ Atsuko Chiba + Kousaku Tokita
++ Paprika + Toshimi Konakawa
+
+2034  # Lovely Complex
+9 ru Risa Koizumi
+9 ru Atsushi Ootani
++ Risa Koizumi + Atsushi Ootani
+
+2129  # True Tears
+7 bs Hiromi Yuasa
+7.5 us Noe Isurugi
+6.5 b Aiko Andou
+6 - Shinichirou Nakagami
+5.5 b Miyokichi Nobuse
++ Noe Isurugi + Shinichirou Nakagami
+
+2167  # Clannad
+8.5 bs Tomoya Okazaki
+8 b Nagisa Furukawa
+7.5 sy Tomoyo Sakagami
+7.5 cu Fuuko Ibuki
+7.5 sr Kyou Fujibayashi
+7.5 bc Kotomi Ichinose
+8.5 bc Ushio Okazaki
+6.5 s Ryou Fujibayashi
++ Tomoya Okazaki + Nagisa Furukawa
++ Tomoya Okazaki + Ushio Okazaki
+
+2236  # The Girl Who Leapt Through Time
+8.5 bu Makoto Konno
+7.5 bs Chiaki Mamiya
+6.5 - Kousuke Tsuda
++ Makoto Konno + Chiaki Mamiya
+
+2890  # Ponyo
+8.5 cu Ponyo
+7 c Sousuke
++ Ponyo + Sousuke
+
+2966  # Spice and Wolf
+9.5 sr Holo
+8.5 s Kraft Lawrence
++ Holo + Kraft Lawrence
+
+2993  # Rosario + Vampire
+7 hr Moka Akashiya
+7 hc Mizore Shirayuki
+6.5 h Kurumu Kurono
+5.5 h Tsukune Aono
+6 h Yukari Sendou
+6.5 h Ruby Toujo
++ Moka Akashiya + Tsukune Aono
+
+3455  # To Love Ru
+7 hr Lala Deviluke
+6.5 hs Haruna Sairenji
+6 hu Rito Yuuki
+7 hu Momo Deviluke
+7.5 h Konjiki no Yami
+6 h Mea Kurosaki
+6 h Nemesis
+7 hr Yui Kotegawa
+6.5 h Mikan Yuuki
+6 h Nana Deviluke
++ Rito Yuuki + Momo Deviluke
++ Lala Deviluke + Rito Yuuki
++ Rito Yuuki + Yui Kotegawa
+
+3467  # Haruka Nogizaka's Secret
+6.5 r Haruka Nogizaka
+5.5 r Yuuto Ayase
+5.5 - Shiina Amamiya
++ Haruka Nogizaka + Yuuto Ayase
+
+3588  # Soul Eater
+8 yu Death the Kid
+7.5 y Maka Albarn
+8 y Soul Eater Evans
+8 yu Black☆Star
+7.5 - Tsubaki Nakatsukasa
+7 u Patricia Thompson
++ Maka Albarn + Soul Eater Evans
++ Black☆Star + Tsubaki Nakatsukasa
++ Death the Kid + Patricia Thompson
+
+4224  # Toradora!
+9.5 rs Taiga Aisaka
+8.5 rs Ryuuji Takasu
+8 - Ami Kawashima
+8.5 r Minori Kushieda
+7 - Yuusaku Kitamura
++ Taiga Aisaka + Ryuuji Takasu
+
+5681  # Summer Wars
+7.5 y Kazuma Ikezawa
+6.5 r Natsuki Shinohara
+7 - Kenji Koiso
+8.5 bc Sakae Jinnouchi
+7.5 - Wabisuke Jinnouchi
++ Kazuma Ikezawa + Kenji Koiso
+
+6045  # Kimi ni Todoke: From Me to You
+8.5 sc Sawako Kuronuma
+8 s Shouta Kazehaya
+8 - Ayane Yano
+7.5 s Ryuu Sanada
+7.5 r Chizuru Yoshida
++ Sawako Kuronuma + Shouta Kazehaya
++ Ryuu Sanada + Chizuru Yoshida
+
+6166  # Cat Planet Cuties
+5.5 h Eris
+5 h Aoi Futaba
+5.5 h Manami Kinjou
+5 h Kio Kakazu
++ Eris + Kio Kakazu
+
+6201  # Princess Lover!
+6 h Sylvia van Hossen
+6 h Charlotte Hazelrink
+5.5 h Yuu Fujikura
+5.5 h Seika Houjouin
+5 h Teppei Arima
++ Sylvia van Hossen + Teppei Arima
+
+6547  # Angel Beats!
+8.5 bs Kanade Tachibana
+8 yu Yuri Nakamura
+8 b Yui Yoshioka
+8 b Yuzuru Otonashi
+8 bu Hideki Hinata
+7.5 ud Ayato Naoi
++ Kanade Tachibana + Yuzuru Otonashi
++ Yui Yoshioka + Hideki Hinata
+
+6702  # Fairy Tail
+7.5 y Erza Scarlet
+7.5 yu Natsu Dragneel
+6.5 h Lucy Heartfilia
+7 y Gray Fullbuster
+7 u Happy
+6.5 c Wendy Marvell
++ Natsu Dragneel + Happy
++ Natsu Dragneel + Lucy Heartfilia
++ Erza Scarlet + Natsu Dragneel
+
+7148  # Ladies versus Butlers!
+5.5 h Sernia Iori Flameheart
+5 h Tomomi Saikyou
+4.5 h Akiharu Hino
++ Sernia Iori Flameheart + Akiharu Hino
+
+7590  # Stray Cats Overrun!
+5.5 h Nozomi Kiriya
+5.5 h Fumino Serizawa
+5.5 h Chise Umenomori
+4.5 h Takumi Tsuzuki
++ Fumino Serizawa + Takumi Tsuzuki
+
+7593  # Kiss x Sis (TV)
+5 h Riko Suminoe
+5 h Ako Suminoe
+4 h Keita Suminoe
++ Riko Suminoe + Ako Suminoe
+
+7711  # The Secret World of Arrietty
+7.5 cy Arrietty
+7 b Shou
++ Arrietty + Shou
+
+7817  # Yamada's First Time: B Gata H Kei
+7.5 ru Yamada
+6.5 r Takashi Kosuda
++ Yamada + Takashi Kosuda
+
+8525  # The World God Only Knows
+8.5 hu Keima Katsuragi
+7.5 hu Elucia de Lute Ima
+7.5 h Haqua du Lot Herminium
+7.5 sb Chihiro Kosaka
+6.5 sh Ayumi Takahara
+7.5 s Tenri Ayukawa
+6.5 - Diana
++ Keima Katsuragi + Elucia de Lute Ima
++ Keima Katsuragi + Chihiro Kosaka
+
+8630  # Aria the Scarlet Ammo
+5.5 ry Aria Holmes Kanzaki
+5.5 u Riko Mine
+5 h Shirayuki Hotogi
+5 h Kinji Tooyama
++ Aria Holmes Kanzaki + Kinji Tooyama
+
+8676  # Amagami SS
+7.5 sr Kaoru Tanamachi
+8.5 rs Tsukasa Ayatsuji
+7 s Ai Nanasaki
+7 ru Haruka Morishima
+7 - Sae Nakata
+7 rc Rihoko Sakurai
+6.5 - Hikari Tsuneki
+6 - Tooru Miyamae
+6 - Kyouko Touno
+6 s Shouichi Kamita
++ Tsukasa Ayatsuji + Shouichi Kamita
++ Rihoko Sakurai + Shouichi Kamita
+
+8769  # OreImo
+8 ur Ruri Gokou
+7 hu Kirino Kousaka
+6 h Kyousuke Kousaka
++ Kirino Kousaka + Kyousuke Kousaka
++ Ruri Gokou + Kyousuke Kousaka
+
+8861  # Yosuga no Sora: In Solitude, Where We Are Least Alone
+5 d Sora Kasugano
+5 h Akira Amatsume
+5.5 h Kazuha Migiwa
+4.5 - Haruka Kasugano
+5 - Nao Yorihime
++ Sora Kasugano + Haruka Kasugano
+
+9919  # Blue Exorcist
+7.5 yu Rin Okumura
+7.5 yd Yukio Okumura
++ Rin Okumura + Yukio Okumura
+
+9989  # Anohana: The Flower We Saw That Day
+8.5 bc Meiko Honma
+8 b Naruko Anjou
+8 b Jinta Yadomi
+7.5 b Tetsudo Hisakawa
+8 b Atsumu Matsuyuki
+7 - Chiriko Tsurumi
++ Meiko Honma + Jinta Yadomi
++ Naruko Anjou + Jinta Yadomi
+
+10110  # Mayo Chiki!
+6.5 ru Subaru Konoe
+6.5 hu Kanade Suzutsuki
+5.5 h Kinjirou Sakamachi
++ Subaru Konoe + Kinjirou Sakamachi
+
+10397  # Mashiroiro Symphony: The Color of Lovers
+6 hr Miu Amaha
+6 s Sana Inui
+6 h Airi Sena
+6.5 hu Angelina Nanatsu Sewell
+6 - Sakuno Uryuu
+5 h Shingo Uryuu
++ Miu Amaha + Shingo Uryuu
+
+10408  # Into the Forest of Fireflies' Light
+8 bs Gin
+8 bs Hotaru Takegawa
++ Gin + Hotaru Takegawa
+
+10719  # Haganai: I don't have many friends
+7.5 hu Sena Kashiwazaki
+7.5 hu Yozora Mikazuki
+7.5 hu Kodaka Hasegawa
+7.5 u Rika Shiguma
++ Sena Kashiwazaki + Yozora Mikazuki
++ Yozora Mikazuki + Kodaka Hasegawa
+
+11433  # Waiting in the Summer
+7 rs Ichika Takatsuki
+7 u Remon Yamano
+7.5 rb Kanna Tanigawa
+6.5 r Kaito Kirishima
+7 - Mio Kitahara
+7 - Tetsurou Ishigaki
++ Ichika Takatsuki + Kaito Kirishima
+
+11499  # Sankarea: Undying Love
+7 dr Rea Sanka
+5.5 u Chihiro Furuya
+5.5 u Baabu
+5.5 - Mero Furuya
+5.5 - Ranko Saouji
+5.5 u Jogorou Furuya
++ Rea Sanka + Chihiro Furuya
+
+11617  # High School DxD
+7 h Rias Gremory
+7 h Akeno Himejima
+7 hc Koneko Toujou
+6.5 hu Issei Hyoudou
+7 hc Asia Argento
+6.5 y Yuuto Kiba
+6.5 h Xenovia Quarta
++ Rias Gremory + Issei Hyoudou
+
+11633  # Blood Lad
+7.5 uy Staz Blood
+6.5 - Bell Hydra
+7 y Wolf
+5.5 h Fuyumi Yanagi
+7.5 ud Braz D. Blood
++ Staz Blood + Wolf
++ Staz Blood + Fuyumi Yanagi
+
+11757  # Sword Art Online
+7 rs Asuna Yuuki
+5.5 y Kazuto Kirigaya
+5.5 h Suguha Kirigaya
+5 - Misumi Tozawa
++ Asuna Yuuki + Kazuto Kirigaya
+
+11887  # Kokoro Connect
+8.5 sd Himeko Inaba
+8 sb Iori Nagase
+6 - Taichi Yaegashi
+7 - Yui Kiriyama
+6.5 - Yoshifumi Aoki
++ Himeko Inaba + Iori Nagase
++ Yui Kiriyama + Yoshifumi Aoki
+
+11933  # The Ambition of Oda Nobuna
+6.5 hy Nobuna Oda
+5.5 h Yoshiharu Sagara
++ Nobuna Oda + Yoshiharu Sagara
+
+12175  # Love, Election and Chocolate
+5.5 h Satsuki Shinonome
+6 h Chisato Sumiyoshi
+5.5 h Michiru Morishita
+5.5 h Mifuyu Kiba
+5.5 h Isara Aomi
+5 h Yuuki Oojima
++ Chisato Sumiyoshi + Yuuki Oojima
+
+12189  # Hyouka
+9 sc Houtarou Oreki
+8.5 cs Eru Chitanda
+7.5 - Mayaka Ibara
+8 - Satoshi Fukube
++ Houtarou Oreki + Eru Chitanda
++ Mayaka Ibara + Satoshi Fukube
+
+12291  # Place to Place
+7.5 cr Tsumiki Miniwa
+7 uc Io Otonashi
+7 uc Mayoi Katase
+6.5 c Hime Haruno
+6.5 c Sakaki Inui
++ Tsumiki Miniwa + Io Otonashi
+
+12531  # Kids on the Slope
+9 b Sentarou Kawabuchi
+8.5 bs Kaoru Nishimi
+7 b Ritsuko Mukae
++ Sentarou Kawabuchi + Kaoru Nishimi
+
+12549  # So, I Can't Play H!
+5.5 h Lisara Restall
+5 h Quele Sellier
+4.5 h Iria Fukumune
+4.5 hu Ryosuke Kaga
+5 h Mina Okura
++ Lisara Restall + Ryosuke Kaga
+
+13367  # NAKAIMO - My Little Sister Is Among Them!
+5.5 hd Konoe Tsuruma
+5 h Miyabi Kannagi
+5.5 h Rinka Kunitachi
+5 h Mei Sagara
+5 h Mana Tendou
+4.5 h Shougo Mikadono
++ Konoe Tsuruma + Shougo Mikadono
+
+13759  # The Pet Girl of Sakurasou
+8.5 su Mashiro Shiina
+8 bs Nanami Aoyama
+7 - Sorata Kanda
+8 ur Misaki Kamiigusa
+8 u Ryuunosuke Akasaka
+7.5 b Jin Mitaka
++ Mashiro Shiina + Sorata Kanda
++ Misaki Kamiigusa + Jin Mitaka
+
+14075  # Blast of Tempest
+9 ud Aika Fuwa
+7.5 y Hakaze Kusaribe
+8 d Yoshino Takigawa
+7.5 dy Mahiro Fuwa
++ Yoshino Takigawa + Mahiro Fuwa
++ Aika Fuwa + Yoshino Takigawa
++ Aika Fuwa + Mahiro Fuwa
+
+14227  # My Little Monster
+8 ru Haru Yoshida
+8 r Shizuku Mizutani
++ Haru Yoshida + Shizuku Mizutani
+
+14289  # Say "I Love You."
+6.5 s Mei Tachibana
+6 s Yamato Kurosawa
++ Mei Tachibana + Yamato Kurosawa
+
+14741  # Love, Chunibyo & Other Delusions!
+8.5 ru Rikka Takanashi
+7.5 r Yuuta Togashi
+8 u Sanae Dekomori
+7.5 u Shinka Nibutani
+7 c Kumin Tsuyuri
+6 - Makoto Isshiki
+6 b Satone Shichimiya
++ Rikka Takanashi + Yuuta Togashi
++ Sanae Dekomori + Shinka Nibutani
+
+14749  # Oreshura
+7.5 hr Masuzu Natsukawa
+6.5 hu Ai Fuyuumi
+6.5 h Chiwa Harusaki
+6.5 h Himeka Akishino
+5.5 hu Eita Kidou
++ Masuzu Natsukawa + Eita Kidou
+
+14813  # My Teen Romantic Comedy SNAFU
+9.5 us Hachiman Hikigaya
+9 s Yukino Yukinoshita
+8.5 bs Yui Yuigahama
+8.5 rs Iroha Isshiki
++ Hachiman Hikigaya + Yukino Yukinoshita
++ Hachiman Hikigaya + Yui Yuigahama
++ Hachiman Hikigaya + Iroha Isshiki
+
+15037  # Corpse Party: Tortured Souls
+7 d Seiko Shinohara
+5.5 d Yoshiki Kishinuma
+6.5 d Ayumi Shinozaki
+7.5 d Sachiko Shinozaki
+5.5 d Naomi Nakashima
+5 d Satoshi Mochida
++ Seiko Shinohara + Naomi Nakashima
+
+15051  # Love Live! School Idol Project
+7.5 cu Nico Yazawa
+7 c Maki Nishikino
+7 cu Umi Sonoda
+6.5 c Kotori Minami
+7 c Nozomi Toujou
+7.5 cy Honoka Kousaka
++ Nico Yazawa + Maki Nishikino
++ Honoka Kousaka + Kotori Minami
+
+15315  # Problem Children Are Coming from Another World, Aren't They?
+7 y Izayoi Sakamaki
+6.5 hc Kurousagi
+6 - Asuka Kudou
+6 - You Kasukabe
++ Izayoi Sakamaki + Kurousagi
+
+15379  # The Troubled Life of Miss Kotoura
+7.5 rb Haruka Kotoura
+7 ru Yoshihisa Manabe
+6 - Yuriko Mifune
+6 - Daichi Muroto
+7 d Hiyori Moritani
++ Haruka Kotoura + Yoshihisa Manabe
+
+15583  # Date A Live
+7 hr Tooka Yatogami
+7.5 hu Origami Tobiichi
+7 h Kotori Itsuka
+7 hc Yoshino
+6 h Shidou Itsuka
++ Tooka Yatogami + Shidou Itsuka
++ Origami Tobiichi + Shidou Itsuka
+
+15809  # The Devil is a Part-Timer!
+8.5 cu Satan Jacob
+8 ru Emilia Justina
+7.5 u Lucifer
+8 uc Alciel
+6.5 r Chiho Sasaki
+6.5 - Crestia Bell
++ Satan Jacob + Emilia Justina
++ Satan Jacob + Alciel
+
+16067  # A Lull in the Sea
+8 bs Chisaki Hiradaira
+8 b Miuna Shiodome
+6.5 b Manaka Mukaido
+7 - Tsumugu Kihara
+7.5 b Hikari Sakishima
+7 b Kaname Isaki
++ Chisaki Hiradaira + Tsumugu Kihara
++ Chisaki Hiradaira + Hikari Sakishima
+
+16397  # Photo Kano
+5.5 h Haruka Niimi
+5.5 h Aki Muroto
+5 h Mai Sakura
+5 h Rina Yunoki
+5.5 h Hikari Sanehara
+5 h Nonoka Masaki
+
+16498  # Attack on Titan
+9 d Eren Yeager
+8 dy Mikasa Ackerman
+8.5 bd Armin Arlert
+9.5 d Reiner Braun
+8.5 - Ymir
+9 y Levi
+9.5 dy Erwin Smith
+9 bd Krista Lenz
+8.5 dy Gabi Braun
+9 d Zeke
+8.5 - Jean Kirstein
++ Eren Yeager + Mikasa Ackerman
++ Eren Yeager + Armin Arlert
++ Levi + Erwin Smith
++ Ymir + Krista Lenz
+
+16782  # The Garden of Words
+8.5 bs Yukari Yukino
+7.5 bs Takao Akizuki
++ Yukari Yukino + Takao Akizuki
+
+17729  # The Fruit of Grisaia
+8 yu Yuuji Kazami
+7 hu Michiru Matsushima
+7.5 hd Amane Suou
+7 h Yumiko Sakaki
+7.5 hu Sachi Komine
+7 hu Makina Irisu
+8.5 u Kazuki Kazami
+7.5 b Asako Kusakabe
++ Yuuji Kazami + Amane Suou
++ Yuuji Kazami + Asako Kusakabe
+
+17827  # A Good Librarian Like a Good Shepherd
+6 c Tsugumi Shirasaki
+6 c Nagi Kodachi
+6 c Kana Suzuki
+6 c Tamamo Sakuraba
+6 c Senri Misono
+5.5 c Kyoutarou Kakei
++ Tsugumi Shirasaki + Kyoutarou Kakei
+
+17895  # Golden Time
+8.5 ru Kouko Kaga
+7.5 b Banri Tada
+8 b Nana Hayashida
+6.5 - Chinami Oka
+7 r Mitsuo Yanagisawa
++ Kouko Kaga + Banri Tada
+
+18153  # Beyond the Boundary
+7.5 bu Mirai Kuriyama
+7 u Akihito Kanbara
+7 u Mitsuki Nase
+7 u Hiroomi Nase
++ Mirai Kuriyama + Akihito Kanbara
+
+18245  # White Album 2
+9 b Kazusa Touma
+9 b Setsuna Ogiso
+8 bd Haruki Kitahara
++ Kazusa Touma + Haruki Kitahara
++ Kazusa Touma + Setsuna Ogiso
+
+18679  # Kill la Kill
+8.5 yu Ryuuko Matoi
+9 u Mako Mankanshoku
+9 y Satsuki Kiryuuin
+8.5 u Senketsu
++ Ryuuko Matoi + Senketsu
++ Ryuuko Matoi + Mako Mankanshoku
++ Ryuuko Matoi + Satsuki Kiryuuin
+
+18897  # Nisekoi: False Love
+7.5 hs Kosaki Onodera
+7.5 hr Chitoge Kirisaki
+6 h Raku Ichijou
++ Chitoge Kirisaki + Raku Ichijou
++ Kosaki Onodera + Raku Ichijou
+
+19815  # No Game, No Life
+8 u Shiro
+8 u Sora
+8 u Jibril
+7 u Stephanie Dola
++ Shiro + Sora
+
+20507  # Noragami
+8.5 yu Yato
+7 - Hiyori Iki
+8.5 by Yukine
+7.5 - Bishamon
+7.5 - Kazuma
++ Yato + Yukine
++ Yato + Hiyori Iki
+
+20541  # Engaged to the Unidentified
+6.5 cr Kobeni Yonomori
+7 cu Mashiro Mitsumine
+6 cr Hakuya Mitsumine
+7 u Benio Yonomori
++ Kobeni Yonomori + Hakuya Mitsumine
+
+20785  # The Irregular at Magic High School
+5 y Tatsuya Shiba
+5 h Miyuki Shiba
+5.5 h Angelina Kudou Shields
+5 - Minami Sakurai
++ Tatsuya Shiba + Miyuki Shiba
+
+20899  # JoJo's Bizarre Adventure: Stardust Crusaders
+9 uy Joseph Joestar
+9 y Joutarou Kuujou
+8.5 y Noriaki Kakyouin
+9 uy Jean-Pierre Polnareff
+8 y Mohammed Avdol
+9.5 dy Dio Brando
++ Joutarou Kuujou + Dio Brando
++ Joseph Joestar + Joutarou Kuujou
++ Noriaki Kakyouin + Jean-Pierre Polnareff
+
+21327  # One Week Friends
+7.5 sb Kaori Fujimiya
+7 s Yuuki Hase
++ Kaori Fujimiya + Yuuki Hase
+
+21405  # The Kawai Complex Guide to Manors and Hostel Behavior
+7.5 sc Ritsu Kawai
+7.5 sc Kazunari Usa
++ Ritsu Kawai + Kazunari Usa
+
+21995  # Blue Spring Ride
+7.5 s Kou Mabuchi
+7.5 sr Futaba Yoshioka
++ Kou Mabuchi + Futaba Yoshioka
+
+22199  # Akame ga Kill!
+7.5 dy Akame
+7.5 dr Mine
+7.5 u Leone
+6.5 d Tatsumi
+8 u Lubbock
++ Akame + Tatsumi
++ Mine + Tatsumi
+
+22297  # Fate/stay night [Unlimited Blade Works]
+8.5 y Rin Toosaka
+8.5 y Artoria Pendragon
+6.5 y Shirou Emiya
+9 y Archer
+7.5 d Sakura Matou
++ Rin Toosaka + Archer
++ Artoria Pendragon + Shirou Emiya
++ Shirou Emiya + Archer
+
+22319  # Tokyo Ghoul
+9 d Ken Kaneki
+8 - Touka Kirishima
+7.5 d Kuki Urie
+7.5 u Saiko Yonebayashi
+7 d Tooru Mutsuki
+7.5 b Ginshi Shirazu
+7 d Nimura Furuta
++ Ken Kaneki + Touka Kirishima
+
+22535  # Parasyte: The Maxim
+9 d Shinichi Izumi
+9.5 du Migi
++ Shinichi Izumi + Migi
+
+22877  # Blade Dance of the Elementalers
+5.5 hc Terminus Est
+5.5 h Claire Rouge
+5 h Ellis Fahrengart
+5.5 h Fianna Ray Ordesia
+5 h Rinslet Laurenfrost
+5 h Kamito Kazehaya
++ Terminus Est + Kamito Kazehaya
+
+23233  # The Testament of Sister New Devil
+6 h Mio Naruse
+6 h Yuki Nonaka
+6 hu Maria Naruse
+5.5 h Basara Toujou
+5.5 h Chisato Hasegawa
+5.5 h Zest
++ Mio Naruse + Basara Toujou
+
+23273  # Your Lie in April
+8.5 b Kaori Miyazono
+9 b Kousei Arima
+7 - Ryouta Watari
+7.5 bs Tsubaki Sawabe
++ Kaori Miyazono + Kousei Arima
+
+23277  # Saekano: How to Raise a Boring Girlfriend
+9 s Megumi Katou
+8 hs Utaha Kasumigaoka
+8 h Eriri Sawamura
+7 h Michiru Hyoudou
+7 u Tomoya Aki
++ Megumi Katou + Tomoya Aki
++ Utaha Kasumigaoka + Eriri Sawamura
+
+23755  # The Seven Deadly Sins
+8.5 uy Ban
+7.5 y Meliodas
+8 - King
+7.5 - Diane
+5.5 - Elizabeth Liones
+7.5 d Gowther
+9 yu Escanor
++ Ban + King
++ Ban + Meliodas
++ Meliodas + Elizabeth Liones
+
+24133  # Anti-Magic Academy: The 35th Test Platoon
+5.5 h Ikaruga Suginami
+6 h Ouka Ootori
+5.5 h Mari Nikaidou
+5 h Lapis Lazuli
+5.5 h Usagi Saionji
+5 - Takeru Kusanagi
++ Ouka Ootori + Takeru Kusanagi
+
+24455  # Lord Marksman and Vanadis
+6.5 hy Eleonora Viltaria
+6.5 y Tigrevurmund Vorn
+6.5 h Ludmila Lourie Mila
++ Eleonora Viltaria + Tigrevurmund Vorn
+
+25099  # Shomin Sample
+6.5 hu Karen Jinryou
+6.5 hc Hakua Shiodome
+7 hu Aika Tenkuubashi
+6 h Reiko  Arisugawa 
+6 u Kimito Kagurazaka
++ Aika Tenkuubashi + Kimito Kagurazaka
+
+25159  # When Supernatural Battles Became Commonplace
+7.5 s Hatoko Kushikawa
+7 hu Tomoyo Kanzaki
+6.5 hc Chifuyu Himeki
+7.5 u Jurai Andou
+6.5 h Sayumi Takanashi
++ Tomoyo Kanzaki + Jurai Andou
++ Hatoko Kushikawa + Jurai Andou
+
+25397  # Absolute Duo
+6 h Julie Sigtuna
+6 hu Lilith Bristol
+5.5 h Tomoe Tachibana
+5 h Tooru Kokonoe
+5 h Miyabi Hotaka
++ Julie Sigtuna + Tooru Kokonoe
+
+26443  # Triage X
+5 y Mikoto Kiba
+5 y Arashi Mikami
+5 h Oriha Nashida
+
+27775  # Plastic Memories
+7.5 bc Isla
+6 b Tsukasa Mizugaki
++ Isla + Tsukasa Mizugaki
+
+28121  # Is It Wrong to Try to Pick Up Girls in a Dungeon?
+7 y Bell Cranel
+7 hr Hestia
+6.5 h Liliruca Arde
+6.5 - Welf Crozzo
+6 - Mikoto Yamato
+6 - Haruhime Sanjouno
+7 ys Ais Wallenstein
+6 - Lefiya Viridis
+7 - Riveria Ljos Alf
+8 y Ryuu  Lion
+7.5 hd Freya
++ Bell Cranel + Hestia
++ Bell Cranel + Ais Wallenstein
+
+28171  # Food Wars! Shokugeki no Soma
+8 yu Souma Yukihira
+8 hu Erina Nakiri
+7 c Megumi Tadokoro
++ Souma Yukihira + Erina Nakiri
++ Souma Yukihira + Megumi Tadokoro
+
+28297  # My Love Story!!
+9.5 ru Takeo Gouda
+8.5 rc Rinko Yamato
+8.5 - Makoto Sunakawa
++ Takeo Gouda + Rinko Yamato
++ Takeo Gouda + Makoto Sunakawa
+
+28497  # Rokka: Braves of the Six Flowers
+7.5 d Fremy Speeddraw
+7.5 y Adlet Mayer
+8 uy Hans Humpty
+7 d Nashetania Loei Piena Augustra
+7 - Mora Chester
+7.5 ud Chamo Rosso
++ Fremy Speeddraw + Adlet Mayer
++ Adlet Mayer + Hans Humpty
+
+28677  # Yamada-kun and the Seven Witches
+7.5 rs Urara Shiraishi
+7 ru Ryuu Yamada
+6.5 h Nene Odagiri
+7 u Toranosuke Miyamura
+6.5 u Miyabi Itou
++ Urara Shiraishi + Ryuu Yamada
+
+28819  # My Wife is the Student Council President!
+5.5 r Ui Wakana
+5.5 h Rin Misumi
+4.5 h Hayato Izumi
++ Ui Wakana + Hayato Izumi
+
+28851  # A Silent Voice
+9 bs Shouko Nishimiya
+9 b Shouya Ishida
+8.5 b Naoka Ueno
++ Shouko Nishimiya + Shouya Ishida
+
+28999  # Charlotte
+8 ub Nao Tomori
+7.5 u Yuu Otosaka
+7 bc Ayumi Otosaka
+6.5 u Joujirou Takajou
+7 - Yusa Kurobane
++ Nao Tomori + Yuu Otosaka
++ Yuu Otosaka + Ayumi Otosaka
+
+29758  # Taboo Tattoo
+5.5 hy Bluesy Fluesy
+5 y Justice Akatsuka
++ Bluesy Fluesy + Justice Akatsuka
+
+29785  # Actually, I am...
+7 rc Youko Shiragami
+7 u Nagisa Aizawa
+6.5 u Akane Koumoto
+6.5 r Asahi Kuromine
+7 u Mikan Akemi
++ Youko Shiragami + Asahi Kuromine
+
+29786  # SHIMONETA: A Boring World Where the Concept of Dirty Jokes Doesn't Exist
+8.5 u Ayame Kajou
+8 ud Anna Nishikinomiya
+6.5 u Otome Saotome
+6.5 u Tanukichi Okuma
++ Ayame Kajou + Tanukichi Okuma
+
+29803  # Overlord
+8.5 ud Momonga
+8 bd Arche Eeb Rile Furt
+8.5 y Gazef Stronoff
+7.5 hu Albedo
+7.5 du Shalltear Bloodfallen
+8.5 du Demiurge
++ Momonga + Albedo
++ Momonga + Demiurge
+
+30015  # ReLIFE
+8.5 s Chizuru Hishiro
+8 - Arata Kaizaki
+7 - An Onoya
+8 r Rena Kariu
+7 - Ryou Yoake
+7 r Kazuomi Ooga
++ Chizuru Hishiro + Arata Kaizaki
++ Rena Kariu + Kazuomi Ooga
+
+30123  # Snow White with the Red Hair
+8 s Shirayuki
+7.5 s Zen Wistaria
++ Shirayuki + Zen Wistaria
+
+30127  # Danchigai
+5.5 c Mutsuki Nakano
+6 cu Yayoi Nakano
+5.5 c Uzuki Nakano
+5.5 c Satsuki Nakano
+5.5 c Haruki Nakano
++ Yayoi Nakano + Uzuki Nakano
+
+30240  # Prison School
+8.5 u Takehito Morokuzu
+8 u Kiyoshi Fujino
+9 u Jouji Nezu
+8 u Reiji Andou
+7.5 u Shingo Wakamoto
++ Takehito Morokuzu + Shingo Wakamoto
++ Kiyoshi Fujino + Jouji Nezu
+
+30276  # One-Punch Man
+9.5 uy Saitama
+8.5 uy Genos
+8.5 y Garou
++ Saitama + Genos
++ Saitama + Garou
+
+30296  # Chivalry of a Failed Knight
+7.5 hr Stella  Vermillion
+7 y Ikki Kurogane
+6 h Shizuku Kurogane
+7 y Touka Toudou
+6.5 u Nagi Arisuin
++ Stella  Vermillion + Ikki Kurogane
+
+30307  # Monster Musume: Everyday Life with Monster Girls
+7.5 hu Miia
+7.5 hu Rachnera Arachnera
+7 hc Suu
+7 huc Papi
+7 h Centorea Shianus
+6.5 h Meroune Lorelei
++ Miia + Centorea Shianus
+
+30544  # The Asterisk War
+6 h Julis Alexia von Riessfeld
+6 h Kirin Toudou
+6.5 h Saya Sasamiya
+6 h Claudia Enfield
+5 h Ayato Amagiri
++ Julis Alexia von Riessfeld + Ayato Amagiri
+
+30749  # Undefeated Bahamut Chronicle
+6 h Krulcifer Einfolk
+6 hu Yoruka Kirihime
+6 h Lisesharte Atismata
+6 hc Philphie Aingram
+5.5 h Celistia Ralgris
+5 h Lux Arcadia
++ Krulcifer Einfolk + Lux Arcadia
+
+30831  # KonoSuba: God's Blessing on This Wonderful World!
+8.5 uh Megumin
+9.5 u Kazuma Satou
+9.5 u Aqua
+9 u Darkness
+7.5 u Yunyun
++ Megumin + Kazuma Satou
++ Kazuma Satou + Aqua
+
+31240  # Re:ZERO -Starting Life in Another World-
+8 s Emilia
+9 d Subaru Natsuki
+8.5 sd Rem
+8 - Ram
+8.5 d Echidna
+8.5 - Otto Suwen
+7.5 - Garfiel Tinsel
+8.5 bc Beatrice
+6.5 y Reinhard van Astrea
++ Emilia + Subaru Natsuki
++ Subaru Natsuki + Rem
++ Subaru Natsuki + Beatrice
+
+31338  # Hundred
+6 hr Emile Crossfode
+5 h Claire Harvey
+4.5 h Hayato Kisaragi
++ Emile Crossfode + Hayato Kisaragi
+
+31404  # And you thought there is never a girl online?
+7.5 ru Ako Tamaki
+6 r Hideki Nishimura
++ Ako Tamaki + Hideki Nishimura
+
+31716  # Rewrite
+7 u Kotarou Tennouji
+7.5 b Akane Senri
+7 s Kotori Kanbe
+7 - Shizuru Nakatsu
+7 - Kagari
+6.5 h Lucia Konohana
++ Kotarou Tennouji + Akane Senri
+
+31845  # Hybrid x Heart Magias Academy Ataraxia
+5 h Aine Chidorigafuchi
+5 h Hayuru Himekawa
+5 hu Yurishia Farandole
+4.5 h Reiri Hida
+5 h Sylvia Silkcut
+4 h Kizuna Hida
++ Aine Chidorigafuchi + Kizuna Hida
+
+31952  # This Art Club Has a Problem!
+7.5 rc Mizuki Usami
+7.5 ru Subaru Uchimaki
+7 u Colette
+6.5 c Buchou
++ Mizuki Usami + Subaru Uchimaki
+
+32182  # Mob Psycho 100
+9.5 u Arataka Reigen
+9.5 yu Shigeo Kageyama
+8.5 u Ekubo
+8 b Ritsu Kageyama
++ Arataka Reigen + Shigeo Kageyama
++ Shigeo Kageyama + Ritsu Kageyama
+
+32262  # Love Tyrant
+6.5 dr Akane Hiyama
+7.5 uh Guri
+6 h Yuzu Kichougasaki
+5.5 h Seiji Aino
++ Akane Hiyama + Guri
++ Guri + Seiji Aino
+
+32281  # Your Name.
+8.5 bs Mitsuha Miyamizu
+8.5 bs Taki Tachibana
++ Mitsuha Miyamizu + Taki Tachibana
+
+32323  # Cupid's Chocolate
+6 h Haoyi Jiang
+5.5 h Xueli Ouyang
+5.5 h Zitong Xia
+5.5 h Xuan Tang
+5.5 h Tata Mei
+5.5 h Yuan Lin
++ Haoyi Jiang + Xueli Ouyang
+
+32542  # Haven't You Heard? I'm Sakamoto
+9.5 u Sakamoto
+
+32729  # Orange
+8 bs Hiroto Suwa
+8.5 bd Kakeru Naruse
+7.5 bs Naho Takamiya
+7.5 - Saku Hagita
+7 u Azusa Murasaka
+7.5 - Takako Chino
++ Kakeru Naruse + Naho Takamiya
++ Hiroto Suwa + Kakeru Naruse
+
+32828  # Sweetness & Lightning
+8.5 c Tsumugi Inuzuka
+7.5 c Kotori Iida
+8 c Kohei Inuzuka
++ Tsumugi Inuzuka + Kohei Inuzuka
+
+32901  # Eromanga Sensei
+6.5 h Sagiri Izumi
+5 h Masamune Izumi
++ Sagiri Izumi + Masamune Izumi
+
+32949  # Scum's Wish
+8.5 db Hanabi Yasuraoka
+8 d Mugi Awaya
++ Hanabi Yasuraoka + Mugi Awaya
+
+32951  # Akashic Records of Bastard Magic Instructor
+7 hr Sistine Fibel
+7.5 uh Glenn Radars
+6.5 h Rumia Tingel
++ Sistine Fibel + Glenn Radars
+
+33241  # Honobono Log
+7 cr Eita
+7 cr Chiharu
++ Eita + Chiharu
+
+33486  # My Hero Academia Season 2
+8.5 y Shouto Todoroki
+9 y Katsuki Bakugou
+8.5 y Izuku Midoriya
+8.5 y Toshinori Yagi
+7.5 r Ochako Uraraka
+7 u Tenya Iida
++ Katsuki Bakugou + Izuku Midoriya
++ Izuku Midoriya + Toshinori Yagi
++ Shouto Todoroki + Izuku Midoriya
+
+33487  # Masamune-kun's Revenge
+7.5 ru Aki Adagaki
+7 ur Masamune Makabe
+7.5 sb Yoshino Koiwai
+6.5 h Neko Fujinomiya
++ Aki Adagaki + Masamune Makabe
++ Masamune Makabe + Yoshino Koiwai
+
+33502  # WorldEnd: What do you do at the end of the world? Are you busy? Will you save us?
+8.5 b Chtholly Nota Seniorious
+8 b Willem Kmetsch
+7 c Nephren Ruq Insania
+7 - Ithea Myse Valgulious
+6.5 - Rhantolk   Ytri Historia
+6 - Nopht Keh Desperatio
++ Chtholly Nota Seniorious + Willem Kmetsch
+
+33926  # The King's Avatar
+7.5 y Xiu Ye
+6.5 y Rou Tang
+6.5 - Guo Chen
+6.5 c Mucheng Su
++ Xiu Ye + Mucheng Su
+
+34280  # Gamers!
+7.5 u Karen Tendou
+8 ru Aguri Sakurano
+7.5 ur Chiaki Hoshinomori
+7.5 u Keita Amano
+6.5 - Konoha Hoshinomori
+7 r Tasuku Uehara
++ Aguri Sakurano + Tasuku Uehara
++ Karen Tendou + Keita Amano
+
+34403  # My First Girlfriend is a Gal
+7 hr Yukana Yame
+5 hu Junichi Hashiba
++ Yukana Yame + Junichi Hashiba
+
+34537  # The Night Is Short, Walk on Girl
+9 uc Kurokami no Otome
+8.5 ur Senpai
++ Kurokami no Otome + Senpai
+
+34822  # Tsukigakirei
+8.5 s Akane Mizuno
+8.5 s Kotarou Azumi
++ Akane Mizuno + Kotarou Azumi
+
+34881  # AHO-GIRL
+8 u Yoshiko Hanabatake
+7.5 u Akuru Akutsu
++ Yoshiko Hanabatake + Akuru Akutsu
+
+34902  # Tsuredure Children
+7.5 r Ryouko Kaji
+7 r Masafumi Akagi
+7 r Yuki Minagawa
+7 ru Chizuru Takano
+6.5 r Shinichi Katori
+7 r Ayaka Kamine
++ Ryouko Kaji + Masafumi Akagi
+
+34934  # Love and Lies
+6.5 s Misaki Takasaki
+7 rb Ririna Sanada
+6.5 b Yuusuke Nisaka
+5 s Yukari Nejima
++ Misaki Takasaki + Yukari Nejima
++ Ririna Sanada + Yukari Nejima
+
+35062  # The Ancient Magus' Bride
+8.5 sc Chise Hatori
+8.5 sd Elias Ainsworth
+8.5 d Cartaphilus
++ Chise Hatori + Elias Ainsworth
+
+35120  # Devilman: Crybaby
+9 d Akira Fudou
+9 d Ryou Asuka
+8.5 bd Miki Makimura
++ Akira Fudou + Ryou Asuka
++ Akira Fudou + Miki Makimura
+
+35484  # Love is Like a Cocktail
+7 cr Chisato Mizusawa
+7 cr Sora Mizusawa
++ Chisato Mizusawa + Sora Mizusawa
+
+35507  # Classroom of the Elite
+8.5 du Kiyotaka Ayanokouji
+8 - Suzune Horikita
+6.5 b Airi Sakura
+8.5 d Kikyou Kushida
+8 s Kei Karuizawa
+8.5 yu Kakeru Ryuuen
+7 - Honami Ichinose
+8.5 du Arisu Sakayanagi
+8 d Ichika Amasawa
+7 - Tsubasa Nanase
+7.5 d Kazuomi Housen
++ Kiyotaka Ayanokouji + Suzune Horikita
++ Kiyotaka Ayanokouji + Kei Karuizawa
++ Kakeru Ryuuen + Arisu Sakayanagi
+
+35790  # The Rising of the Shield Hero
+7.5 s Raphtalia
+7 y Naofumi Iwatani
+7 c Filo
++ Raphtalia + Naofumi Iwatani
+
+35849  # DARLING in the FRANXX
+7.5 b Ichigo
+8 y Zero Two
+6.5 b Hiro
+7.5 b Kokoro
+7 - Goro
+7 - Mitsuru
++ Zero Two + Hiro
++ Kokoro + Mitsuru
+
+35860  # Teasing Master Takagi-san
+9 sr Takagi
+8.5 ru Nishikata
++ Takagi + Nishikata
+
+35968  # Wotakoi: Love is Hard for Otaku
+7.5 ru Hirotaka Nifuji
+8 r Hanako Koyanagi
+8 ru Narumi Momose
+7.5 r Tarou Kabakura
+7 c Naoya Nifuji
+7 s Kou Sakuragi
++ Hirotaka Nifuji + Narumi Momose
++ Hanako Koyanagi + Tarou Kabakura
+
+36098  # I Want To Eat Your Pancreas
+8.5 bs Sakura Yamauchi
+8 b Haruki Shiga
++ Sakura Yamauchi + Haruki Shiga
+
+36220  # Our love has always been 10 centimeters apart.
+6 s Miou Aida
+6 s Haruki Serizawa
++ Miou Aida + Haruki Serizawa
+
+36407  # Wise Man's Grandchild
+5.5 r Sicily von Claude
+4.5 - Shin  Wolford
+5 u Maria von Messina
+5.5 u August von Earlshide
++ Sicily von Claude + Shin  Wolford
+
+36470  # Tada Never Falls in Love
+6.5 sr Teresa Wagner
+6.5 s Mitsuyoshi Tada
++ Teresa Wagner + Mitsuyoshi Tada
+
+36516  # Beatless
+7 d Lacia
+5.5 - Kouka
+6 - Methode
+5 - Arato Endou
+6 d Snowdrop
+5 - Saturnus
++ Lacia + Arato Endou
+
+36699  # The Boy and the Heron
+8.5 b Mahito Maki
+8.5 u Aosagi
++ Mahito Maki + Aosagi
+
+36726  # Yuuna and the Haunted Hot Springs
+7 hr Yuuna Yunohana
+6.5 h Sagiri Ameno
+6.5 h Chisaki Miyazaki
+6.5 hc Yaya Fushiguro
+7 hu Nonko Arahabaki
+6.5 hu Kogarashi Fuyuzora
++ Yuuna Yunohana + Kogarashi Fuyuzora
+
+36793  # Real Girl
+7 s Iroha Igarashi
+7.5 us Hikari Tsutsui 
++ Iroha Igarashi + Hikari Tsutsui 
+
+36817  # Miss Caretaker of Sunohara-sou
+6.5 hc Ayaka Sunohara
+5.5 h Aki Shiina
++ Ayaka Sunohara + Aki Shiina
+
+36884  # Dragon Pilot: Hisone and Masotan
+8 uc Hisone Amakasu
+8 c Masotan
+8 - Nao Kaizaki
+7 - Liliko Kinutsugai
+6 - Haruto Okonogi
+6 c El Hoshino
++ Hisone Amakasu + Masotan
+
+37210  # How Not to Summon a Demon Lord
+6.5 h Rem Galleu
+7 hu Shera L Greenwood
+7.5 uh Diablo
+6 h Krebskulm
+6 - Edelgard
+6 h Sylvie
+6 - Lumachina Weselia
++ Rem Galleu + Diablo
++ Shera L Greenwood + Diablo
+
+37430  # That Time I Got Reincarnated as a Slime
+7.5 cy Rimuru Tempest
+
+37450  # Rascal Does Not Dream of Bunny Girl Senpai
+8.5 rs Mai Sakurajima
+8.5 us Sakuta Azusagawa
+8 - Rio Futaba
+8 b Kaede Azusagawa
+7.5 rs Tomoe Koga
+7 - Nodoka Toyohama
+8.5 b Shouko Makinohara
++ Mai Sakurajima + Sakuta Azusagawa
++ Sakuta Azusagawa + Kaede Azusagawa
++ Sakuta Azusagawa + Shouko Makinohara
+
+37475  # Boarding School Juliet
+7 r Juliet Persia
+6.5 ru Romio Inuzuka
++ Juliet Persia + Romio Inuzuka
+
+37497  # Iroduku: The World in Colors
+7 b Hitomi Tsukishiro
+7.5 c Kohaku Tsukishiro
+6.5 s Yuito Aoi
++ Hitomi Tsukishiro + Kohaku Tsukishiro
+
+37520  # Dororo
+9 d Hyakkimaru
+8.5 d Dororo
++ Hyakkimaru + Dororo
+
+37716  # As Miss Beelzebub Likes.
+7 cu Beelzebub
+6.5 cr Mullin
++ Beelzebub + Mullin
+
+37779  # The Promised Neverland
+8.5 db Ray
+8.5 d Norman
+8.5 yb Emma
++ Ray + Emma
++ Ray + Norman
+
+37786  # Bloom Into You
+8.5 s Yuu Koito
+9 s Touko Nanami
++ Yuu Koito + Touko Nanami
+
+37982  # Domestic Girlfriend
+7.5 sb Rui Tachibana
+6.5 hb Hina Tachibana
+5 h Natsuo Fujii
++ Rui Tachibana + Natsuo Fujii
++ Rui Tachibana + Hina Tachibana
+
+37999  # Kaguya-sama: Love is War
+9.5 ru Kaguya Shinomiya
+9 u Chika Fujiwara
+9 ub Yuu Ishigami
+9 ru Miyuki Shirogane
+8.5 r Miko Iino
++ Kaguya Shinomiya + Miyuki Shirogane
++ Chika Fujiwara + Miyuki Shirogane
++ Yuu Ishigami + Miko Iino
+
+38000  # Demon Slayer: Kimetsu no Yaiba
+7.5 yc Tanjirou Kamado
+7 c Nezuko Kamado
+8 yu Inosuke Hashibira
+7.5 u Zenitsu Agatsuma
+8.5 y Kyoujurou Rengoku
+7.5 d Enmu
+8 uy Tengen Uzui
+7 h Mitsuri Kanroji
+7.5 y Muichirou Tokitou
+7 y Genya Shinazugawa
+7.5 - Giyuu Tomioka
+7.5 d Shinobu Kochou
+8.5 dy Akaza
+8.5 d Douma
++ Tanjirou Kamado + Nezuko Kamado
++ Inosuke Hashibira + Zenitsu Agatsuma
++ Kyoujurou Rengoku + Akaza
+
+38101  # The Quintessential Quintuplets
+7.5 hu Itsuki Nakano
+8 hs Miku Nakano
+7.5 hr Nino Nakano
+7.5 hc Yotsuba Nakano
+7.5 hu Ichika Nakano
+7.5 h Fuutarou Uesugi
++ Nino Nakano + Fuutarou Uesugi
++ Miku Nakano + Fuutarou Uesugi
++ Yotsuba Nakano + Fuutarou Uesugi
+
+38186  # We Never Learn: BOKUBEN
+7 hs Fumino Furuhashi
+7.5 hr Mafuyu Kirisu
+7 h Asumi Kominami
+7 hs Uruka Takemoto
+7 hu Rizu Ogata
+7 h Nariyuki Yuiga
++ Fumino Furuhashi + Nariyuki Yuiga
++ Mafuyu Kirisu + Nariyuki Yuiga
+
+38397  # Why the Hell are You Here, Teacher!?
+5.5 hr Kana Kojima
+5.5 h Chizuru Tachibana
+5.5 h Hikari Hazakura
+5.5 h Mayu Matsukaze
+4.5 h Ichirou Satou
+5.5 h Rin Suzuki
++ Kana Kojima + Ichirou Satou
+
+38483  # Oresuki: Are You the Only One Who Loves Me?
+7.5 us Sumireko Sanshokuin
+6.5 h Amatsuyu Kisaragi
+6.5 hu Sakura Akino
+7 u Aoi Hinata
+8 uh Yasuo Hazuki
++ Sumireko Sanshokuin + Yasuo Hazuki
+
+38594  # Ride Your Wave
+7.5 b Minato Hinageshi
+7.5 bs Hinako Mukaimizu
++ Minato Hinageshi + Hinako Mukaimizu
+
+38671  # Fire Force
+6 c Iris
+7.5 yu Shinra Kusakabe
+7.5 uy Arthur Boyle
+7.5 y Maki Oze
+5 - Tamaki Kotatsu
+7.5 y Akitaru Oubi
++ Shinra Kusakabe + Arthur Boyle
+
+38680  # Fruits Basket 1st Season
+8.5 rb Kyou Souma
+8.5 bc Tooru Honda
+8 b Yuki Souma
+8.5 du Shigure Souma
+8.5 db Akito Souma
++ Kyou Souma + Tooru Honda
++ Kyou Souma + Yuki Souma
++ Tooru Honda + Yuki Souma
+
+38691  # Dr. Stone
+9 yu Senkuu Ishigami
+7.5 y Kohaku
+8 y Chrome
+7.5 c Suika
+7.5 y Tsukasa Shishiou
+7 y Taiju Ooki
++ Senkuu Ishigami + Chrome
++ Senkuu Ishigami + Tsukasa Shishiou
++ Senkuu Ishigami + Taiju Ooki
+
+38787  # Senryu Girl
+7 rc Nanako Yukishiro
+7 rc Eiji Busujima
++ Nanako Yukishiro + Eiji Busujima
+
+38816  # Hello World
+6.5 s Ruri Ichigyou
+7 s Naomi Katagaki
++ Ruri Ichigyou + Naomi Katagaki
+
+38826  # Weathering with You
+7.5 bs Hina Amano
+7 b Hodaka Morishima
++ Hina Amano + Hodaka Morishima
+
+38992  # Science Fell in Love, So I Tried to Prove It
+7.5 ru Ayame Himuro
+7 r Ena Ibarada
+7.5 ru Shinya Yukimura
+7 u Kotonoha Kanade
+6.5 u Kosuke Inukai
++ Ayame Himuro + Shinya Yukimura
++ Ena Ibarada + Kosuke Inukai
+
+39196  # Welcome to Demon School! Iruma-kun
+7.5 cu Iruma Suzuki
+8.5 uc Clara Valac
+7.5 uy Alice Asmodeus
++ Iruma Suzuki + Clara Valac
++ Iruma Suzuki + Alice Asmodeus
+
+39710  # Sing "Yesterday" for Me
+8 s Shinako Morinome
+8 us Haru Nonaka
+8 s Rikuo Uozumi
+6.5 s Rou Hayakawa
++ Shinako Morinome + Rikuo Uozumi
++ Haru Nonaka + Rikuo Uozumi
+
+39790  # Adachi and Shimamura
+7.5 su Sakura Adachi
+7 s Hougetsu Shimamura
++ Sakura Adachi + Hougetsu Shimamura
+
+40060  # BNA: Brand New Animal
+7.5 yu Michiru Kagemori
+7.5 yd Shirou Oogami
+7 d Nazuna  Hiwatashi
++ Michiru Kagemori + Shirou Oogami
+
+40351  # Pokémon Journeys: The Series
+7.5 y Satoshi
+9 c Pikachu
+7 c Gou
++ Satoshi + Pikachu
+
+40530  # Bottom-Tier Character Tomozaki
+8.5 rd Aoi Hinami
+7.5 su Fumiya Tomozaki
+7.5 sc Fuuka Kikuchi
+8 bs Minami Nanami
+7 b Hanabi Natsubayashi
++ Aoi Hinami + Fumiya Tomozaki
++ Fumiya Tomozaki + Minami Nanami
+
+40748  # Jujutsu Kaisen
+8.5 yu Satoru Gojou
+8 y Yuuji Itadori
+8 y Megumi Fushiguro
+8.5 yu Nobara Kugisaki
+9 d Suguru Getou
+8 yb Yuuta Okkotsu
++ Satoru Gojou + Suguru Getou
++ Yuuji Itadori + Nobara Kugisaki
++ Satoru Gojou + Yuuji Itadori
+
+40787  # Josee, the Tiger and the Fish
+8.5 bs Josee
+7.5 s Tsuneo Suzukawa
++ Josee + Tsuneo Suzukawa
+
+40839  # Rent-a-Girlfriend
+7.5 rs Chizuru Ichinose
+5 hu Kazuya Kinoshita
+6 h Ruka Sarashina
++ Chizuru Ichinose + Kazuya Kinoshita
+
+40904  # Remake Our Life!
+7 s Aki Shino
+7 s Eiko Kawasegawa
+7 - Nanako Kogure
+6.5 s Kyouya Hashiba
+7 b Tsurayuki Rokuonji
++ Aki Shino + Kyouya Hashiba
+
+40908  # Kemono Jihen
+7.5 yc Kabane Kusaka
+7 - Akira
+7.5 y Shiki Tademaru
+7.5 cy Kohachi Inugami
++ Kabane Kusaka + Kohachi Inugami
++ Kabane Kusaka + Shiki Tademaru
+
+40938  # Higehiro: After Being Rejected, I Shaved and Took in a High School Runaway
+7.5 sb Sayu Ogiwara
+7.5 s Yoshida
++ Sayu Ogiwara + Yoshida
+
+41168  # A Whisker Away
+7.5 bu Miyo Sasaki
+7 s Kento Hinode
++ Miyo Sasaki + Kento Hinode
+
+41226  # Uzaki-chan Wants to Hang Out!
+7 ru Hana Uzaki
+6.5 r Shinichi Sakurai
++ Hana Uzaki + Shinichi Sakurai
+
+41389  # Tonikawa: Over The Moon For You
+7.5 rc Tsukasa Yuzaki
+7 cr Nasa Yuzaki
++ Tsukasa Yuzaki + Nasa Yuzaki
+
+41457  # 86 Eighty-Six
+9 bd Vladilena Milizé
+9 d Shinei Nouzen
+7.5 b Kurena Kukumila
+8 b Anju Emma
+8 - Raiden Shuga
+7.5 - Frederica Rosenfort
+8 u Theoto Rikka
++ Vladilena Milizé + Shinei Nouzen
+
+41619  # Talentless Nana
+8.5 d Nana Hiiragi
+7 d Kyouya Onodera
+8 bd Michiru Inukai
++ Nana Hiiragi + Michiru Inukai
++ Nana Hiiragi + Kyouya Onodera
+
+41710  # How a Realist Hero Rebuilt the Kingdom
+6.5 hr Liscia Elfrieden
+6 - Kazuya Souma
+6 h Aisha Udgard
++ Liscia Elfrieden + Kazuya Souma
+
+41812  # Mother of the Goddess' Dormitory
+6 h Atena Saotome
+5 h Koushi Nagumo
++ Atena Saotome + Koushi Nagumo
+
+41899  # The Hidden Dungeon Only I Can Enter
+5 h Emma Brightness
+5 h Olivia Servant
+5 h Luna Healer
+5 h Lola Metrose
+4.5 h Noir Stardia
++ Emma Brightness + Noir Stardia
+
+41946  # World's End Harem
+5 h Mira Suou
+5 h Karen Kamiya
+4.5 h Neneko Isurugi
+4.5 hd Shouta Doi
+5 h Reito Mizuhara
+4.5 hd Kyouji Hino
++ Mira Suou + Reito Mizuhara
+
+42310  # Cyberpunk: Edgerunners
+8.5 ds Lucy
+8.5 dy David Martinez
++ Lucy + David Martinez
+
+42361  # Don't Toy with Me, Miss Nagatoro
+8 ru Hayase Nagatoro
+7.5 r Naoto Hachiouji
++ Hayase Nagatoro + Naoto Hachiouji
+
+42625  # The Idaten Deities Know Only Peace
+6.5 yd Rin
+6 - Hayato
+6 - Isli
+7 u Paula
++ Rin + Hayato
+
+42897  # Horimiya
+8.5 sr Izumi Miyamura
+8.5 rs Kyouko Hori
++ Izumi Miyamura + Kyouko Hori
+
+44037  # Banished From The Hero's Party, I Decided To Live A Quiet Life In The Countryside
+6.5 cr Rit
+6.5 cs Red
++ Rit + Red
+
+44203  # Seirei Gensouki: Spirit Chronicles
+6 h Celia Claire
+6 y Rio
+5.5 hc Latifa 
++ Celia Claire + Rio
+
+44511  # Chainsaw Man
+9.5 d Makima
+9 du Denji
+9.5 uy Power
+9 d Aki Hayakawa
+9 ds Reze
++ Denji + Power
++ Makima + Denji
++ Denji + Reze
++ Power + Aki Hayakawa
+
+44524  # Harem in the Labyrinth of Another World
+5.5 h Roxanne
+4.5 h Michio Kaga
++ Roxanne + Michio Kaga
+
+45613  # Shikimori's Not Just a Cutie
+7 rc Miyako Shikimori
+6 cr Yuuki Izumi
++ Miyako Shikimori + Yuuki Izumi
+
+45653  # When Will Ayumu Make His Move?
+7.5 rs Urushi Yaotome
+7 rs Ayumu Tanaka
++ Urushi Yaotome + Ayumu Tanaka
+
+47158  # My Friend's Little Sister Has It In for Me!
+6.5 rh Iroha Kohinata
+6 h Mashiro Tsukinomori
+6 hu Akiteru Ooboshi
++ Iroha Kohinata + Akiteru Ooboshi
+
+47159  # The Genius Prince's Guide to Raising a Nation Out of Debt
+7 r Ninym Ralei
+7.5 u Wein Arbalest
++ Ninym Ralei + Wein Arbalest
+
+47790  # The World's Finest Assassin Gets Reincarnated in Another World as an Aristocrat
+6 h Dia
+6.5 y Lugh Tuatha Dé
+6 h Maha
+6 h Tarte
++ Dia + Lugh Tuatha Dé
+
+47917  # Bocchi the Rock!
+9.5 u Hitori Gotou
+8 c Nijika Ijichi
+8.5 u Ryou Yamada
+8 c Ikuyo Kita
++ Hitori Gotou + Ikuyo Kita
++ Hitori Gotou + Nijika Ijichi
++ Ryou Yamada + Ikuyo Kita
+
+48316  # The Eminence in Shadow
+8.5 uy Cid Kagenou
+7 h Alpha
+7.5 hu Beta
++ Cid Kagenou + Alpha
+
+48415  # The Greatest Demon Lord Is Reborn as a Typical Nobody
+5.5 h Ireena Olhyde
+5.5 h Ginny de Salvan
+5 - Ard Meteor
++ Ireena Olhyde + Ard Meteor
+
+48643  # Love After World Domination
+7.5 ru Desumi Magahara
+7 r Fudou Aikawa
++ Desumi Magahara + Fudou Aikawa
+
+48675  # A Couple of Cuckoos
+6.5 hu Erika Amano
+6.5 h Hiro Segawa
+6 h Sachi Umino
+5.5 h Nagi Umino
++ Erika Amano + Nagi Umino
+
+48736  # My Dress-Up Darling
+9 rc Marin Kitagawa
+8.5 cs Wakana Gojou
++ Marin Kitagawa + Wakana Gojou
+
+48926  # Komi Can't Communicate
+8.5 cs Shouko Komi
+7.5 c Hitohito Tadano
+8.5 u Najimi Osana
++ Shouko Komi + Hitohito Tadano
+
+49438  # Parallel World Pharmacy
+6.5 c Farma de Médicis
+6 - Eléonore Bonnefoi
+6 c Charlotte Soller
++ Farma de Médicis + Eléonore Bonnefoi
+
+49470  # My Stepmom's Daughter Is My Ex
+7.5 r Yume Irido
+7 rs Mizuto Irido
++ Yume Irido + Mizuto Irido
+
+49520  # Aharen-san wa Hakarenai
+7.5 cu Reina Aharen
+7.5 cu Shouta Raidou
++ Reina Aharen + Shouta Raidou
+
+49613  # The Wrong Way to Use Healing Magic
+8 u Rose
+7.5 yu Ken Usato
++ Rose + Ken Usato
+
+50175  # I'm Quitting Heroing
+7.5 u Echidna
+7.5 b Leo Demonheart
++ Echidna + Leo Demonheart
+
+50184  # The Demon Sword Master of Excalibur Academy
+5.5 h Riselia Crystalia
+5 h Leonis Magnus
++ Riselia Crystalia + Leonis Magnus
+
+50265  # Spy x Family
+8.5 cu Yor Forger
+9.5 cu Anya Forger
+8.5 yc Loid Forger
+8 c Bond
++ Yor Forger + Loid Forger
++ Anya Forger + Bond
++ Yor Forger + Anya Forger
++ Anya Forger + Loid Forger
+
+50346  # Call of the Night
+8.5 su Nazuna Nanakusa
+8 s Kou Yamori
+7.5 h Anko Uguisu
++ Nazuna Nanakusa + Kou Yamori
+
+50416  # Skip and Loafer
+9 cs Mitsumi Iwakura
+8.5 cs Sousuke Shima
++ Mitsumi Iwakura + Sousuke Shima
+
+50425  # More than a Married Couple, but Not Lovers.
+6.5 hs Shiori Sakurazaka
+7.5 rh Akari Watanabe
+6 - Jirou Yakuin
+6.5 r Sadaharu Kamo
+6.5 h Minami Tenjin
++ Akari Watanabe + Jirou Yakuin
+
+50461  # Trapped in a Dating Sim: The World of Otome Games is Tough for Mobs
+7.5 uh Leon Fou Bartfort
+7.5 rh Angelica Rafua Redgrave
+6.5 hd Olivia
++ Leon Fou Bartfort + Angelica Rafua Redgrave
+
+50582  # Reign of the Seven Spellblades
+7.5 y Nanao Hibiya
+7.5 dy Oliver Horn
+7 - Katie Aalto
+7 - Michela McFarlane
+6.5 - Pete Reston
+6.5 - Guy Greenwood
++ Nanao Hibiya + Oliver Horn
+
+50652  # Endo and Kobayashi Live! The Latest on Tsundere Villainess Lieselotte
+7.5 ru Lieselotte Riefenstahl
+7.5 u Shihono Kobayashi
+6.5 r Siegwald Fitzenhagen
+7 y Fiene
+7 - Aoto Endou
++ Shihono Kobayashi + Aoto Endou
++ Lieselotte Riefenstahl + Siegwald Fitzenhagen
+
+50709  # Lycoris Recoil
+8.5 uy Chisato Nishikigi
+8.5 yu Takina Inoue
++ Chisato Nishikigi + Takina Inoue
+
+50739  # The Angel Next Door Spoils Me Rotten
+6.5 rc Mahiru Shiina
+6 rc Amane Fujimiya
++ Mahiru Shiina + Amane Fujimiya
+
+50796  # Insomniacs After School
+8 sc Isaki Magari
+7.5 sc Ganta Nakami
++ Isaki Magari + Ganta Nakami
+
+50932  # The Reincarnation of the Strongest Exorcist in Another World
+5 h Seika Lamprogue
+5 h Yifa
+5 h Amyu
+
+51020  # Helck
+7.5 u Vermilio
+8.5 uy Helck
+6 c Piwi
++ Vermilio + Helck
+
+51213  # Vermeil in Gold
+6.5 hr Vermeil
+5.5 h Lilia Kudelfate
+5.5 h Alto Goldfield
++ Vermeil + Alto Goldfield
+
+51297  # Ragna Crimson
+8.5 ud Crimson
+7.5 y Ragna
++ Crimson + Ragna
+
+51403  # Love Flops
+6 h Mongfa Bai
+6.5 hr Aoi Izumisawa
+6 h Amelia Irving
+6.5 hu Karin Istel
+6.5 hu Ilya Ilyukhin
+6 h Asahi Kashiwagi
++ Aoi Izumisawa + Asahi Kashiwagi
+
+51462  # Farming Life in Another World
+5.5 hc Loo
+5.5 h Tier
+5.5 ch Hiraku Machio
+5.5 h Ria
++ Loo + Hiraku Machio
+
+51552  # My Happy Marriage
+7.5 s Miyo Saimori
+6.5 s Kiyoka Kudou
++ Miyo Saimori + Kiyoka Kudou
+
+51648  # The Unwanted Undead Adventurer
+7 c Lorraine Vivie
+7.5 dy Rentt Faina
++ Lorraine Vivie + Rentt Faina
+
+51705  # A Galaxy Next Door
+7 cr Shiori Goshiki
+6.5 cr Ichirou Kuga
++ Shiori Goshiki + Ichirou Kuga
+
+51711  # The Iceblade Sorcerer Shall Rule the World
+5.5 h Amelia Rose
+5 y Ray White
+5.5 - Elisa Griffith
++ Amelia Rose + Ray White
+
+51815  # Kubo Won't Let Me Be Invisible
+7.5 rc Nagisa Kubo
+7 rc Junta  Shiraishi
++ Nagisa Kubo + Junta  Shiraishi
+
+51837  # The Maid I Hired Recently Is Mysterious
+6.5 rc Lilith
+6 c Yuuri
++ Lilith + Yuuri
+
+52034  # [Oshi No Ko]
+9 ub Kana Arima
+8.5 d Aquamarine Hoshino
+8 yb Ruby Hoshino
++ Aquamarine Hoshino + Ruby Hoshino
++ Kana Arima + Aquamarine Hoshino
+
+52046  # Beast Tamer
+5.5 h Tania
+5.5 h Kanade
+5.5 hc Luna
+5 h Rein
+5.5 h Sora
++ Tania + Rein
+
+52173  # The Ice Guy and His Cool Female Colleague
+7 cr Mio Fuyutsuki
+7.5 cr Yukiya Himuro
++ Mio Fuyutsuki + Yukiya Himuro
+
+52211  # Mashle: Magic and Muscles
+8 uy Mash Burnedead
+7.5 y Lance Crown
+7.5 u Dot Barrett
+7 u Lemon  Irvine
+7.5 c Finn Ames
++ Mash Burnedead + Finn Ames
++ Mash Burnedead + Lance Crown
++ Mash Burnedead + Dot Barrett
+
+52299  # Solo Leveling
+7 y Jin-U Seong
+
+52305  # Tomo-chan Is a Girl!
+8 u Misuzu Gundou
+8 ru Tomo Aizawa
+8.5 u Carol Olston
+7 r Junichirou Kubota
++ Tomo Aizawa + Junichirou Kubota
++ Misuzu Gundou + Carol Olston
+
+52347  # Shangri-La Frontier
+7.5 yu Rakurou Hizutome
+
+52446  # Chillin' in My 30s after Getting Fired from the Demon King's Army
+6 c Marika
+5.5 c Dariel
++ Marika + Dariel
+
+52481  # Days with My Stepsister
+7.5 s Saki Ayase
+7 s Yuuta Asamura
++ Saki Ayase + Yuuta Asamura
+
+52578  # The Dangers in My Heart
+8.5 rs Anna Yamada
+9 us Kyoutarou Ichikawa
++ Anna Yamada + Kyoutarou Ichikawa
+
+52588  # Kaiju No. 8
+8 yu Kafka Hibino
+7.5 y Reno Ichikawa
+7.5 y Kikoru Shinomiya
++ Kafka Hibino + Reno Ichikawa
+
+52709  # Can a Boy-Girl Friendship Survive?
+7.5 rs Himari Inuzuka
+6.5 s Yuu Natsume
++ Himari Inuzuka + Yuu Natsume
+
+52830  # I Got a Cheat Skill in Another World and Became Unrivaled in The Real World, Too
+4.5 h Yuuya Tenjou
+5 h Kaori Houjou
+5.5 h Lexia Von Alceria
++ Yuuya Tenjou + Kaori Houjou
+
+52973  # The Café Terrace and Its Goddesses
+6 h Akane Hououji
+6.5 hu Ouka Makuzawa
+6.5 h Riho Tsukishima
+6.5 hu Shiragiku Ono
+6.5 hu Ami Tsuruga
+5.5 hu Hayato Kasukabe
++ Akane Hououji + Hayato Kasukabe
+
+52990  # Our Dating Story: The Experienced You and The Inexperienced Me
+7 rc Runa Shirakawa
+6.5 r Ryuuto Kashima
++ Runa Shirakawa + Ryuuto Kashima
+
+52991  # Frieren: Beyond Journey's End
+9.5 cb Frieren
+8.5 cy Fern
+8.5 yc Stark
++ Frieren + Fern
++ Fern + Stark
+
+53126  # My Love Story with Yamada-kun at Lv999
+7.5 rc Akito Yamada
+7.5 rc Akane Kinoshita
++ Akito Yamada + Akane Kinoshita
+
+53263  # The Great Cleric
+5.5 c Luciel
+
+53379  # My Tiny Senpai
+6 rh Shiori Katase
+5.5 r Takuma Shinozaki
++ Shiori Katase + Takuma Shinozaki
+
+53393  # Heavenly Delusion
+8.5 d Kiruko
+7.5 dy Maru
++ Kiruko + Maru
+
+53411  # Buddy Daddies
+8 cb Rei Suwa
+8 uc Kazuki Kurusu
+8 cu Miri Unasaka
++ Rei Suwa + Kazuki Kurusu
++ Kazuki Kurusu + Miri Unasaka
+
+53421  # Hokkaido Gals Are Super Adorable!
+7 rc Minami Fuyuki
+6.5 h Sayuri Akino
+6.5 h Rena Natsukawa
+6 rh Tsubasa Shiki
++ Minami Fuyuki + Tsubasa Shiki
+
+53434  # An Archdemon's Dilemma: How to Love Your Elf Bride
+6.5 cs Nephelia
+6.5 cu Zagan
++ Nephelia + Zagan
+
+53439  # Berserk of Gluttony
+5.5 d Fate  Graphite
+
+53446  # Campfire Cooking in Another World with My Absurd Skill
+7.5 c Sui
+7.5 cu Fel
+6.5 c Tsuyoshi  Mukouda
++ Sui + Tsuyoshi  Mukouda
++ Fel + Tsuyoshi  Mukouda
++ Sui + Fel
+
+53516  # I Was Reincarnated as the 7th Prince so I Can Take My Time Perfecting My Magical Ability
+7 u Lloyd de Saloum
+7 u Grimoire
++ Lloyd de Saloum + Grimoire
+
+53632  # The Dreaming Boy is a Realist
+6 r Aika Natsukawa
+5.5 r Wataru Sajou
++ Aika Natsukawa + Wataru Sajou
+
+54199  # Mysterious Disappearances
+6.5 h Sumireko Ogawa
+7 d Oto Adashino
+7 d Ren Adashino
++ Sumireko Ogawa + Oto Adashino
++ Oto Adashino + Ren Adashino
+
+54233  # Whisper Me a Love Song
+7 s Yori Asanagi
+6.5 cs Himari Kino
++ Yori Asanagi + Himari Kino
+
+54234  # The Girl I Like Forgot Her Glasses
+7 c Ai Mie
+6.5 r Kaede Komura
++ Ai Mie + Kaede Komura
+
+54362  # The Kingdoms of Ruin
+6 d Doroka
+6 d Adonis
++ Doroka + Adonis
+
+54714  # The 100 Girlfriends Who Really, Really, Really, Really, Really Love You
+7.5 hu Karane Inda
+7.5 hs Shizuka Yoshimoto
+7 hu Nano Eiai
+8 hu Hakari Hanazono
+8.5 uh Rentarou Aijou
+8 hu Hahari Hanazono
++ Karane Inda + Hakari Hanazono
++ Karane Inda + Rentarou Aijou
++ Hakari Hanazono + Rentarou Aijou
+
+54744  # Alya Sometimes Hides Her Feelings in Russian
+7.5 rh Alisa Kujou
+7 r Masachika Kuze
++ Alisa Kujou + Masachika Kuze
+
+54900  # Wind Breaker
+8 y Haruka Sakura
+
+54968  # Pseudo Harem
+8 ru Rin Nanakura
+7.5 r Eiji Kitahama
++ Rin Nanakura + Eiji Kitahama
+
+55830  # Fate/strange Fake
+7.5 y Richard I
+7 - Ayaka Sajyou
++ Richard I + Ayaka Sajyou
+
+55866  # A Sign of Affection
+7.5 s Yuki Itose
+7 s Itsuomi Nagi
++ Yuki Itose + Itsuomi Nagi
+
+56009  # Sentenced to Be a Hero
+6.5 yc Teoritta
+7 dy Xylo Forbartz
++ Teoritta + Xylo Forbartz
+
+56352  # 7th Time Loop: The Villainess Enjoys a Carefree Life Married to Her Worst Enemy!
+7.5 ys Rishe Weitzner
+7 s Arnold Hein
++ Rishe Weitzner + Arnold Hein
+
+56690  # Re:Monster
+5.5 d Rou
+5 d Mi
+
+56734  # I Made Friends with the Second Prettiest Girl in My Class
+7 rc Umi Asanagi
+6.5 rc Maki Maehara
++ Umi Asanagi + Maki Maehara
+
+56735  # Oh Boy, Was I Wrong About Her
+6.5 r Haruki Nikaido
+6 r Hayato Kirishima
++ Haruki Nikaido + Hayato Kirishima
+
+56838  # Studio Apartment, Good Lighting, Angel Included
+6.5 rc Towa
+5.5 r Shintarou Tokumitsu
++ Towa + Shintarou Tokumitsu
+
+56923  # Chillin' in Another World with Level 2 Super Cheat Powers
+6.5 cr Fenrys
+6 c Flio
++ Fenrys + Flio
+
+57058  # I Parry Everything
+6.5 uy Noor
+6 - Lynne
++ Noor + Lynne
+
+57334  # Dan Da Dan
+9 uy Momo Ayase
+9 ur Ken Takakura
+8 u Aira Shiratori
+8 y Jin Enjouji
++ Momo Ayase + Ken Takakura
++ Momo Ayase + Jin Enjouji
+
+57524  # Makeine: Too Many Losing Heroines!
+8.5 ub Anna Yanami
+8 b Lemon Yakishio
+8.5 u Chika Komari
+8 u Kazuhiko Nukumizu
++ Anna Yanami + Kazuhiko Nukumizu
++ Chika Komari + Kazuhiko Nukumizu
+
+57876  # The Strongest Magician in the Demon Lord's Army Was a Human
+5.5 - Ike
+
+57891  # Loner Life in Another World
+6 u Haruka
+
+58059  # Wistoria: Wand and Sword
+7.5 y Will Serfort
+
+58125  # Look Back
+9 b Kyomoto
+9.5 b Ayumu Fujino
++ Kyomoto + Ayumu Fujino
+
+58131  # The Shiunji Family Children
+6.5 h Ouka Shiunji
+6 h Banri Shiunji
+6.5 h Seiha Shiunji
+6 h Minami Shiunji
+6 h Kotono Shiunji
+5.5 h Arata Shiunji
++ Ouka Shiunji + Arata Shiunji
+
+58445  # Good Bye, Dragon Life
+5.5 h Celina
+5 h Christina
+6 c Dolan
++ Celina + Dolan
+
+59424  # Scooped Up by an S-Rank Adventurer!
+6 - Yui
+6 - Silica
+5.5 - Lloyd
+5.5 - Cross
+6 - Daggers
+
+59517  # Chitose Is in the Ramune Bottle
+7 h Yuzuki Nanase
+7 r Saku Chitose
+7 sb Asuka Nishino
+7 h Haru Aomi
+6.5 h Yuuko Hiiragi
+6.5 h Yua Uchida
++ Yuzuki Nanase + Saku Chitose
++ Saku Chitose + Asuka Nishino
+
+59845  # The Fragrant Flower Blooms with Dignity
+8.5 cs Kaoruko Waguri
+8 cs Rintarou Tsumugi
++ Kaoruko Waguri + Rintarou Tsumugi
+
+60057  # Super Cube
+5 r Xiaoxiu Wang
+5 y Shen Yao
++ Xiaoxiu Wang + Shen Yao
+
+60083  # Kowloon Generic Romance
+8.5 sd Reiko Kujirai
+7.5 s Hajime Kudou
++ Reiko Kujirai + Hajime Kudou
+
+60146  # The Beginning After the End
+7 y Arthur Leywin
+6.5 - Jasmine Flamesworth
+6.5 d Elijah Knight
+6 d Lucas Wykes
++ Arthur Leywin + Elijah Knight
+
+60254  # Yano-kun's Ordinary Days
+7.5 rc Kiyoko Yoshida
+7.5 rc Tsuyoshi Yano
++ Kiyoko Yoshida + Tsuyoshi Yano
+
+60303  # My Gift Lvl 9999 Unlimited Gacha: Backstabbed in a Backwater Dungeon, I'm Out for Revenge!
+5.5 d Light
+
+60371  # You and I Are Polar Opposites
+8 ru Miyu Suzuki
+8 rs Yuusuke Tani
++ Miyu Suzuki + Yuusuke Tani
+
+60489  # Takopi's Original Sin
+8.5 db Takopi
+8.5 d Shizuka Kuze
+8.5 d Marina Kirarazaka
+8 d Naoki Azuma
++ Takopi + Shizuka Kuze
++ Shizuka Kuze + Marina Kirarazaka
+
+61026  # My Status as an Assassin Obviously Exceeds the Hero's
+6 h Amelia Rozequarts
+6 dy Akira Oda
++ Amelia Rozequarts + Akira Oda
+
+61128  # Jack-of-All-Trades, Party of None
+6 - Selma Clodel
+6 - Orhun Dura
+6 - Sophia Clodel
++ Selma Clodel + Orhun Dura
+
+61142  # Hands Off: Sawaranaide Kotesashi-kun
+5.5 h Aroma Kusunoki
+5.5 h Aoba Kitahara
+5.5 h Miyuki Hongou
+5.5 h Izumi Sumiyoshi
+5.5 h Chiyo Sayamagaoka
+5 h Kouyou Kotesashi
++ Aoba Kitahara + Kouyou Kotesashi
+
+61169  # Black Torch
+6.5 y Jirou Azuma
+6.5 h Ichika Kishimojin
+7 uy Ragou
+6 - Reiji Kirihara
++ Jirou Azuma + Ragou
+
+61211  # Tune In to the Midnight Heart
+6.5 h Shinobu Uzuki
+6.5 hu Rikka Inohana
+6.5 h Arisu Yamabuki
+6.5 h Nene Himekawa
+6.5 h Iko Kirino
+
+61359  # You Can't Be In a Rom-Com with Your Childhood Friends!
+6.5 rh Akari Hiodoshi
+6.5 h Runa Tsukimi
+6.5 h Shio Minamo
+6.5 h Haru Hinata
+6 u Yonosuke Sakai
++ Akari Hiodoshi + Yonosuke Sakai
+
+61425  # The Klutzy Class Monitor and the Girl with the Short Skirt
+7 ru Poemu Kohinata
+7 rc Tougo Sakuradaimon
++ Poemu Kohinata + Tougo Sakuradaimon
+
+61839  # I Want to End This Love Game
+6.5 r Miku Sakura
+6.5 r Yukiya Asagi
++ Miku Sakura + Yukiya Asagi
+
+62076  # Smoking Behind the Supermarket with You
+8 cs Yamada
+7.5 cs Sasaki
++ Yamada + Sasaki
+
+62604  # Gals Can't Be Kind to Otaku!?
+7 rh Kei Amane
+7 rh Kotoko Ijichi
+6.5 r Takuya Seo
++ Kei Amane + Takuya Seo
++ Kotoko Ijichi + Takuya Seo
+
+62825  # The Strongest Job Is Apparently Not a Hero or a Sage, but an Appraiser (Provisional)!
+5 h Emalia Steinbart
+5.5 h Claude
+5.5 h Lilian
+5.5 u Hibiki Manabe
++ Lilian + Hibiki Manabe
+
+62856  # Sparks of Tomorrow
+6.5 y Inako Momokawa
+6.5 - Kihachi Sakamoto
+6 - Yousuke Mizoe
+
+62876  # Rich Girl Caretaker: I'm Secretly the Caregiver of the Most Popular Girl in This Rich Kid School
+6.5 h Mirei Tennouji
+7 hc Hinako Konohana
+6 c Itsuki Tomonari
++ Hinako Konohana + Itsuki Tomonari
+
+62936  # Love Unseen Beneath the Clear Night Sky
+7.5 bs Koharu Fuyutsuki
+7 bs Kakeru Sorano
++ Koharu Fuyutsuki + Kakeru Sorano

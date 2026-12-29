@@ -11,7 +11,7 @@ FAMILY = {"SEQUEL", "PREQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "ALTERNATIVE"
 QUERY = """query($ids:[Int]){Page(perPage:25){media(idMal_in:$ids,type:ANIME){
  idMal isAdult title{english romaji} coverImage{extraLarge large color} bannerImage averageScore duration episodes seasonYear genres
  studios(isMain:true){nodes{name}} tags{name rank isAdult isMediaSpoiler isGeneralSpoiler}
- characters(sort:[ROLE,FAVOURITES_DESC],perPage:10){nodes{name{full} image{medium} gender favourites}}
+ characters(sort:[ROLE,FAVOURITES_DESC],perPage:10){edges{role node{name{full} image{medium} gender favourites}}}
  relations{edges{relationType node{idMal type}}}}}}"""
 
 
@@ -35,19 +35,20 @@ def fetch(url, body=None):
 
 
 def face(c):
-    """Name, picture, f or m, and how many people like them. The songs quiz picks similar faces with the last two."""
-    return [c["name"]["full"], c["image"]["medium"], {"Female": "f", "Male": "m"}.get(c["gender"], ""), c["favourites"] or 0]
+    """Name, picture, f or m, how many people like them, and a 1 for main characters. The songs quiz picks similar faces, the draft only offers main characters."""
+    main, c = c["role"] == "MAIN", c["node"]
+    return [c["name"]["full"], c["image"]["medium"], {"Female": "f", "Male": "m"}.get(c["gender"], ""), c["favourites"] or 0] + [1] * main
 
 
 def cast_only():
-    """python tools/update.py --cast: gender and fame for the characters already in data/cast.json. Lists stay as they are."""
+    """python tools/update.py --cast: gender, fame and who is a main character for the characters already in data/cast.json. Lists stay as they are."""
     path = ROOT / "data/cast.json"
     cast, ids, new = json.loads(path.read_text("utf-8")), [], 0
     ids = [int(i) for i in cast]
     for i in range(0, len(ids), 25):
-        q = "query($ids:[Int]){Page(perPage:25){media(idMal_in:$ids,type:ANIME){idMal characters(sort:[ROLE,FAVOURITES_DESC],perPage:25){nodes{name{full} image{medium} gender favourites}}}}}"
+        q = "query($ids:[Int]){Page(perPage:25){media(idMal_in:$ids,type:ANIME){idMal characters(sort:[ROLE,FAVOURITES_DESC],perPage:25){edges{role node{name{full} image{medium} gender favourites}}}}}}"
         for m in fetch("https://graphql.anilist.co", {"query": q, "variables": {"ids": ids[i:i + 25]}})["data"]["Page"]["media"]:
-            by = {c["name"]["full"]: face(c) for c in m["characters"]["nodes"]}
+            by = {c["node"]["name"]["full"]: face(c) for c in m["characters"]["edges"]}
             for row in cast[str(m["idMal"])]:
                 if row[0] in by:
                     row[2:] = by[row[0]][2:]
@@ -102,7 +103,7 @@ def main():
             tags = [t["name"] for t in m["tags"] if t["rank"] >= 60 and not (t["isAdult"] or t["isMediaSpoiler"] or t["isGeneralSpoiler"])]
             a.update(c=m["coverImage"]["large"], l=m["coverImage"]["extraLarge"], b=m["bannerImage"], col=m["coverImage"]["color"], a=m["averageScore"], d=m["duration"],
                      y=m["seasonYear"], s=[s["name"] for s in m["studios"]["nodes"]], tg=tags[:14],
-                     ch=[face(c) for c in m["characters"]["nodes"] if c["name"]["full"]])
+                     ch=[face(c) for c in m["characters"]["edges"] if c["node"]["name"]["full"]])
             if m["isAdult"]:
                 a["x"] = 1
             for e in m["relations"]["edges"]:

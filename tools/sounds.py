@@ -2,7 +2,8 @@
 
   python -X utf8 tools/sounds.py <folder>    Only needed to change the sounds. Needs numpy and ffmpeg.
 
-<folder> holds Kenney's free sound packs, unpacked: Casino Audio and Impact Sounds, plus Interface Sounds (kenney.nl, public domain).
+<folder> holds Kenney's free sound packs, unpacked: Casino Audio and Impact Sounds, plus Interface Sounds (kenney.nl, public domain),
+and a folder with the recordings for the signature entrances (see CLIPS).
 Cards, chips and knocks are those recordings. The chime, bell, swell, boom and shimmer are made here."""
 import json, pathlib, re, subprocess, sys
 import numpy as np
@@ -15,7 +16,13 @@ CLIPS = {  # name: file, longest length in seconds, highest frequency kept (reco
     "fan": ("card-fan-1", .6, 7000), "shove": ("card-shove-2", .3, 6500),
     **{f"chip{i}": (f"chips-stack-{n}", .16, 7000) for i, n in enumerate((1, 3, 4))}, "chips": ("chips-handle-4", .32, 6500),
     "wood": ("impactWood_light_000", .1, 9000), "knock": ("impactWood_medium_002", .16, 9000), "plank": ("impactPlank_medium_001", .3, 7000),
-    "thud": ("impactSoft_heavy_000", .4, 9000), "punch": ("impactPunch_heavy_002", .35, 5000), "crack": ("impactMining_001", .5, 5000), "pop": ("drop_003", .09, 9000)}
+    "thud": ("impactSoft_heavy_000", .4, 9000), "punch": ("impactPunch_heavy_002", .35, 5000), "crack": ("impactMining_001", .5, 5000), "pop": ("drop_003", .09, 9000),
+    # The signature entrances. Copies of CC0 recordings from opengameart.org, renamed. Swords: StarNinjas. The rest: "100 CC0 SFX", "100 CC0 SFX #2", "50 CC0 Sci-Fi SFX" and "40 CC0 water / splash / slime SFX".
+    # draw sword.9, cut sword.7, clash sword_clash.9, charge teleport_02, shot shot_01, blast explosion_01, beam teleport_01, ufo loop_ambient_weird, alien weird_04, rain loop_rain, stream loop_water_02, dive splash_07, plunge splash_04,
+    # bubble bubble_01, wind air_01, gust air_02, paper0-2 paper_01 02 04, gate door_03, glass0-3 glass_02 04 05 and (from #2) glass_05, gong gong_01, radio terminal_02
+    **{k: ("sig-" + k, s, top) for k, s, top in (("draw", 1, 11000), ("cut", .55, 12000), ("clash", .6, 11000), ("charge", 1.3, 9000), ("shot", .5, 9000), ("blast", 1.3, 7000), ("beam", .4, 9000), ("ufo", 2.9, 7500), ("alien", 1.5, 9000),
+      ("rain", 3, 8000), ("stream", 3, 6500), ("dive", 1.1, 9000), ("plunge", .8, 7000), ("bubble", .45, 8000), ("wind", 2.2, 6500), ("gust", .9, 8000), ("paper0", .4, 9000), ("paper1", .5, 9000), ("paper2", .5, 9000), ("gate", .5, 7000),
+      ("glass0", .35, 11000), ("glass1", .6, 11000), ("glass2", .6, 11000), ("glass3", .5, 10000), ("gong", 1.3, 7000), ("radio", .3, 7500))}}
 
 
 def load(folder, name):

@@ -3,7 +3,7 @@
 import {h,paint,tone} from "./core.js";
 import {seatColor} from "./room.js";
 import {list} from "./market.js";
-import {sfx} from "./sound.js";
+import {sfx,clock} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 import {wave} from "./clips.js";
 import {djsOf,goalSays} from "./bonus.js";
@@ -47,8 +47,8 @@ export function countScreen(room,later,{ui,music,tapFor}){
 export function pickScreen(room,later,{ui,tapFor}){
   const s=room.state,{meta,players}=s,t=tableOf(meta,s.lots),me=room.uid,inIt=t.order.includes(me),mine=s.votes?.[me],voters=t.order.filter(u=>players[u]?.online),given=voters.filter(u=>s.votes?.[u]).length,bar=h("i");
   if(ui.picking!==meta.seed){ui.picking=meta.seed;sfx.turn()}
-  const tick=()=>{const left=meta.roundAt+M.pick-room.now(),all=voters.length>0&&voters.every(u=>room.state.votes?.[u]);bar.style.width=Math.max(0,100*left/M.pick)+"%";
-    if((left<0||all)&&!ui.closing&&(room.isHost()||left<-2500)){ui.closing=true;setTimeout(()=>room.put({"meta/phase":"crown","meta/roundAt":room.now()}).catch(()=>{}).finally(()=>setTimeout(()=>ui.closing=false,1500)),all?500:0)}};tick();later(setInterval(tick,150));
+  const tick=()=>{const left=meta.roundAt+M.pick-room.now(),all=voters.length>0&&voters.every(u=>room.state.votes?.[u]);bar.style.width=Math.max(0,100*left/M.pick)+"%";if(inIt&&!mine)clock("best",left,M.pick);
+    if((left<0||all)&&!ui.closing&&(room.isHost()||left<-2500)){ui.closing=true;setTimeout(()=>room.put({"meta/phase":"crown","meta/roundAt":room.now()}).catch(()=>{}).finally(()=>setTimeout(()=>ui.closing=false,1500)),all?500:0)}};tick();later(setInterval(tick,100));
   return page(".picking",h("div.pl-top",{},h("h1",{},"Best playlist?"),h("p.lead",{role:"status"},!inIt?`The players are deciding. ${given} of ${voters.length} have picked.`:mine?`You picked ${players[mine]?.name}. ${given} of ${voters.length} have picked.`:"Tap your favorite. The most picks wins, and points break a tie.")),h("div.time",{},bar),
     h("div.pick-sets",{},t.order.map(u=>{const own=u===me,l=finalSet(meta,t,u),name=players[u]?.name||"?";return h("button.pick-set"+(mine===u?".on":""),{"data-quiet":"",style:colorOf(s,u),disabled:!inIt||own||!!mine,"aria-pressed":String(mine===u),"aria-label":own?`${name}, your own playlist`:`Pick ${name}`,onclick:()=>{sfx.heart();room.put({[`votes/${me}`]:u}).catch(()=>{})}},
       h("b",{},name,h("small",{},own?"Yours":mine===u?"★ Your pick":"")),h("span.pick-cards",{},l.map(x=>songCard(info(meta,x),{mini:true}))))})),h("div.act",{},tapFor(room)))}

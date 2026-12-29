@@ -1,0 +1,367 @@
+# What each series feels like, where it happens and what it's about: MyAnimeList id, mood, world, heart. Claude sorted these by hand.
+# One line covers every season. The mood and world decide which pitches it fits in the draft. Then run:  python -X utf8 tools/scores.py
+16498 dread war revenge  # Attack on Titan
+1535 mindgames city power  # Death Note
+30276 unhinged city outsiders  # One-Punch Man
+38000 hype hidden family  # Demon Slayer: Kimetsu no Yaiba
+11757 adventure otherworld growingup  # Sword Art Online
+20 hype kingdom outsiders  # Naruto
+40748 hype hidden monsters  # Jujutsu Kaisen
+22319 dread city monsters  # Tokyo Ghoul
+32281 bittersweet town loss  # Your Name.
+33486 hype magicschool underdogs  # My Hero Academia Season 2
+28851 tearjerker classroom secondchance  # A Silent Voice
+19815 mindgames otherworld power  # No Game, No Life
+31240 dread otherworld secondchance  # Re:ZERO -Starting Life in Another World-
+1575 mindgames war revenge  # Code Geass: Lelouch of the Rebellion
+23273 tearjerker classroom makers  # Your Lie in April
+4224 slowburn classroom foundfamily  # Toradora!
+32182 unhinged hidden outsiders  # Mob Psycho 100
+20507 hype hidden foundfamily  # Noragami
+22199 dread kingdom revenge  # Akame ga Kill!
+269 hype hidden protector  # Bleach
+23755 hype kingdom foundfamily  # The Seven Deadly Sins
+6547 tearjerker hidden secondchance  # Angel Beats!
+37779 dread home foundfamily  # The Promised Neverland
+30831 unhinged otherworld foundfamily  # KonoSuba: God's Blessing on This Wonderful World!
+1 unhinged future outsiders  # Cowboy Bebop
+9919 hype hidden monsters  # Blue Exorcist
+22535 dread city monsters  # Parasyte: The Maxim
+199 adventure hidden growingup  # Spirited Away
+44511 unhinged city monsters  # Chainsaw Man
+37450 mindgames town outsiders  # Rascal Does Not Dream of Bunny Girl Senpai
+38691 adventure future underdogs  # Dr. Stone
+37999 mindgames elite power  # Kaguya-sama: Love is War
+50265 cozy home secrets  # Spy x Family
+18679 unhinged magicschool revenge  # Kill la Kill
+6702 hype kingdom foundfamily  # Fairy Tail
+35849 dread future monsters  # DARLING in the FRANXX
+3588 hype magicschool underdogs  # Soul Eater
+35790 adventure otherworld revenge  # The Rising of the Shield Hero
+28999 bittersweet magicschool family  # Charlotte
+29803 powertrip otherworld power  # Overlord
+28171 hype work underdogs  # Food Wars! Shokugeki no Soma
+9989 tearjerker town loss  # Anohana: The Flower We Saw That Day
+42897 romcom classroom secrets  # Horimiya
+37430 powertrip otherworld foundfamily  # That Time I Got Reincarnated as a Slime
+28121 hype kingdom underdogs  # Is It Wrong to Try to Pick Up Girls in a Dungeon?
+15809 unhinged work secrets  # The Devil is a Part-Timer!
+226 dread home monsters  # Elfen Lied
+14813 slowburn club outsiders  # My Teen Romantic Comedy SNAFU
+38671 hype city protector  # Fire Force
+11617 steamy hidden protector  # High School DxD
+52991 bittersweet kingdom loss  # Frieren: Beyond Journey's End
+2167 tearjerker town family  # Clannad
+431 adventure kingdom foundfamily  # Howl's Moving Castle
+35507 mindgames elite power  # Classroom of the Elite
+12189 mindgames club growingup  # Hyouka
+14741 romcom club secrets  # Love, Chunibyo & Other Delusions!
+20899 unhinged city family  # JoJo's Bizarre Adventure: Stardust Crusaders
+37520 dread kingdom revenge  # Dororo
+164 adventure kingdom power  # Princess Mononoke
+48736 romcom home makers  # My Dress-Up Darling
+223 adventure kingdom growingup  # Dragon Ball
+13759 bittersweet home makers  # The Pet Girl of Sakurasou
+35120 dread city monsters  # Devilman: Crybaby
+18897 romcom elite firstlove  # Nisekoi: False Love
+18153 bittersweet hidden outsiders  # Beyond the Boundary
+52299 powertrip hidden underdogs  # Solo Leveling
+22297 hype hidden power  # Fate/stay night [Unlimited Blade Works]
+14227 slowburn classroom outsiders  # My Little Monster
+523 cozy town family  # My Neighbor Totoro
+20785 powertrip magicschool family  # The Irregular at Magic High School
+30015 bittersweet city secondchance  # ReLIFE
+42310 dread future underdogs  # Cyberpunk: Edgerunners
+38826 bittersweet city protector  # Weathering with You
+17895 bittersweet city loss  # Golden Time
+36098 tearjerker classroom loss  # I Want To Eat Your Pancreas
+15583 harem hidden protector  # Date A Live
+35968 romcom work firstlove  # Wotakoi: Love is Hard for Otaku
+30240 unhinged elite secrets  # Prison School
+40839 harem city secrets  # Rent-a-Girlfriend
+38101 harem home family  # The Quintessential Quintuplets
+6045 slowburn town outsiders  # Kimi ni Todoke: From Me to You
+52034 dread city makers  # [Oshi No Ko]
+57334 unhinged hidden monsters  # Dan Da Dan
+30296 hype magicschool underdogs  # Chivalry of a Failed Knight
+27775 tearjerker work loss  # Plastic Memories
+48926 cozy classroom outsiders  # Komi Can't Communicate
+35062 bittersweet kingdom monsters  # The Ancient Magus' Bride
+21995 bittersweet classroom secondchance  # Blue Spring Ride
+1689 bittersweet town loss  # 5 Centimeters per Second
+41457 dread war outsiders  # 86 Eighty-Six
+33487 romcom elite revenge  # Masamune-kun's Revenge
+38680 tearjerker home foundfamily  # Fruits Basket 1st Season
+16782 bittersweet city outsiders  # The Garden of Words
+32729 tearjerker town secondchance  # Orange
+227 unhinged town growingup  # FLCL
+48316 unhinged magicschool secrets  # The Eminence in Shadow
+42361 romcom club firstlove  # Don't Toy with Me, Miss Nagatoro
+11887 bittersweet club foundfamily  # Kokoro Connect
+29786 unhinged elite outsiders  # SHIMONETA: A Boring World Where the Concept of Dirty Jokes Doesn't Exist
+10408 tearjerker town loss  # Into the Forest of Fireflies' Light
+2966 slowburn kingdom outsiders  # Spice and Wolf
+1195 harem otherworld protector  # The Familiar of Zero
+28677 romcom club outsiders  # Yamada-kun and the Seven Witches
+10719 harem club outsiders  # Haganai: I don't have many friends
+41389 cozy home foundfamily  # Tonikawa: Over The Moon For You
+437 dread city makers  # Perfect Blue
+2236 bittersweet city secondchance  # The Girl Who Leapt Through Time
+37982 bittersweet home makers  # Domestic Girlfriend
+32542 unhinged classroom outsiders  # Haven't You Heard? I'm Sakamoto
+52211 unhinged magicschool foundfamily  # Mashle: Magic and Muscles
+47917 unhinged club makers  # Bocchi the Rock!
+32951 hype magicschool protector  # Akashic Records of Bastard Magic Instructor
+50346 slowburn city monsters  # Call of the Night
+30307 harem home monsters  # Monster Musume: Everyday Life with Monster Girls
+37210 steamy otherworld outsiders  # How Not to Summon a Demon Lord
+34902 romcom classroom firstlove  # Tsuredure Children
+52588 hype work underdogs  # Kaiju No. 8
+32901 harem home makers  # Eromanga Sensei
+30123 slowburn kingdom protector  # Snow White with the Red Hair
+28297 romcom classroom firstlove  # My Love Story!!
+32949 bittersweet classroom secrets  # Scum's Wish
+23233 steamy hidden family  # The Testament of Sister New Devil
+2993 harem magicschool monsters  # Rosario + Vampire
+11633 unhinged hidden monsters  # Blood Lad
+23277 harem club makers  # Saekano: How to Raise a Boring Girlfriend
+8769 unhinged home secrets  # OreImo
+30544 hype magicschool power  # The Asterisk War
+34280 romcom club firstlove  # Gamers!
+14289 slowburn classroom outsiders  # Say "I Love You."
+527 adventure kingdom foundfamily  # Pokémon
+3455 harem classroom protector  # To Love Ru
+40938 bittersweet home foundfamily  # Higehiro: After Being Rejected, I Shaved and Took in a High School Runaway
+28497 mindgames kingdom protector  # Rokka: Braves of the Six Flowers
+512 cozy work growingup  # Kiki's Delivery Service
+36407 powertrip magicschool underdogs  # Wise Man's Grandchild
+2034 romcom city underdogs  # Lovely Complex
+11499 bittersweet home monsters  # Sankarea: Undying Love
+2890 cozy town family  # Ponyo
+8525 romcom classroom secrets  # The World God Only Knows
+17729 dread elite secondchance  # The Fruit of Grisaia
+47790 powertrip otherworld secondchance  # The World's Finest Assassin Gets Reincarnated in Another World as an Aristocrat
+53393 dread future monsters  # Heavenly Delusion
+45613 romcom classroom protector  # Shikimori's Not Just a Cutie
+35860 cozy town firstlove  # Teasing Master Takagi-san
+16067 bittersweet town growingup  # A Lull in the Sea
+1943 unhinged future secrets  # Paprika
+14075 mindgames hidden revenge  # Blast of Tempest
+15315 powertrip otherworld power  # Problem Children Are Coming from Another World, Aren't They?
+50709 hype work foundfamily  # Lycoris Recoil
+31404 romcom otherworld outsiders  # And you thought there is never a girl online?
+34403 steamy classroom firstlove  # My First Girlfriend is a Gal
+7593 steamy home family  # Kiss x Sis (TV)
+34822 slowburn town firstlove  # Tsukigakirei
+14749 harem club secrets  # Oreshura
+25397 hype magicschool revenge  # Absolute Duo
+39196 unhinged magicschool outsiders  # Welcome to Demon School! Iruma-kun
+53126 romcom otherworld firstlove  # My Love Story with Yamada-kun at Lv999
+5681 hype town family  # Summer Wars
+8861 steamy town loss  # Yosuga no Sora: In Solitude, Where We Are Least Alone
+40787 bittersweet city makers  # Josee, the Tiger and the Fish
+54744 romcom elite secrets  # Alya Sometimes Hides Her Feelings in Russian
+513 adventure kingdom protector  # Castle in the Sky
+41226 romcom city outsiders  # Uzaki-chan Wants to Hang Out!
+34881 unhinged classroom outsiders  # AHO-GIRL
+52305 romcom classroom firstlove  # Tomo-chan Is a Girl!
+10110 harem elite secrets  # Mayo Chiki!
+59845 slowburn elite outsiders  # The Fragrant Flower Blooms with Dignity
+59 bittersweet future monsters  # Chobits
+38483 unhinged classroom secrets  # Oresuki: Are You the Only One Who Loves Me?
+41168 bittersweet town outsiders  # A Whisker Away
+52347 adventure otherworld underdogs  # Shangri-La Frontier
+54900 hype city protector  # Wind Breaker
+38186 harem classroom underdogs  # We Never Learn: BOKUBEN
+50739 cozy home foundfamily  # The Angel Next Door Spoils Me Rotten
+41710 slowburn otherworld power  # How a Realist Hero Rebuilt the Kingdom
+15051 hype club makers  # Love Live! School Idol Project
+268 unhinged work outsiders  # Golden Boy
+52578 slowburn city growingup  # The Dangers in My Heart
+44203 powertrip otherworld revenge  # Seirei Gensouki: Spirit Chronicles
+50425 romcom home secrets  # More than a Married Couple, but Not Lovers.
+34934 bittersweet future firstlove  # Love and Lies
+33502 tearjerker war loss  # WorldEnd: What do you do at the end of the world? Are you busy? Will you save us?
+25159 unhinged club foundfamily  # When Supernatural Battles Became Commonplace
+40530 slowburn classroom underdogs  # Bottom-Tier Character Tomozaki
+185 hype town underdogs  # Initial D First Stage
+41899 harem magicschool power  # The Hidden Dungeon Only I Can Enter
+12549 steamy classroom monsters  # So, I Can't Play H!
+58059 hype magicschool underdogs  # Wistoria: Wand and Sword
+30749 steamy magicschool protector  # Undefeated Bahamut Chronicle
+550 unhinged classroom secrets  # Yu☆Gi☆Oh!
+481 hype otherworld foundfamily  # Yu-Gi-Oh!
+40908 dread hidden monsters  # Kemono Jihen
+37475 romcom elite secrets  # Boarding School Juliet
+20541 cozy home family  # Engaged to the Unidentified
+12531 bittersweet town makers  # Kids on the Slope
+8676 slowburn classroom firstlove  # Amagami SS
+11433 bittersweet town monsters  # Waiting in the Summer
+50461 unhinged magicschool power  # Trapped in a Dating Sim: The World of Otome Games is Tough for Mobs
+52830 powertrip hidden outsiders  # I Got a Cheat Skill in Another World and Became Unrivaled in The Real World, Too
+15037 dread hidden loss  # Corpse Party: Tortured Souls
+7817 steamy classroom firstlove  # Yamada's First Time: B Gata H Kei
+40060 unhinged city monsters  # BNA: Brand New Animal
+21405 cozy home foundfamily  # The Kawai Complex Guide to Manors and Hostel Behavior
+49520 romcom classroom outsiders  # Aharen-san wa Hakarenai
+38992 romcom work firstlove  # Science Fell in Love, So I Tried to Prove It
+31338 harem magicschool protector  # Hundred
+51552 slowburn home secondchance  # My Happy Marriage
+44037 cozy kingdom secondchance  # Banished From The Hero's Party, I Decided To Live A Quiet Life In The Countryside
+7711 bittersweet home outsiders  # The Secret World of Arrietty
+32262 unhinged classroom monsters  # Love Tyrant
+24455 hype war power  # Lord Marksman and Vanadis
+33926 hype otherworld underdogs  # The King's Avatar
+8630 hype magicschool protector  # Aria the Scarlet Ammo
+38397 steamy classroom firstlove  # Why the Hell are You Here, Teacher!?
+37786 slowburn club firstlove  # Bloom Into You
+40904 slowburn work secondchance  # Remake Our Life!
+41619 mindgames magicschool secrets  # Talentless Nana
+22877 harem magicschool power  # Blade Dance of the Elementalers
+36793 slowburn classroom outsiders  # Real Girl
+857 hype city underdogs  # Air Gear
+60489 tearjerker town family  # Takopi's Original Sin
+56009 dread war foundfamily  # Sentenced to Be a Hero
+53411 cozy home foundfamily  # Buddy Daddies
+55866 slowburn city firstlove  # A Sign of Affection
+15379 bittersweet club outsiders  # The Troubled Life of Miss Kotoura
+37497 bittersweet club loss  # Iroduku: The World in Colors
+50175 cozy work secondchance  # I'm Quitting Heroing
+50416 cozy city growingup  # Skip and Loafer
+53446 cozy otherworld foundfamily  # Campfire Cooking in Another World with My Absurd Skill
+57524 unhinged club loss  # Makeine: Too Many Losing Heroines!
+54714 unhinged classroom foundfamily  # The 100 Girlfriends Who Really, Really, Really, Really, Really Love You
+48415 powertrip magicschool secondchance  # The Greatest Demon Lord Is Reborn as a Typical Nobody
+48675 romcom home family  # A Couple of Cuckoos
+49613 adventure otherworld protector  # The Wrong Way to Use Healing Magic
+49470 slowburn home family  # My Stepmom's Daughter Is My Ex
+51213 steamy magicschool monsters  # Vermeil in Gold
+32828 cozy home family  # Sweetness & Lightning
+47159 mindgames kingdom power  # The Genius Prince's Guide to Raising a Nation Out of Debt
+12291 romcom classroom firstlove  # Place to Place
+39710 slowburn work loss  # Sing "Yesterday" for Me
+21327 bittersweet classroom secondchance  # One Week Friends
+36726 harem home monsters  # Yuuna and the Haunted Hot Springs
+24133 hype magicschool foundfamily  # Anti-Magic Academy: The 35th Test Platoon
+36470 slowburn club secrets  # Tada Never Falls in Love
+31952 cozy club makers  # This Art Club Has a Problem!
+28819 steamy elite firstlove  # My Wife is the Student Council President!
+31845 steamy magicschool power  # Hybrid x Heart Magias Academy Ataraxia
+390 slowburn home underdogs  # Suzuka
+33743 bittersweet classroom makers  # Fuuka
+51462 cozy otherworld foundfamily  # Farming Life in Another World
+11933 harem war power  # The Ambition of Oda Nobuna
+29758 hype city revenge  # Taboo Tattoo
+44524 steamy otherworld power  # Harem in the Labyrinth of Another World
+51297 dread kingdom revenge  # Ragna Crimson
+25099 harem elite outsiders  # Shomin Sample
+38816 bittersweet future secondchance  # Hello World
+29785 romcom classroom monsters  # Actually, I am...
+62076 slowburn work secrets  # Smoking Behind the Supermarket with You
+50932 powertrip magicschool outsiders  # The Reincarnation of the Strongest Exorcist in Another World
+50796 slowburn town outsiders  # Insomniacs After School
+49438 cozy otherworld secondchance  # Parallel World Pharmacy
+41946 steamy future protector  # World's End Harem
+48643 romcom work secrets  # Love After World Domination
+53516 powertrip kingdom growingup  # I Was Reincarnated as the 7th Prince so I Can Take My Time Perfecting My Magical Ability
+189 harem home growingup  # Love Hina
+60371 romcom classroom outsiders  # You and I Are Polar Opposites
+58125 bittersweet town makers  # Look Back
+56923 cozy otherworld family  # Chillin' in Another World with Level 2 Super Cheat Powers
+53439 hype kingdom outsiders  # Berserk of Gluttony
+18245 tearjerker club makers  # White Album 2
+52173 cozy work monsters  # The Ice Guy and His Cool Female Colleague
+12175 harem elite power  # Love, Election and Chocolate
+38594 tearjerker town loss  # Ride Your Wave
+51815 cozy classroom outsiders  # Kubo Won't Let Me Be Invisible
+1281 unhinged classroom monsters  # Ghost Stories
+54234 romcom classroom growingup  # The Girl I Like Forgot Her Glasses
+36220 bittersweet club makers  # Our love has always been 10 centimeters apart.
+56352 mindgames kingdom secondchance  # 7th Time Loop: The Villainess Enjoys a Carefree Life Married to Her Worst Enemy!
+52046 harem kingdom foundfamily  # Beast Tamer
+54968 romcom club makers  # Pseudo Harem
+52990 romcom classroom firstlove  # Our Dating Story: The Experienced You and The Inexperienced Me
+6201 harem elite power  # Princess Lover!
+53421 romcom town firstlove  # Hokkaido Gals Are Super Adorable!
+51648 slowburn kingdom monsters  # The Unwanted Undead Adventurer
+7148 steamy elite secrets  # Ladies versus Butlers!
+35484 cozy home family  # Love is Like a Cocktail
+54362 dread kingdom revenge  # The Kingdoms of Ruin
+53632 romcom classroom outsiders  # The Dreaming Boy is a Realist
+57058 unhinged kingdom underdogs  # I Parry Everything
+51711 powertrip magicschool outsiders  # The Iceblade Sorcerer Shall Rule the World
+41812 steamy home firstlove  # Mother of the Goddess' Dormitory
+2129 bittersweet town growingup  # True Tears
+53434 cozy kingdom foundfamily  # An Archdemon's Dilemma: How to Love Your Elf Bride
+13367 mindgames elite family  # NAKAIMO - My Little Sister Is Among Them!
+52481 slowburn home family  # Days with My Stepsister
+31716 dread town outsiders  # Rewrite
+39790 slowburn town firstlove  # Adachi and Shimamura
+6166 harem home monsters  # Cat Planet Cuties
+42625 unhinged war power  # The Idaten Deities Know Only Peace
+60146 powertrip otherworld family  # The Beginning After the End
+38787 cozy club makers  # Senryu Girl
+56690 powertrip otherworld monsters  # Re:Monster
+55830 unhinged city power  # Fate/strange Fake
+52446 cozy kingdom secondchance  # Chillin' in My 30s after Getting Fired from the Demon King's Army
+51705 bittersweet work family  # A Galaxy Next Door
+50582 dread magicschool revenge  # Reign of the Seven Spellblades
+56734 slowburn classroom firstlove  # I Made Friends with the Second Prettiest Girl in My Class
+61026 dread otherworld revenge  # My Status as an Assassin Obviously Exceeds the Hero's
+51403 unhinged future secrets  # Love Flops
+45653 romcom club firstlove  # When Will Ayumu Make His Move?
+50184 harem magicschool secondchance  # The Demon Sword Master of Excalibur Academy
+36516 slowburn future monsters  # Beatless
+26443 steamy city revenge  # Triage X
+52973 harem work foundfamily  # The Café Terrace and Its Goddesses
+52709 slowburn town makers  # Can a Boy-Girl Friendship Survive?
+60083 mindgames city loss  # Kowloon Generic Romance
+57891 unhinged otherworld outsiders  # Loner Life in Another World
+36817 steamy home growingup  # Miss Caretaker of Sunohara-sou
+10397 romcom classroom foundfamily  # Mashiroiro Symphony: The Color of Lovers
+61128 hype kingdom underdogs  # Jack-of-All-Trades, Party of None
+57876 powertrip war protector  # The Strongest Magician in the Demon Lord's Army Was a Human
+36699 adventure hidden loss  # The Boy and the Heron
+53263 adventure otherworld underdogs  # The Great Cleric
+53379 romcom work firstlove  # My Tiny Senpai
+147 tearjerker work secondchance  # Rumbling Hearts
+51837 cozy home secrets  # The Maid I Hired Recently Is Mysterious
+60303 dread kingdom revenge  # My Gift Lvl 9999 Unlimited Gacha: Backstabbed in a Backwater Dungeon, I'm Out for Revenge!
+7590 harem home foundfamily  # Stray Cats Overrun!
+17827 harem elite makers  # A Good Librarian Like a Good Shepherd
+34537 unhinged city growingup  # The Night Is Short, Walk on Girl
+3467 cozy elite secrets  # Haruka Nogizaka's Secret
+35338 harem club makers  # Saekano: How to Raise a Boring Girlfriend .flat - Fan Service of Love and Pure heart
+62604 cozy classroom firstlove  # Gals Can't Be Kind to Otaku!?
+16397 steamy club makers  # Photo Kano
+58131 harem home family  # The Shiunji Family Children
+62936 bittersweet city protector  # Love Unseen Beneath the Clear Night Sky
+51020 unhinged kingdom power  # Helck
+47158 romcom city secrets  # My Friend's Little Sister Has It In for Me!
+30127 cozy home family  # Danchigai
+61169 hype hidden monsters  # Black Torch
+61839 mindgames classroom power  # I Want to End This Love Game
+50652 unhinged magicschool protector  # Endo and Kobayashi Live! The Latest on Tsundere Villainess Lieselotte
+59517 slowburn town outsiders  # Chitose Is in the Ramune Bottle
+62856 adventure future power  # Sparks of Tomorrow
+61211 harem club makers  # Tune In to the Midnight Heart
+37716 cozy work monsters  # As Miss Beelzebub Likes.
+54199 dread hidden outsiders  # Mysterious Disappearances
+40351 adventure kingdom foundfamily  # Pokémon Journeys: The Series
+32323 harem classroom monsters  # Cupid's Chocolate
+59424 powertrip kingdom family  # Scooped Up by an S-Rank Adventurer!
+54233 slowburn club makers  # Whisper Me a Love Song
+58445 cozy kingdom secondchance  # Good Bye, Dragon Life
+56838 cozy home monsters  # Studio Apartment, Good Lighting, Angel Included
+36884 bittersweet war outsiders  # Dragon Pilot: Hisone and Masotan
+33241 cozy home family  # Honobono Log
+56735 harem home secrets  # Oh Boy, Was I Wrong About Her
+62876 romcom elite secrets  # Rich Girl Caretaker: I'm Secretly the Caregiver of the Most Popular Girl in This Rich Kid School
+61425 romcom classroom family  # The Klutzy Class Monitor and the Girl with the Short Skirt
+60254 cozy classroom outsiders  # Yano-kun's Ordinary Days
+62825 unhinged otherworld underdogs  # The Strongest Job Is Apparently Not a Hero or a Sage, but an Appraiser (Provisional)!
+60057 powertrip city underdogs  # Super Cube
+61359 romcom classroom firstlove  # You Can't Be In a Rom-Com with Your Childhood Friends!
+61142 steamy club underdogs  # Hands Off: Sawaranaide Kotesashi-kun
+42519 harem classroom underdogs  # We Never Learn: BOKUBEN - The Church Bells Bless [X]
+38020 slowburn future monsters  # Beatless Final Stage

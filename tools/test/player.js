@@ -7,33 +7,48 @@ const T=window.T={W,B,$,$$,log:JSON.parse(sessionStorage.t_log||"[]"),get mode()
   async until(f,ms=60000){for(let t=0;t<ms;t+=100){const v=typeof f==="string"?B(f):f();if(v)return v;await W(100)}throw Error("waited too long for "+f)},
   async tap(t){(await T.until(t)).click();await W(300)},
   // Which screen is showing, for screenshots and for noticing a stuck page
-  phase(){const h=$("#app h1,#app h2")?.innerText||"";return /(tonight|today)'s house rule/i.test($("#app").innerText)?"rule":$(".nova")?"takeover":$(".ent")?"mix-enter-"+$(".ent").className.match(/ (?:e|scn)-(\w+)/)[1]:$(".pb.is-sold")?"mix-sold":$(".pb")?"mix-bid":$(".crown")?"mix-crown":$(".picking")?"mix-pick":$(".face.addup")?"mix-sum":$(".face.intro")?"mix-title":$(".face.finish")?"mix-best":$(".face")?"mix-count":$(".showdown")?"showdown":$(".placing .tile")?"slots":$(".placing")?"gamble":$(".bidding")?"bid":$(".pickable")?"pick":$(".unveil")?"mystery":$(".genre")?"genre":$(".mk")?"solo":$(".block-lot")?"place":$(".sec")?"seconds":$(".story")?"story-"+$(".story").dataset.kind:$(".q-bonus")?"bonus":$(".opts")?($(".ask.turned")?"song-answer":"song"):$(".lots")?($(".turn")?"watch":"reveal"):/wins|tie|got them|so close|takes it|first (score|place)|today$|new record|best yet|good try|all done/i.test(h)?"results":/would you watch/i.test(h)?"vote":h.toLowerCase().replace(/[^a-z]+/g,"-").slice(0,24)||"other"},
-  state(){if($('.pb:not(.is-sold) #mix-cover .sc-spec')||$('.ent .sc-spec'))once('the quality shows before the sale');return T.phase()+"|"+$("#app").innerText.replace(/\d+s\b/g,"").length+"|"+($(".route .now,.track .now")?.innerText||"")+"|"+($(".purses")?.innerText||"")+"|"+T.log.length}};
+  phase(){const h=$("#app h1,#app h2")?.innerText||"";return $(".fx.sig,.fx.big10")?"takeover":$(".ent")?"mix-enter-"+$(".ent").className.match(/ (?:e|scn)-(\w+)/)[1]:$(".pb.is-sold")?"mix-sold":$(".pb")?"mix-bid":$(".crown")?"mix-crown":$(".picking")?"mix-pick":$(".face.addup")?"mix-sum":$(".face.intro")?"mix-title":$(".face.finish")?"mix-best":$(".face")?"mix-count":$(".showdown")?"showdown":$(".pitches button")?"pitch":$(".pitches")?"pitched":$(".event")?"event":$(".placing .casting")?"cast":$(".placing .lineup")?"slots":$(".placing")?"gamble":$(".bidding")?"bid":$(".rivals")?"heist":$(".pickable")?"pick":$(".takes")?"taken":$(".unveil")?"mystery":$(".mk")?"solo":$(".sec")?"seconds":$(".story")?"story-"+$(".story").dataset.kind:$(".q-bonus")?"bonus":$(".opts")?($(".ask.turned")?"song-answer":"song"):$(".lots")?"reveal":/wins|tie|got them|so close|takes it|first (score|place)|today$|new record|best yet|good try|all done/i.test(h)?"results":/would you watch/i.test(h)?"vote":h.toLowerCase().replace(/[^a-z]+/g,"-").slice(0,24)||"other"},
+  state(){if($('.pb:not(.is-sold) #mix-cover .sc-spec')||$('.ent .sc-spec'))once('the quality shows before the sale');return T.phase()+"|"+$("#app").innerText.replace(/\d+s\b/g,"").length+"|"+($(".g-round,.track .now")?.innerText||"")+"|"+($(".chips")?.innerText||"")+"|"+T.log.length}};
 
 setInterval(()=>{const a=$("#app"),h=T.phase();if(!a)return;
   if(Math.max(innerWidth,document.documentElement.scrollWidth)>testWidth+1&&!$(".fx")&&!document.body.classList.contains("quake"))once("too wide: "+h);
+  // Nothing may give away a hidden number or a badge before it's time, and nobody sees prices when they play together
+  if($(".lots")&&$$(".chip-p").length>1&&$(".lots .tag"))once("a price shows on the table");if($(".lots")&&/out of 10/.test($(".lots").innerText))once("a hidden score shows on the table");
+  // Before the sale only the best show is face up, and a stamp never shows before a show is placed
+  const alone=$$(".chip-p").length<2;if($(".at-bid,.at-reveal")&&!alone&&$$(".dg .lots .flip:not(.shut) .lot:not(.down)").length>1)once("a face-down show is face up during the bidding");
+  if($(".dg .fit,.placing .fit")&&!$(".takes"))once("a stamp shows too early: "+h);
+  if($(".fit")&&$(".dg")&&/fits/i.test($(".chips")?.innerText||""))once("a stamp shows on the players");
   if(/\bundefined\b|\bNaN\b|\[object/.test(a.innerText))once("broken text: "+h+" ("+a.innerText.match(/.{0,40}(\bundefined\b|\bNaN\b|\[object).{0,30}/)[0]+")");
   for(const b of $$("#app .play,.q-hero"))if(b.getBoundingClientRect().width<Math.min(testWidth,700)*.85)once("squashed: "+b.className+" on "+h);
   // The page hides anything that sticks out, so measure the pieces themselves once they have stopped moving
   if($(".fx")||document.body.classList.contains("quake")||a.classList.contains("enter"))return;
-  for(const b of $$("#app button,#app h1,#app h2,.bidding,.purses,.lots,.board,.duo-pic")){if(b.closest(".cast,.route,.recap,.scene,.shut,.pre,[data-in],.dealt,.in,.q-in,.in-up,.in-big,.in-side")||b.getAnimations().length)continue;
+  // A round fits the window: nothing scrolls, and the middle never covers the players or the buttons
+  const mid=$(".g-mid>*");if(mid&&!$(".placing")&&!mid.getAnimations({subtree:true}).some(x=>x.playState==="running"&&x.effect.getTiming().iterations!==Infinity)){const p=$(".g-mid").getBoundingClientRect(),d=document.documentElement;
+    if(d.scrollHeight>innerHeight+1||$(".dg").scrollHeight>$(".dg").clientHeight+1)once("a round scrolls: "+h);for(const e of mid.querySelectorAll(".lot,.pitch,.rival,h1")){const r=e.getBoundingClientRect();if(r.height&&(r.top<p.top-16||r.bottom>p.bottom+16)){once(`${e.className||e.tagName} doesn't fit on ${h}: ${Math.round(r.top-p.top)}, ${Math.round(p.bottom-r.bottom)}`);break}}}
+  const pl=$(".placing");if(pl&&pl.scrollHeight>pl.clientHeight+1)once("choosing a slot scrolls");
+  for(const b of $$("#app button,#app h1,#app h2,.bidding,.chips,.lots,.lineup,.board,.duo-pic")){if(b.closest(".recap,.scene,.shut,.pre,[data-in],.dealt,.in,.q-in,.in-up,.in-big,.in-side")||b.getAnimations().length)continue;
     const r=b.getBoundingClientRect();if(r.width&&(r.left<-2||r.right>testWidth+2))once("sticks out: "+(b.id||b.className||b.tagName)+" on "+h)}},400);
 
-const caps=[9,14,3,20,7,11,18,5],round=()=>Number($$(".purses>*")[0]?.innerText.match(/(\d) of 8/)?.[1]??$$(".route .done,.route s").length);let key="",cap=0,rnd=0;
+const caps=[9,14,3,20,7,11,18,5];let key="",cap=0,rnd=0;
 async function step(){const mode=T.mode;if(mode==="off"||mode==="sleep")return;const fixed=mode==="script";
-  if($(".genre:not(:disabled)")&&!$(".genre[aria-pressed=true]")){const a=$$(".genre");a[fixed?0:R(a.length)].click();T.note("genre");return W(800)}
-  // The full-screen choice: any open slot, sometimes changing its mind first. Every slot has to be on screen and clickable where it is.
-  if($(".placing")){const tiles=$$("button.tile"),back=$("#back");if($(".leaving"))return;
+  const pi=$$("button.pitch:not(:disabled)");if(pi.length){pi[fixed?0:R(pi.length)].click();T.note("pitch");return W(800)}
+  if($(".peek")){$(".peek #back").click();return W(300)}if(!fixed&&!$(".placing")&&$(".chip-p")&&Math.random()<.03){$$(".chip-p").at(-1).click();T.note("peek");return W(500)}
+  // The full-screen choice: any slot you can use, sometimes changing its mind first. Every one has to be on screen and clickable where it is.
+  if($(".placing")){const back=$("#back"),free=()=>$$(".placing .ls.can");if($(".leaving"))return;
     if(back&&!fixed&&Math.random()<.12){back.click();T.note("back");return W(500)}
-    if(tiles.length){await W(700);for(const x of $$("button.tile")){x.scrollIntoView({block:"center"});const r=x.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(hit&&$(".placing")&&!x.contains(hit)&&x.isConnected&&!$("#take")?.contains(hit))once("can't click the slot "+x.id+", covered by "+(hit.id||hit.className||hit.tagName))}
-      const now=$$("button.tile");if(!now.length)return;(fixed?now.find(x=>x.querySelector(".here"))||now[0]:now[R(now.length)]).click();await W(120)}
-    const go=$("#take");if(!go||go.disabled)return;const pay=go.innerText.match(/ for \$(\d+)$/)?.[1],on=$("#place-card .tag")?.innerText;if(pay){if(on!=="Pay $"+pay)once(`price on the card is ${on}, on the button $${pay}`);sessionStorage.t_paid=JSON.stringify([...JSON.parse(sessionStorage.t_paid||"[]"),[+sessionStorage.t_pick,+pay]])}
+    if($(".placing .lineup")){await W(700);for(const x of free()){x.scrollIntoView({block:"center"});const r=x.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(hit&&$(".placing")&&!x.contains(hit)&&x.isConnected&&!$("#take")?.contains(hit))once("can't click the slot "+x.id+", covered by "+(hit.id||hit.className||hit.tagName))}
+      const now=free();if(!now.length)return;now[fixed?0:R(now.length)].click();await W(120)}
+    // Casting: every face is a main character with a name that fits, and one or two of them get the part
+    if($(".casting")){await W(400);const l=$$(".placing .star");if(!l.length)return;if(l.some(x=>{const n=x.querySelector("b");return n.scrollWidth>n.clientWidth+1}))once("a character's name is cut off: "+l.map(x=>x.innerText).join(", "));
+      if($("#take").disabled||!$(".star[aria-pressed=true]")){l[fixed?0:R(l.length)].click();await W(120);if(!fixed&&Math.random()<.5){$$(".star[aria-pressed=false]")[0]?.click();await W(120)}T.note("cast")}}
+    const go=$("#take");if(!go||go.disabled)return;const pay=go.innerText.match(/ (?:for|pay) \$(\d+)$/)?.[1],on=$("#place-card .tag")?.innerText;if(pay){if(on&&on.replace("Pay ","")!=="$"+pay)once(`price on the card is ${on}, on the button $${pay}`);sessionStorage.t_paid=JSON.stringify([...JSON.parse(sessionStorage.t_paid||"[]"),[+sessionStorage.t_pick,+pay]])}
     go.click();go.click();T.note(pay?"pick":"place");return W(800)}
   const p=$$(".pickable");if(p.length){const last=p.find(x=>x.getAttribute("aria-label").startsWith("The mystery show")),x=mode==="mystery"&&last||p[fixed?0:R(p.length)];sessionStorage.t_pick=x.dataset.pick;x.click();return W(250)}
-  const b=$("#bid0"),out=$("#pass");if(b&&(!b.disabled||!out.disabled)){const k=$(".route .now")?.innerText;if(k!==key){key=k;rnd=T.log.filter(x=>x==="pick").length;cap=mode==="rich"?60:mode==="low"?0:fixed?(caps[rnd%8]+(sessionStorage["club-uid"]==="a"?0:rnd%2?4:-2)):Math.random()<.15?0:R(27)}
+  const b=$("#bid0"),out=$("#pass");if(b&&(!b.disabled||!out.disabled)){const k=$(".g-round")?.innerText;if(k!==key){key=k;rnd=T.log.filter(x=>x==="pick").length;cap=mode==="rich"?60:mode==="low"?0:fixed?(caps[rnd%8]+(sessionStorage["club-uid"]==="a"?0:rnd%2?4:-2)):Math.random()<.15?0:R(27)}
     const now=+$(".now-bid").innerText.slice(1),open=!$(".now-bid.hit");
     if(fixed&&open&&(rnd%2?"b":"a")!==sessionStorage["club-uid"])return;
     if(now<cap&&!b.disabled){const five=$("#bid1");(!fixed&&five&&!five.disabled&&cap-now>6&&Math.random()<.5?five:b).click();T.note("bid")}else{out.click();T.note("out")}return W(300)}
+  const nx=$("#reveal:not(:disabled)");if(nx){nx.click();T.note("reveal");return W(300)}
   const mk=$$(".mk:not(:disabled):not(.out)");if(mk.length){(mk.find(x=>x.matches(".galaxy"))||mk[R(mk.length)]).click();await W(150);const g=$("#app .buy:not(:disabled)")||$("#app .go:not(:disabled)");g?.click();T.note("buy");return W(500)}
   const ps=$$(".pick-set:not(:disabled)");if(ps.length){ps[R(ps.length)].click();T.note("vote");return W(400)}
   const mb=$$(".mix-bid:not(:disabled)");if(mb.length&&mode!=="low"){const now=+($(".pb-price strong")?.innerText||"$0").slice(1);if(now>R(26)||Math.random()<.2){$(".mix-out").click();T.note("out")}else{mb[Math.random()<.04?mb.length-1:R(Math.min(3,mb.length))].click();T.note("bid")}return W(350)}

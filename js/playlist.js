@@ -2,7 +2,7 @@
 import {DB,block,h,paint,tone} from "./core.js";
 import {seatColor} from "./room.js";
 import {list} from "./market.js";
-import {sfx} from "./sound.js";
+import {sfx,clock} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 import {dip,hush,join,link,loop,relock,unlock,wave} from "./clips.js";
 import {GAPS,LABELS,SCORES,TIERS,songOf} from "./quiz.js";
@@ -67,7 +67,7 @@ function playScreen(room,later){
     const say=!open()?"Get ready":!inIt?"You're watching this one":mine?`You're winning at $${lot.c}`:full?`Your playlist is full, ${most(meta)} songs`:out?(top?`You're out. ${who} leads.`:"You're out of this one"):cash<=lot.c?`${who} leads, and you only have $${cash}`:n?`${who} leads. Bid $${lot.c+1} or more?`:"What's it worth to you?";
     const over=()=>{const x=room.now(),left=rivals(meta,lot,t,here);return x>=lot.ends||(!left.length&&(n?x>=lot.bids.at(-1).at+M.settle:x>=meta.roundAt+M.settle))};
     let sent=false;const tick=()=>{const x=room.now(),before=meta.roundAt-x,left=Math.max(0,lot.ends-x),len=n?P.next:P.first;bar.style.width=before>0?"100%":100*left/len+"%";
-      const c=Math.ceil(left/1000);bar.parentNode?.classList.toggle("last",before<=0&&c<4);if(before<=0&&left>0&&c<4&&ui.beep!==r+"-"+n+c){ui.beep=r+"-"+n+c;if(!mine)sfx.nudge(1)}
+      const c=Math.ceil(left/1000);bar.parentNode?.classList.toggle("last",before<=0&&c<4);if(before<=0&&!mine&&!out&&inIt)clock(r+"-"+n,left,len,.7);
       if(before<=0&&!sent&&over()&&(host||x>lot.ends+2000)){sent=true;send({[`lots/${r}/sold`]:{n:String(n),at:room.stamp()}},[`lots/${r}/sold`]).then(()=>setTimeout(()=>sent=false,1500))}};
     const act=h("div.pb-act"+(mine?".winning":""),{},h("p.pb-say",{role:"status"},say),h("div.time",{},bar),inIt?h("div.pb-bids",{style:`--k:${buttons.length+1}`},buttons,pass):null);tick();later(setInterval(tick,80));
     return shell(open()?"":".pre-bid",meta.roundAt-now,songCard(q,{tag:tagFor(q),big:true,id:"mix-cover",late:meta.roundAt-now}),[isBig(q)&&h("p.pb-claim",{},claim(q)),price(lot.c,top,"No bids yet"),act,tapFor(room)],

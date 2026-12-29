@@ -78,6 +78,28 @@ async function sound(q,secs,exact){
   const from=bufs.map(b=>{const s=c.createBufferSource(),off=exact?loudAt(b):0;s.buffer=q.q==="back"?flip(b,secs,c,off):b;s.loop=true;s.playbackRate.value=q.q==="speed"?q.v:1;s.connect(into);s.start(t,q.q==="back"?0:off);s.stop(end+.05);return s});
   g.setValueAtTime(0,t);g.linearRampToValueAtTime(top,t+(exact?.008:.03));g.setValueAtTime(top,end-(exact?.012:.1));g.linearRampToValueAtTime(0,end);if(ears)bus.connect(ears);bus.connect(m.music);odd={bus,from,end,kind:q.q||"snip",start:t};loud=false}
 const twisting=()=>!!odd&&mixer().ctx.currentTime<odd.end;
+// ---- the songs under the signature entrances. at: the second in the clip that should hit when the card lands. Loaded a round ahead, and only the part that's heard is kept, up to the end of the clip.
+export const LEAD=2.7,TAIL=2.7; // the song builds up for as long as the card takes to land, and stays loud until the opening is over
+const LONGEST=19,LOW=.5,FADE=4; // then it plays on quietly and fades out slowly. A clip that ends sooner skips the quiet part
+const own=id=>id==="silent-voice.mp3"; // it has its own buildup, so it plays as it is
+const intros=new Map();let intro_=null;
+export function prepare(id,at,tail=TAIL){const old=intros.get(id);if(old){intros.delete(id);intros.set(id,old);return old.p}const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,x={got:null};
+  x.p=(id.endsWith(".mp3")?Promise.resolve(new URL("../audio/"+id,import.meta.url)):link(id)).then(u=>fetch(u)).then(r=>r.ok?r.arrayBuffer():Promise.reject(Error("clip"))).then(b=>new Promise((ok,no)=>new O(2,1,32000).decodeAudioData(b,ok,no))).then(b=>{
+    // Find the exact start of the beat near "at": browsers unpack a clip a few hundredths of a second apart
+    const R=b.sampleRate,a=b.getChannelData(0),power=(t,s)=>{let y=0,n=0;for(let i=Math.floor(t*R),e=i+s*R;i<e;i+=3,n++)y+=(a[i]||0)**2;return y/n};let best=0,hit=at;
+    for(let d=-.09;d<=.09;d+=.004){const y=power(at+d,.03)/(power(at+d-.03,.03)+1e-5);if(y>best){best=y;hit=at+d}}
+    const from=Math.max(0,Math.floor((hit-LEAD)*R)),n=Math.min(b.length-from,Math.floor((LEAD+LONGEST)*R)),cut=new O(b.numberOfChannels,1,R).createBuffer(b.numberOfChannels,n,R);
+    for(let c=0;c<b.numberOfChannels;c++)cut.getChannelData(c).set(b.getChannelData(c).subarray(from,from+n));let top=.01;for(let c=0;c<cut.numberOfChannels;c++)for(const y of cut.getChannelData(c).subarray(0,Math.floor((LEAD+tail)*R)))if(y>top)top=y;return x.got={cut,lead:hit-from/R,own:own(id),v:Math.min(3,.25/Math.sqrt(power(hit,2)+1e-6),(own(id)?.95:tail<TAIL?.75:.6)/top)}});
+  intros.set(id,x);x.p.catch(()=>intros.delete(id));while(intros.size>9)intros.delete(intros.keys().next().value);return x.p}
+// Muffled and quiet at first, opening up, a split second of nothing, and then all of it as the card lands. Gives how many seconds it plays after landing, or 0 if the song isn't ready. lead, tail: seconds before and after the landing. desk: another context, for tests.
+export function intro(id,{lead=LEAD,tail=TAIL,desk}={}){
+  const x=intros.get(id)?.got,m=desk||mixer();if(!x||!m||(!desk&&(m.ctx.state!=="running"||!volume("music"))))return 0;stopIntro(.5);
+  const c=m.ctx,t=c.currentTime+.01,hit=t+lead,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),v=x.v,to=(y,at)=>g.gain.linearRampToValueAtTime(y,at);s.buffer=x.cut;f.type="lowpass";f.Q.value=.9;
+  f.frequency.setValueAtTime(x.own?20000:320,t);if(!x.own){f.frequency.exponentialRampToValueAtTime(1500,hit-.16);f.frequency.setValueAtTime(20000,hit-.03)}
+  g.gain.setValueAtTime(0,t);if(x.own)to(v,t+.1);else{to(.6*v,t+lead*.19);to(.8*v,hit-.2);to(0,hit-.13);g.gain.setValueAtTime(0,hit-.02);to(v,hit-.005)}const rest=x.cut.duration-x.lead,fade=Math.min(FADE,rest*.55),low=rest<tail+FADE?v:v*LOW,out=hit+rest-fade,down=Math.min(hit+tail+1.5,out);g.gain.setValueAtTime(v,Math.min(hit+tail,out-.5));to(low,down);g.gain.setValueAtTime(low,Math.max(down,out));to(0,hit+rest-.05);
+  s.connect(f).connect(g).connect(m.music);s.start(t,Math.max(0,x.lead-lead));if(!desk)intro_={g,s,c};return rest}
+export function stopIntro(secs=.15){if(!intro_)return;const{g,s,c}=intro_,t=c.currentTime;intro_=null;try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+secs);s.stop(t+secs+.05)}catch{}}
+addEventListener("hashchange",()=>stopIntro(.6));
 // Joins a repeating clip where everyone else is, "at" seconds in.
 export const join=(id,at)=>run(id,{at,over:true,v:.75,shared:true});
 export const loop=(id,o={})=>run(id,{over:true,...o});

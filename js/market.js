@@ -17,6 +17,8 @@ export const slotScore=(id,slot)=>DB.scores.shows[id]?.[DB.scores.slots.indexOf(
 // This person's rating of a show: null if they never listed it, 0 if they didn't rate it.
 export function ratingOf(user,id){const f=DB.anime[id]?.f,done=poolFor(user).find(r=>r.a.f===f);if(done?.score)return done.score;
   const rows=(person(user)?.rows||[]).filter(r=>r.a.f===f&&!r.a.x);return rows.length?Math.max(...rows.map(r=>r.score||0)):null}
+// For a show this person hasn't rated: what they'd probably give it, which is its average over the eight normal slots. Never more than an 8 or less than a 4, so their real favorites stay worth more.
+export const guessOf=id=>{const v=DB.scores.shows[id]?.slice(0,8);return v?Math.min(8,Math.max(4,Math.round(v.reduce((a,b)=>a+b,0)/8))):0};
 // What each rating adds: nothing in the middle, a lot at the edges.
 export const POWER=[0,-4,-2.5,-1,-.25,0,.25,.5,1.25,2.5,4];
 // Prices follow overall reputation: where the show's AniList score ranks among everyone's shows.

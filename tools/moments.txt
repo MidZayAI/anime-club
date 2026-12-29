@@ -1,0 +1,551 @@
+# How good each show is at its type's special moment, 1 to 9 (a = 10). Only the ones it's known for: anything missing counts as 3. Later seasons not listed use the first one's. Hand-made by Claude.
+# r chemistry  c funniest moments  w strangest moment  b fights  k the dread  d the tearjerker  v the vibe
+# To correct one, edit it here and run:  python -X utf8 tools/scores.py
+1 b9 d9 w7  # Cowboy Bebop
+5 b9  # Cowboy Bebop: The Movie
+20 b8 d8  # Naruto
+59 r5 c5 d6  # Chobits
+147 r5 d8  # Rumbling Hearts
+164 b7 d7 k6  # Princess Mononoke
+185 b9  # Initial D First Stage
+189 r5 c6  # Love Hina
+199 v8 w8 d7  # Spirited Away
+223 b8 c8  # Dragon Ball
+225 b5 c4  # Dragon Ball GT
+226 k8 d6 b6  # Elfen Lied
+227 wa c7  # FLCL
+268 c8 w8  # Golden Boy
+269 b8  # Bleach
+390 r5  # Suzuka
+431 r8 v7  # Howl's Moving Castle
+437 k9 w8  # Perfect Blue
+481 b5  # Yu-Gi-Oh!
+512 v9 d6  # Kiki's Delivery Service
+513 b7 v7  # Castle in the Sky
+523 va  # My Neighbor Totoro
+527 b6 c6 v6  # Pokémon
+528 b7 d7  # Pokémon: The First Movie - Mewtwo Strikes Back
+550 b7 w7  # Yu☆Gi☆Oh!
+813 b9  # Dragon Ball Z
+857 b6 c5  # Air Gear
+898 b7  # Dragon Ball Z: Cooler's Revenge
+1122 b6 v4  # Pokémon: Destiny Deoxys
+1195 r5 c5  # The Familiar of Zero
+1281 c7 k5 w6  # Ghost Stories
+1535 k9  # Death Note
+1565 b5 v6  # Pokémon: Diamond and Pearl
+1575 b8 k6  # Code Geass: Lelouch of the Rebellion
+1689 r6 d8  # 5 Centimeters per Second
+1735 b9 d8  # Naruto Shippuden
+1943 wa k6  # Paprika
+2034 r8 c9  # Lovely Complex
+2129 r6 d6  # True Tears
+2167 d8 r7 c7  # Clannad
+2201 b5  # Pokémon Ranger and the Temple of the Sea
+2236 r7 d7  # The Girl Who Leapt Through Time
+2847 b6  # Pokémon: The Rise Of Darkrai
+2890 v8  # Ponyo
+2904 b8 da  # Code Geass: Lelouch of the Rebellion R2
+2966 r9 v7  # Spice and Wolf
+2993 c5 r4  # Rosario + Vampire
+3455 c6 r4  # To Love Ru
+3467 r5 c5 v4  # Haruka Nogizaka's Secret
+3588 b7 c6 w7  # Soul Eater
+4059 r7 d7  # Clannad: Another World, Tomoyo Chapter
+4181 da r9 v6  # Clannad: After Story
+4224 r9 c8 d8  # Toradora!
+5341 r9  # Spice and Wolf II
+5681 b6 v7 d6  # Summer Wars
+6023 r5 c5  # Haruka Nogizaka's Secret Purezza
+6033 b9  # Dragon Ball Z Kai
+6045 r8 v7 d6  # Kimi ni Todoke: From Me to You
+6166 c5  # Cat Planet Cuties
+6201 r4 d3 c4  # Princess Lover!
+6351 r6 d6  # Clannad: After Story - Another World, Kyou Chapter
+6547 d9 c7  # Angel Beats!
+6702 b7 c6  # Fairy Tail
+7148 c4 r3  # Ladies versus Butlers!
+7590 c4 v4  # Stray Cats Overrun!
+7593 r3 c5  # Kiss x Sis (TV)
+7711 v8 d6  # The Secret World of Arrietty
+7817 c7 r6  # Yamada's First Time: B Gata H Kei
+8525 r6 c7  # The World God Only Knows
+8630 b4  # Aria the Scarlet Ammo
+8676 r6  # Amagami SS
+8769 c6 r4 w5  # OreImo
+8861 r4 d5 k3  # Yosuga no Sora: In Solitude, Where We Are Least Alone
+9107 b5  # Pokémon: Black & White
+9181 c6 r4  # Motto To LOVE Ru
+9656 r8 v7 d6  # Kimi ni Todoke: From Me to You Season 2
+9919 b7  # Blue Exorcist
+9989 da  # Anohana: The Flower We Saw That Day
+10110 c5 r4  # Mayo Chiki!
+10397 r5  # Mashiroiro Symphony: The Color of Lovers
+10408 d9 v7 r7  # Into the Forest of Fireflies' Light
+10719 c7  # Haganai: I don't have many friends
+11235 r6  # Amagami SS+ plus
+11319 r5  # The Familiar of Zero F
+11433 r7 v7 d6  # Waiting in the Summer
+11499 r5 k5 d5  # Sankarea: Undying Love
+11617 b5 c5  # High School DxD
+11633 c7 b6 w6  # Blood Lad
+11757 b6 r5  # Sword Art Online
+11887 d7 r7  # Kokoro Connect
+11933 b4 c4  # The Ambition of Oda Nobuna
+12175 r3 c5  # Love, Election and Chocolate
+12189 v8 r7  # Hyouka
+12291 c6 v8 r6  # Place to Place
+12531 d8 r7  # Kids on the Slope
+12549 c3  # So, I Can't Play H!
+13367 c3 r2  # NAKAIMO - My Little Sister Is Among Them!
+13659 c5 r3  # OreImo 2
+13663 c5 r4  # To LOVE Ru Darkness
+13759 r7 c7 d7  # The Pet Girl of Sakurasou
+14075 b7 d7  # Blast of Tempest
+14227 r6 c6  # My Little Monster
+14289 r6  # Say "I Love You."
+14741 r7 c8 w5 d6  # Love, Chunibyo & Other Delusions!
+14749 c5 r5  # Oreshura
+14813 r7 c8 d7  # My Teen Romantic Comedy SNAFU
+14837 b8 c7  # Dragon Ball Z: Battle of Gods
+15037 k8  # Corpse Party: Tortured Souls
+15039 d9  # Anohana: The Flower We Saw That Day The Movie
+15051 c6 b5  # Love Live! School Idol Project
+15117 r5 c5  # The World God Only Knows: Tenri Arc
+15315 b6 c7  # Problem Children Are Coming from Another World, Aren't They?
+15379 c5 r6 d5  # The Troubled Life of Miss Kotoura
+15451 b5 c5  # High School DxD New
+15583 r5 b5 c6  # Date A Live
+15809 c9 v5 w5  # The Devil is a Part-Timer!
+16067 r7 d8  # A Lull in the Sea
+16397 r4  # Photo Kano
+16498 b9 k9 d8  # Attack on Titan
+16706 r7 c7 d6  # The World God Only Knows: Goddesses
+16782 r6 d8 v7  # The Garden of Words
+17729 k7 d7 c6  # The Fruit of Grisaia
+17827 r4 v4 c5  # A Good Librarian Like a Good Shepherd
+17895 r7 d7 c6  # Golden Time
+18153 b7 r7 d6  # Beyond the Boundary
+18245 r8 da  # White Album 2
+18671 r6 c7  # Love, Chunibyo & Other Delusions!: Heart Throb
+18679 b9 w8 c8  # Kill la Kill
+18897 r5 c7  # Nisekoi: False Love
+19815 c8 w6  # No Game, No Life
+20159 b7 v5  # Pokémon: Origins
+20507 b7 c7 d7  # Noragami
+20541 r5 v6 c5  # Engaged to the Unidentified
+20785 b6  # The Irregular at Magic High School
+20899 b9 w9 c7  # JoJo's Bizarre Adventure: Stardust Crusaders
+21327 r6 d6 v6  # One Week Friends
+21405 r7 c8 v7  # The Kawai Complex Guide to Manors and Hostel Behavior
+21995 r7 d7  # Blue Spring Ride
+22043 b7  # Fairy Tail Series 2
+22199 b7 k7 d6  # Akame ga Kill!
+22297 b9  # Fate/stay night [Unlimited Blade Works]
+22319 k8 b7 d6  # Tokyo Ghoul
+22535 k9 b8 d7  # Parasyte: The Maxim
+22877 b3 c3  # Blade Dance of the Elementalers
+23233 b4 c3  # The Testament of Sister New Devil
+23273 da r7  # Your Lie in April
+23277 r5 c7 w5  # Saekano: How to Raise a Boring Girlfriend
+23447 r5 v6  # Waiting in the Summer: In Our Last Summer of High School, We Await That Summer
+23755 b7 c6  # The Seven Deadly Sins
+23847 r7 d8  # My Teen Romantic Comedy SNAFU TOO!
+24133 b3  # Anti-Magic Academy: The 35th Test Platoon
+24455 b5  # Lord Marksman and Vanadis
+24703 b4 c5  # High School DxD BorN
+24913 r7 v7  # The Kawai Complex Guide to Manors and Hostel Behavior OVA: First Time
+25099 c5  # Shomin Sample
+25159 c5 b3 w5  # When Supernatural Battles Became Commonplace
+25389 b6  # Dragon Ball Z: Resurrection 'F'
+25397 b3  # Absolute Duo
+25537 b9 k8  # Fate/stay night: Heaven's Feel - I. Presage Flower
+25777 b9 k9  # Attack on Titan Season 2
+26055 b9 w9  # JoJo's Bizarre Adventure: Stardust Crusaders - Battle in Egypt
+26443 b3 k3  # Triage X
+27775 r8 d8  # Plastic Memories
+27787 r5 c7  # Nisekoi: False Love Season 2
+27899 k7 b6  # Tokyo Ghoul √A
+28121 b7  # Is It Wrong to Try to Pick Up Girls in a Dungeon?
+28171 c7 b8  # Food Wars! Shokugeki no Soma
+28297 r9 c9  # My Love Story!!
+28497 b6  # Rokka: Braves of the Six Flowers
+28677 r6 c7  # Yamada-kun and the Seven Witches
+28701 ba  # Fate/stay night [Unlimited Blade Works] Season 2
+28819 r3 c3  # My Wife is the Student Council President!
+28851 da r7  # A Silent Voice
+28979 c5 r4  # To LOVE Ru Darkness 2
+28999 d7 c6  # Charlotte
+29093 k6 d5  # The Labyrinth of Grisaia: The Cocoon of Caprice 0
+29095 k6 r6 d6  # The Eden of Grisaia
+29758 b4  # Taboo Tattoo
+29785 c6 r5  # Actually, I am...
+29786 c8 w8  # SHIMONETA: A Boring World Where the Concept of Dirty Jokes Doesn't Exist
+29803 b6 k6 c6  # Overlord
+30015 r7 d7 v7  # ReLIFE
+30123 r8 v8  # Snow White with the Red Hair
+30127 c5 v5  # Danchigai
+30240 c9 w8  # Prison School
+30276 ba c9 w7  # One-Punch Man
+30296 b8 r7  # Chivalry of a Failed Knight
+30307 c6 w5  # Monster Musume: Everyday Life with Monster Girls
+30363 b4  # The Testament of Sister New Devil: Burst
+30503 b8 d7  # Noragami Aragoto
+30544 b5  # The Asterisk War
+30694 b7 c6  # Dragon Ball Super
+30727 r7 c7  # Saekano: How to Raise a Boring Girlfriend .flat
+30749 b4  # Undefeated Bahamut Chronicle
+30831 ca w8  # KonoSuba: God's Blessing on This Wonderful World!
+31240 k9 d8 r7  # Re:ZERO -Starting Life in Another World-
+31338 b3 c3  # Hundred
+31380 c4 r3  # To LOVE-Ru Darkness 2nd OVA
+31404 c4 r3  # And you thought there is never a girl online?
+31711 c4 r3  # To LOVE Ru Darkness 2 Specials
+31716 d5 k6  # Rewrite
+31737 b5  # The Asterisk War Season 2
+31845 b3  # Hybrid x Heart Magias Academy Ataraxia
+31952 c7 v6 r5  # This Art Club Has a Problem!
+32182 b9 c8 d7 w8  # Mob Psycho 100
+32262 c5 r3 w6  # Love Tyrant
+32281 r8 d9  # Your Name.
+32282 c7  # Food Wars! The Second Plate
+32323 c3 r2  # Cupid's Chocolate
+32542 c9 w6  # Haven't You Heard? I'm Sakamoto
+32603 r3 c3  # My Wife is the Student Council President!+
+32729 d8 r6  # Orange
+32801 c5  # Is It Wrong to Try to Pick Up Girls in a Dungeon?: Is It Wrong to Expect a Hot Spring in a Dungeon?
+32828 v9 c5 d6  # Sweetness & Lightning
+32887 b6  # Sword Oratoria: Is It Wrong to Try to Pick Up Girls in a Dungeon? On the Side
+32901 c5 r3  # Eromanga Sensei
+32937 ca  # KonoSuba: God's Blessing on This Wonderful World! 2
+32949 d7 r5 k4  # Scum's Wish
+32951 b5  # Akashic Records of Bastard Magic Instructor
+33241 r7 v8  # Honobono Log
+33486 b9 d7  # My Hero Academia Season 2
+33487 r4 c5  # Masamune-kun's Revenge
+33502 d9 r7 b5  # WorldEnd: What do you do at the end of the world? Are you busy? Will you save us?
+33743 r4 d5  # Fuuka
+33836 r4  # Seiren
+33926 b7  # The King's Avatar
+34126 d5  # Rewrite: Moon and Terra
+34134 b6 c7  # One-Punch Man Season 2
+34280 c8 r5  # Gamers!
+34281 b5 c5  # High School DxD Hero
+34403 r3 c4  # My First Girlfriend is a Gal
+34514 b6  # Pokémon Generations
+34537 w9 c8 r7  # The Night Is Short, Walk on Girl
+34577 b5  # The Seven Deadly Sins: Revival of the Commandments
+34822 r9 v8  # Tsukigakirei
+34881 c7 w8  # AHO-GIRL
+34902 r8 c7  # Tsuredure Children
+34934 r4 d4  # Love and Lies
+35000 c4 r3  # To LOVE-Ru: Multiplication - Mae kara Ushiro kara
+35062 v7 r6 d7  # The Ancient Magus' Bride
+35073 k6 b6  # Overlord II
+35120 ka b7 d9 w7  # Devilman: Crybaby
+35338 r7 c6 d6  # Saekano: How to Raise a Boring Girlfriend .flat - Fan Service of Love and Pure heart
+35466 r7 d7  # ReLIFE: Final Arc
+35484 v7 r7 c5  # Love is Like a Cocktail
+35507 k5  # Classroom of the Elite
+35760 b9 k8  # Attack on Titan Season 3
+35788 c7  # Food Wars! The Third Plate
+35790 b6 d5  # The Rising of the Shield Hero
+35849 r6 d6 b5 k6  # DARLING in the FRANXX
+35860 r8 c7 v8  # Teasing Master Takagi-san
+35968 r8 c8 v7  # Wotakoi: Love is Hard for Otaku
+36098 d9 r7  # I Want To Eat Your Pancreas
+36220 r6 d5  # Our love has always been 10 centimeters apart.
+36407 c4 b3  # Wise Man's Grandchild
+36470 r6 v6 c6  # Tada Never Falls in Love
+36511 k6 b6  # Tokyo Ghoul:re
+36516 b4 r5  # Beatless
+36699 w8 d6  # The Boy and the Heron
+36726 c5 r4  # Yuuna and the Haunted Hot Springs
+36793 r6 d5  # Real Girl
+36817 v5 c4  # Miss Caretaker of Sunohara-sou
+36848 c3 r2  # Cupid’s Chocolates II
+36884 w6 c5 d7  # Dragon Pilot: Hisone and Masotan
+36885 r8 d7 c7  # Saekano the Movie: Finale
+36946 ba  # Dragon Ball Super: Broly
+37210 c5  # How Not to Summon a Demon Lord
+37347 b7  # Is It Wrong to Try to Pick Up Girls in a Dungeon? II
+37377 c4 r3  # Masamune-kun's Revenge OVA
+37430 b6 c6 v6  # That Time I Got Reincarnated as a Slime
+37450 r9 d8  # Rascal Does Not Dream of Bunny Girl Senpai
+37475 r5 c5  # Boarding School Juliet
+37497 v7 d6  # Iroduku: The World in Colors
+37510 ba d9 c7 w8  # Mob Psycho 100 II
+37520 b8 k7 d8  # Dororo
+37675 k6 b6  # Overlord III
+37716 c6 v7 r6  # As Miss Beelzebub Likes.
+37779 k9 d8  # The Promised Neverland
+37786 r8 d7  # Bloom Into You
+37799 k5 b6  # Tokyo Ghoul:re 2nd Season
+37932 b6  # The King's Avatar 2
+37956 r6 d6  # Real Girl Season 2
+37982 r4 d6 w4  # Domestic Girlfriend
+37999 r9 ca  # Kaguya-sama: Love is War
+38000 b9 d8 k6  # Demon Slayer: Kimetsu no Yaiba
+38020 b4 r5  # Beatless Final Stage
+38040 c9  # KonoSuba: God's Blessing on This Wonderful World! - Legend of Crimson
+38101 r6 c7  # The Quintessential Quintuplets
+38186 r5 c7  # We Never Learn: BOKUBEN
+38329 r9 da  # Rascal Does Not Dream of a Dreaming Girl
+38349 r8 c7 v7  # Wotakoi: Love is Hard for Otaku OVA
+38397 c4 r3  # Why the Hell are You Here, Teacher!?
+38483 c7 r5 w7  # Oresuki: Are You the Only One Who Loves Me?
+38524 ba k9 d9  # Attack on Titan Season 3 Part 2
+38594 r8 d8  # Ride Your Wave
+38671 b8 w6  # Fire Force
+38680 d8 r7 v7  # Fruits Basket 1st Season
+38691 c7 v5  # Dr. Stone
+38787 r6 v7 c5  # Senryu Girl
+38816 r6 d6  # Hello World
+38826 r6 d6  # Weathering with You
+38992 r7 c8  # Science Fell in Love, So I Tried to Prove It
+39196 c7 w6  # Welcome to Demon School! Iruma-kun
+39547 r9 d8  # My Teen Romantic Comedy SNAFU Climax!
+39587 k9 d9  # Re:ZERO -Starting Life in Another World- Season 2
+39710 r6 d7 v6  # Sing "Yesterday" for Me
+39783 r7 c7  # The Quintessential Quintuplets 2
+39790 r7 v7  # Adachi and Shimamura
+40004 r5 c7  # We Never Learn: BOKUBEN Season 2
+40028 b8 ka d9  # Attack on Titan: Final Season
+40060 b6 w6  # BNA: Brand New Animal
+40351 v6 b6  # Pokémon Journeys: The Series
+40417 d8 r8  # Fruits Basket 2nd Season
+40453 b7  # Is It Wrong to Try to Pick Up Girls in a Dungeon? II: Is It Wrong to go Searching for Herbs on a Deserted Island?
+40454 b8 d7  # Is It Wrong to Try to Pick Up Girls in a Dungeon? III
+40456 ba da  # Demon Slayer: Kimetsu no Yaiba - The Movie: Mugen Train
+40497 b5  # The Irregular at Magic High School: Visitor Arc
+40530 c5 d5 r6  # Bottom-Tier Character Tomozaki
+40591 r9 ca  # Kaguya-sama: Love is War?
+40748 ba k7 c6  # Jujutsu Kaisen
+40787 r8 d8  # Josee, the Tiger and the Fish
+40839 r4 c5  # Rent-a-Girlfriend
+40904 d5 r5  # Remake Our Life!
+40908 b6 k6  # Kemono Jihen
+40936 c6 r5  # Oresuki: Are You the Only One Who Loves Me? - Our Playball / Our End Run / Our Game
+40938 r4 d6  # Higehiro: After Being Rejected, I Shaved and Took in a High School Runaway
+40956 b8 w6  # Fire Force Season 2
+41168 r5 d7  # A Whisker Away
+41226 c6 r5  # Uzaki-chan Wants to Hang Out!
+41389 r8 v8 c6  # Tonikawa: Over The Moon For You
+41402 c7  # Welcome to Demon School! Iruma-kun Season 2
+41457 b9 d9 k7  # 86 Eighty-Six
+41467 b9 k6  # Bleach: Thousand-Year Blood War
+41619 k7  # Talentless Nana
+41623 c5  # How Not to Summon a Demon Lord Ω
+41710 r5  # How a Realist Hero Rebuilt the Kingdom
+41812 c3 r2  # Mother of the Goddess' Dormitory
+41899 c3  # The Hidden Dungeon Only I Can Enter
+41946 k2  # World's End Harem
+42203 k8 d9 b8  # Re:ZERO -Starting Life in Another World- Season 2 Part 2
+42310 b9 da k8 r9  # Cyberpunk: Edgerunners
+42361 r7 c7  # Don't Toy with Me, Miss Nagatoro
+42519 r7 d6 c7  # We Never Learn: BOKUBEN - The Church Bells Bless [X]
+42625 b8 k6 w8  # The Idaten Deities Know Only Peace
+42897 r9 v7 c7  # Horimiya
+42916 b7  # Sword Art Online the Movie: Progressive - Aria of a Starless Night
+42938 d9 r8  # Fruits Basket: The Final Season
+42962 c6 r5  # Uzaki-chan Wants to Hang Out! Season 2
+42963 r3 c5  # Rent-a-Girlfriend Season 2
+43470 r7 c8 d6  # Science Fell in Love, So I Tried to Prove It r=1-sinθ
+43608 ra ca  # Kaguya-sama: Love is War -Ultra Romantic-
+44037 r7 v7  # Banished From The Hero's Party, I Decided To Live A Quiet Life In The Countryside
+44203 b3  # Seirei Gensouki: Spirit Chronicles
+44511 b9 k8 w8 c7  # Chainsaw Man
+44524 r3  # Harem in the Labyrinth of Another World
+44931 r7 v7  # Tonikawa: Over The Moon For You - SNS
+44983 b9 k8 d8  # Is It Wrong to Try to Pick Up Girls in a Dungeon? III: Is It Wrong to Try to Find a Hot Spring in Orario?
+45604 # Bottom-Tier Character Tomozaki Specials
+45613 r6 v6  # Shikimori's Not Just a Cutie
+45653 r6 v6 c5  # When Will Ayumu Make His Move?
+47158 c4 r3  # My Friend's Little Sister Has It In for Me!
+47159 c6  # The Genius Prince's Guide to Raising a Nation Out of Debt
+47164 b7  # Is It Wrong to Try to Pick Up Girls in a Dungeon? IV
+47778 ba d8  # Demon Slayer: Kimetsu no Yaiba Entertainment District Arc
+47790 b6 k5  # The World's Finest Assassin Gets Reincarnated in Another World as an Aristocrat
+47917 ca v8 w7  # Bocchi the Rock!
+48316 c8 b7 w6  # The Eminence in Shadow
+48375 b5  # The Irregular at Magic High School: Reminiscence Arc
+48413 c6  # The Devil is a Part-Timer! Season 2
+48415 # The Greatest Demon Lord Is Reborn as a Typical Nobody
+48561 ba r6 d7  # Jujutsu Kaisen 0
+48569 da b9 r7  # 86 Eighty-Six Part 2
+48583 b8 k9 d9  # Attack on Titan: Final Season Part 2
+48643 r7 c7  # Love After World Domination
+48675 r4 c4  # A Couple of Cuckoos
+48736 r9 v7 c7  # My Dress-Up Darling
+48895 k6  # Overlord IV
+48903 b8 c7  # Dragon Ball Super: Super Hero
+48926 c7 v7 r7  # Komi Can't Communicate
+49438 v6  # Parallel World Pharmacy
+49458 c9 r7  # KonoSuba: God's Blessing on This Wonderful World! 3
+49470 r5 d4  # My Stepmom's Daughter Is My Ex
+49520 c6 r6  # Aharen-san wa Hakarenai
+49559 b6  # The King's Avatar 3
+49613 b6 c6  # The Wrong Way to Use Healing Magic
+49926 b9 d9  # Demon Slayer: Kimetsu no Yaiba Mugen Train Arc
+49930 # How a Realist Hero Rebuilt the Kingdom Part 2
+50172 d9 b9 w8 c7  # Mob Psycho 100 III
+50175 c5 b4 v5  # I'm Quitting Heroing
+50184 b3 c3  # The Demon Sword Master of Excalibur Academy
+50197 r7 c7  # Don't Toy with Me, Miss Nagatoro 2nd Attack
+50265 c9 v8 b6 r6  # Spy x Family
+50275 b7  # Sword Art Online the Movie: Progressive - Scherzo of Deep Night
+50306 # Seirei Gensouki: Spirit Chronicles Season 2
+50307 r7 v7 c6  # Tonikawa: Over The Moon For You Season 2
+50346 r8 v8 w6  # Call of the Night
+50416 v9 r8 d7  # Skip and Loafer
+50425 r6 c5  # More than a Married Couple, but Not Lovers.
+50461 c6 w6  # Trapped in a Dating Sim: The World of Otome Games is Tough for Mobs
+50582 b5 k6  # Reign of the Seven Spellblades
+50602 c8 v8 b6  # Spy x Family Part 2
+50631 c7 v7  # Komi Can't Communicate Season 2
+50652 c5 r6 w5  # Endo and Kobayashi Live! The Latest on Tsundere Villainess Lieselotte
+50709 b8 c7 v7  # Lycoris Recoil
+50713 b5  # The Irregular at Magic High School Season 3
+50739 r7 v7  # The Angel Next Door Spoils Me Rotten
+50796 r9 v9 d7  # Insomniacs After School
+50803 d5  # Bottom-Tier Character Tomozaki 2nd Stage
+50932 b3  # The Reincarnation of the Strongest Exorcist in Another World
+51009 ba k9 d9  # Jujutsu Kaisen Season 2
+51019 b8  # Demon Slayer: Kimetsu no Yaiba Swordsmith Village Arc
+51020 c7 b7 w7  # Helck
+51096 k5  # Classroom of the Elite II
+51180 # Classroom of the Elite III
+51213 r4  # Vermeil in Gold
+51297 b6 k5  # Ragna Crimson
+51403 w7 c5  # Love Flops
+51462 v7  # Farming Life in Another World
+51498 r5 c5  # Masamune-kun's Revenge R
+51533 r7 v7  # Tonikawa: Over The Moon For You - Uniform
+51535 b9 d9 k9  # Attack on Titan: Final Season - The Final Chapters
+51552 r8 d7  # My Happy Marriage
+51648 v5 r3  # The Unwanted Undead Adventurer
+51705 r6 v6 d5  # A Galaxy Next Door
+51711 c4  # The Iceblade Sorcerer Shall Rule the World
+51815 r7 v8 c6  # Kubo Won't Let Me Be Invisible
+51818 b8 w7  # Fire Force Season 3
+51837 r5 v6 c5  # The Maid I Hired Recently Is Mysterious
+51958 c8  # KonoSuba: An Explosion on This Wonderful World!
+52034 d9 k7  # [Oshi No Ko]
+52046 b4 c4  # Beast Tamer
+52173 r7 v7 c6  # The Ice Guy and His Cool Female Colleague
+52198 ra d8 c8  # Kaguya-sama: Love is War -The First Kiss That Never Ends-
+52211 c7 b7 w7  # Mashle: Magic and Muscles
+52299 b9 k5  # Solo Leveling
+52305 r7 c8  # Tomo-chan Is a Girl!
+52347 b8 c7  # Shangri-La Frontier
+52446 v4  # Chillin' in My 30s after Getting Fired from the Demon King's Army
+52481 r7 d6 v6  # Days with My Stepsister
+52578 r9 c8 v7  # The Dangers in My Heart
+52588 b8 c6  # Kaiju No. 8
+52709 r5 d5  # Can a Boy-Girl Friendship Survive?
+52830 c3 b4  # I Got a Cheat Skill in Another World and Became Unrivaled in The Real World, Too
+52955 d6  # The Ancient Magus' Bride Season 2
+52973 c4 r3  # The Café Terrace and Its Goddesses
+52990 r5  # Our Dating Story: The Experienced You and The Inexperienced Me
+52991 v9 d9 b8  # Frieren: Beyond Journey's End
+53050 r4 d5  # Rent-a-Girlfriend Season 3
+53065 r9 c7  # My Dress-Up Darling Season 2
+53111 b8 d8  # Is It Wrong to Try to Pick Up Girls in a Dungeon? IV Part 2
+53126 r8 c7 v6  # My Love Story with Yamada-kun at Lv999
+53129 r6 d6  # Rascal Does Not Dream of a Sister Venturing Out
+53263 v4  # The Great Cleric
+53379 r5 c5  # My Tiny Senpai
+53393 k8 w7  # Heavenly Delusion
+53411 c7 v7 d6 b6  # Buddy Daddies
+53421 r5 c5  # Hokkaido Gals Are Super Adorable!
+53434 r6 v5  # An Archdemon's Dilemma: How to Love Your Elf Bride
+53439 b6 k5  # Berserk of Gluttony
+53446 v8 c6  # Campfire Cooking in Another World with My Absurd Skill
+53516 c6  # I Was Reincarnated as the 7th Prince so I Can Take My Time Perfecting My Magical Ability
+53632 r4  # The Dreaming Boy is a Realist
+53887 c8 v8 b7  # Spy x Family Season 2
+53888 c7 v7 b6  # Spy x Family Code: White
+53998 b9 k6  # Bleach: Thousand-Year Blood War - The Separation
+54199 k6 w6  # Mysterious Disappearances
+54233 r5  # Whisper Me a Love Song
+54234 r6 v5  # The Girl I Like Forgot Her Glasses
+54362 k4 b4  # The Kingdoms of Ruin
+54595 c8 b7 w6  # The Eminence in Shadow Season 2
+54714 c9 r7 w8  # The 100 Girlfriends Who Really, Really, Really, Really, Really Love You
+54744 r6 c6  # Alya Sometimes Hides Her Feelings in Russian
+54856 v8 c7 r7  # Horimiya: The Missing Pieces
+54857 b8 k8  # Re:ZERO -Starting Life in Another World- Season 3
+54870 r8 d8  # Rascal Does Not Dream of a Knapsack Kid
+54900 b8  # Wind Breaker
+54968 r9 c8  # Pseudo Harem
+55651 r6 v7  # TONIKAWA: Over The Moon For You - High School Days
+55690 ra c8 d7  # The Dangers in My Heart Season 2
+55701 b6 c5  # Demon Slayer: Kimetsu no Yaiba Hashira Training Arc
+55742 d7  # The Ancient Magus' Bride Season 2 Part 2
+55749 c4 r3  # The Café Terrace and Its Goddesses Season 2
+55813 b7 c7  # Mashle: Magic and Muscles - The Divine Visionary Candidate Exam Arc
+55830 b9 w7  # Fate/strange Fake
+55866 r9 v8 d6  # A Sign of Affection
+56009 b8 d7 k7  # Sentenced to Be a Hero
+56352 r7  # 7th Time Loop: The Villainess Enjoys a Carefree Life Married to Her Worst Enemy!
+56690 k3  # Re:Monster
+56734 r6 v5  # I Made Friends with the Second Prettiest Girl in My Class
+56735 r6 c5  # Oh Boy, Was I Wrong About Her
+56784 b9  # Bleach: Thousand-Year Blood War - The Conflict
+56838 r5 c3 v6  # Studio Apartment, Good Lighting, Angel Included
+56894 b7 c6 v5  # Dragon Ball Daima
+56923 v5  # Chillin' in Another World with Level 2 Super Cheat Powers
+56948 r8 c7  # The Dangers in My Heart: Twi-Yaba
+57058 c6 b6 w5  # I Parry Everything
+57066 b9 r6 d7  # Is It Wrong to Try to Pick Up Girls in a Dungeon? V
+57334 b9 w9 c9 r8 d9  # Dan Da Dan
+57524 c9 r6 d7 w5  # Makeine: Too Many Losing Heroines!
+57555 ba r9 d9 k7  # Chainsaw Man – The Movie: Reze Arc
+57616 c9 r7 w8  # The 100 Girlfriends Who Really, Really, Really, Really, Really Love You Season 2
+57658 b9 k8  # Jujutsu Kaisen: The Culling Game Part 1
+57876 # The Strongest Magician in the Demon Lord's Army Was a Human
+57891 c4 w4  # Loner Life in Another World
+58059 b8  # Wistoria: Wand and Sword
+58125 da  # Look Back
+58131 r4 c4 v4  # The Shiunji Family Children
+58390 r8 v7 d7  # Call of the Night Season 2
+58445 v4  # Good Bye, Dragon Life
+58567 b9  # Solo Leveling Season 2: Arise from the Shadow
+58572 b8 c7  # Shangri-La Frontier Season 2
+59027 c8 v8 d7 b7  # Spy x Family Season 3
+59095 c6  # I Was Reincarnated as the 7th Prince so I Can Take My Time Perfecting My Magical Ability Season 2
+59160 b8  # Wind Breaker Season 2
+59192 ba d9  # Demon Slayer: Kimetsu no Yaiba Infinity Castle I
+59229 b8 w8  # Fire Force Season 3 Part 2
+59277 r5 d5  # Rent-a-Girlfriend Season 4
+59424 v6  # Scooped Up by an S-Rank Adventurer!
+59517 r5  # Chitose Is in the Ramune Bottle
+59708 # Classroom of the Elite 4th Season: Second Year, First Semester
+59845 r9 v8 d7  # The Fragrant Flower Blooms with Dignity
+59978 v9 b9 d8  # Frieren: Beyond Journey's End Season 2
+59983 b8  # Wistoria: Wand and Sword Season 2
+60057 b4  # Super Cube
+60083 r7 w7  # Kowloon Generic Romance
+60146 b4  # The Beginning After the End
+60254 r6 v6  # Yano-kun's Ordinary Days
+60303 b4 k3  # My Gift Lvl 9999 Unlimited Gacha: Backstabbed in a Backwater Dungeon, I'm Out for Revenge!
+60371 r8 c7 v7  # You and I Are Polar Opposites
+60489 k9 d9 w7  # Takopi's Original Sin
+60543 b9 w9 c8 r7  # Dan Da Dan Season 2
+61026 b6 k4  # My Status as an Assassin Obviously Exceeds the Hero's
+61128 v4 b4  # Jack-of-All-Trades, Party of None
+61142 c4 r2  # Hands Off: Sawaranaide Kotesashi-kun
+61169 b6  # Black Torch
+61211 r5 c5  # Tune In to the Midnight Heart
+61359 r5 c6  # You Can't Be In a Rom-Com with Your Childhood Friends!
+61425 r5 c5 v5  # The Klutzy Class Monitor and the Girl with the Short Skirt
+61831 b5  # The Beginning After the End Season 2
+61839 r6 c5  # I Want to End This Love Game
+61903 r9 c8  # Kaguya-sama: Love Is War - Stairway to Adulthood
+62076 r8 v9 c6  # Smoking Behind the Supermarket with You
+62604 r5 c5 v6  # Gals Can't Be Kind to Otaku!?
+62811 c9 r7 w8  # The 100 Girlfriends Who Really, Really, Really, Really, Really Love You Season 3
+62825 b4 w3  # The Strongest Job Is Apparently Not a Hero or a Sage, but an Appraiser (Provisional)!
+62856 d6  # Sparks of Tomorrow
+62876 r5 v4  # Rich Girl Caretaker: I'm Secretly the Caregiver of the Most Popular Girl in This Rich Kid School
+62936 r7 d6  # Love Unseen Beneath the Clear Night Sky

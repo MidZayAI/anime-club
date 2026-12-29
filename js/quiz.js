@@ -58,7 +58,7 @@ export function stealOf(cfg,q,lot,got){
   const x=got?.[lot.uid];if(!lot.uid||!lot.sold||rightOf(q,x?.o))return null;
   const from=x?lot.at+x.t*1000+500:lot.at+thinkTime(cfg,lot.secs)*1000+BID.late,secs=lot.secs+BID.more;return{from,at:from+BID.lead,secs,limit:thinkTime(cfg,secs)}}
 export const CARDS={gold:["Gold",1/6,1.5],prism:["Prismatic",1/12,2],glitch:["Glitched",1/8]};
-export const GLITCH=[.5,0,.5,1.5,2,3]; // a glitched song can pay nothing, but it never costs points
+export const GLITCH=[0,0,.5,1.5,2,2]; // half pay less, half pay more, and they average exactly 1. It can pay nothing, but it never costs points
 
 export const sid=s=>s.dz?"d"+s.dz:"a"+s.ap;
 let byId=null,from=null;

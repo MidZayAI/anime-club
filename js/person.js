@@ -117,7 +117,7 @@ function gamesTab(){
       chart(b,m,bars).set(d);return{hide:!d.length,sub:"How often they earn each one in a playlist draft."}}),
     panel("Best playlist",".full.bare",vals,b=>{const x=kind("mix").slice().sort((a,b)=>b.total/(b.each*(b.gap||1.8))-a.total/(a.each*(a.gap||1.8)))[0];if(!x)return{hide:true};const l=list(x.songs).filter(s=>!s.u&&songOf(s.s));
       b.replaceChildren(shelf(l.length===6?".six":"",l.map((s,i)=>track({id:s.s,n:loveOf(s.s)??5,s:songOf(s.s),a:DB.anime[songOf(s.s).id],note:s.c?`$${s.c}`:"Free"},null,{style:`--i:${i}`}))));return{sub:`${x.total} points on ${day(x.at)} against ${x.with.join(" and ")}. ${x.place===1?"It won.":"It still lost."}`}}),
-    panel("Best anime",".full.bare",v,b=>{const x=kind("anime").slice().sort((a,b)=>b.total-a.total)[0];if(!x)return{hide:true};const g=x.build;b.replaceChildren(h("div.best-a",{},board({name:g.title||g.name,color:who(u()).color,picks:list(g.picks),genre:g.genre})));return{sub:`${x.total} points on ${day(x.at)} against ${x.with.join(" and ")}. ${x.place===1?"It won.":"It still lost."}`}})]}
+    panel("Best anime",".full.bare",v,b=>{const x=kind("anime").slice().sort((a,b)=>(b.build.v||0)-(a.build.v||0)||b.total-a.total)[0];if(!x)return{hide:true};const g=x.build;b.replaceChildren(h("div.best-a",{},board({name:g.pitch?`${u()}'s anime`:g.title||g.name,color:who(u()).color,picks:list(g.picks),genre:g.genre,pitch:g.pitch})));return{sub:`${x.total} points on ${day(x.at)} against ${x.with.join(" and ")}. ${x.place===1?"It won.":"It still lost."}`}})]}
 
 // ---- the player card
 function hero(){
