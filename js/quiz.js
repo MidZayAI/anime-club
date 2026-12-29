@@ -7,8 +7,8 @@ export const TIERS=["","Easy","Medium","Hard","Brutal"];
 export const LABELS={iconic:"Iconic",critics:"Critics' choice",better:"Better than the show",under:"Underrated",deep:"Deep cut",overrated:"Overrated",overhated:"Overhated",hated:"Hated"};
 export const GRUDGE="grudge",FILTERS={...LABELS,[GRUDGE]:"From a show someone hates"};
 export const WHO={all:"Everyone has seen it",half:"At least half have",any:"Anyone has",open:"Doesn't matter"};
-export const KINDS={anime:"Name the anime",name:"Name the song or artist",who:"Whose show is it?",gave:"Who gave it that score?",char:"Which character?",year:"What year?",blur:"Blurry cover",back:"Backwards",speed:"Wrong speed",two:"Two at once",under:"Underwater"};
-export const GROUPS={Classic:["anime","name"],"About us":["who","gave"],Knowledge:["char","year","blur"],"Sound twists":["back","speed","two","under"]};
+export const KINDS={anime:"Name the anime",name:"Name the song or artist",who:"Whose show is it?",gave:"Who gave the show that score?",one:"Who gave the song that score?",duel:"Which song did they like more?",mean:"What's our score for it?",char:"Which character?",year:"What year?",blur:"Blurry cover",back:"Backwards",speed:"Wrong speed",two:"Two at once",under:"Underwater"};
+export const GROUPS={Classic:["anime","name"],"About us":["who","gave","one","duel","mean"],Knowledge:["char","year","blur"],"Sound twists":["back","speed","two","under"]};
 // The daily quiz and bid on seconds stay with the first three, and the daily's songs depend on that.
 export const FIRST_KINDS=["anime","name","who"];
 export const twisted=q=>GROUPS["Sound twists"].includes(q.q);
@@ -85,6 +85,16 @@ const overlap=(a,b)=>{a=flat(a);b=flat(b);return a.includes(b)||b.includes(a)};
 const sameSong=s=>{const me=twin(s);return new Set(DB.songs.filter(x=>twin(x)===me).flatMap(x=>[fam(x),...(x.also||[]).map(i=>DB.anime[i].f)]))};
 // A score that exactly one of you gave this show
 const lone=s=>{const l=scored(s.id),one=l.filter(x=>l.filter(y=>y[1]===x[1]).length===1);return l.length>1?one:[]};
+// The same for a song, and only the scores worth asking about: 1, 2 and 10
+const rated=(ra,id)=>DB.people.map(p=>[p.user,ra?.[p.user]?.[id]||0]).filter(x=>x[1]);
+const bold=(ra,s)=>{const l=rated(ra,sid(s));return l.length>1?l.filter(x=>(x[1]<3||x[1]===10)&&l.filter(y=>y[1]===x[1]).length===1):[]};
+// Four averages, the same distance apart. at: which place the right one can have without leaving 1 to 10.
+const meanOf=(ra,s)=>{const l=rated(ra,sid(s));return l.length>1?Math.round(l.reduce((n,x)=>n+x[1],0)/l.length*10)/10:0};
+const steps4=m=>[0,1,2,3].map(at=>[at,Math.floor(Math.min(1.7,at?(m-1)/at:9,at<3?(10-m)/(3-at):9)*10)/10]).filter(x=>x[1]>=.8);
+// Two songs one person rated at least 2 apart. Somebody who isn't playing comes first, because whoever it's about sits it out.
+function duelOf(ra,s,spare,players,r){
+  const here=players.map(p=>p.list),who=shuffle(DB.people.map(p=>p.user).filter(u=>ra?.[u]?.[sid(s)]&&here.some(x=>x!==u)),r).sort((a,b)=>here.includes(a)-here.includes(b)),not=sameSong(s);
+  for(const u of who){const n=ra[u][sid(s)],l=spare.filter(x=>!not.has(fam(x))&&ra[u][sid(x)]&&Math.abs(ra[u][sid(x)]-n)>1);if(l.length)return[u,l[Math.floor(r()*l.length)]]}return null}
 // Characters with a picture and a gender, most popular first
 const faces=id=>(DB.anime[id].ch||[]).map((c,i)=>({k:id+":"+i,id,n:c[0],g:c[2],fans:c[3]||0,pic:c[1]})).filter(c=>c.g&&c.fans>20&&!c.pic.includes("default")).sort((a,b)=>b.fans-a.fans);
 export const faceOf=k=>{const [id,i]=k.split(":"),[n,pic]=DB.anime[id].ch[i];return{n,pic:pic.replace("/medium/","/large/")}};
@@ -112,7 +122,8 @@ function options(kind,s,pool,players,r){
 
 // Everything about a game is decided here, once, by the host. Each round: s song, q question, o options, a which option is right, c card, x its multiplier.
 // Some have more: s2 the second song (then a and the answers are two bits, one for each right option), n the score somebody gave, v the wrong speed.
-// heard: {song: games ago}, see heard.js. Without it every show has the same chance.
+// The ones about your song ratings keep them, so nothing changes when somebody rates a song during the game: r the scores, u the person it's about.
+// ra: everybody's song ratings. heard: {song: games ago}, see heard.js. Without it every show has the same chance.
 /* One list of songs for each show, the ones to play first at the front: n shows for this game, then the rest. About one in five is a song heard before, the longest ago first,
    but never while its show still has one nobody has heard.
    The others are new. Shows and songs from the last few games wait until there's nothing else. */
@@ -124,19 +135,22 @@ function byMemory(lists,heard,n,r){
   const left=lists.filter(l=>!used.has(fam(l[0]))),news=left.filter(l=>!tired(l)&&fresh(l).length).map(l=>[fresh(l),r()**(1/Math.sqrt(fresh(l).length))]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]),got=new Set(news.map(l=>fam(l[0])));
   const rest=left.filter(l=>!got.has(fam(l[0]))).map(l=>[fresh(l)[0]||oldest(l)]).sort((a,b)=>Math.min(ago(b[0]),1e6)-Math.min(ago(a[0]),1e6)||seen.get(fam(b[0]))-seen.get(fam(a[0])));
   const next=[...news,...rest];return[...shuffle([...old,...next.slice(0,n-old.length)],r),...next.slice(n-old.length)]}
-export function buildRounds(players,cfg,rule,seed,only,heard){
+export function buildRounds(players,cfg,rule,seed,only,heard,ra){
   const r=rng(seed),pool=poolOf(players,cfg,rule),shows=new Map();for(const s of shuffle(pool,r))shows.get(fam(s))?.push(s)??shows.set(fam(s),[s]);
   let order=only||shuffle([...shows.values()],r);if(heard?.size)order=byMemory(order,heard,cfg.rounds,r);
   if(rule==="opposite"){const bad=order.filter(l=>l.some(s=>hatedBy(players,s.id).length)).slice(0,Math.ceil(cfg.rounds*.4)).map(l=>[l.find(s=>hatedBy(players,s.id).length)]),used=new Set(bad.map(l=>fam(l[0])));order=[...bad,...order.filter(l=>!used.has(fam(l[0])))]}
   const picks=order.slice(0,cfg.rounds),seen=new Set(),n=picks.length,share=cfg.kinds.includes("anime")?.2:1/cfg.kinds.length,plan=new Map();
   const can={name:s=>askTitle(s)||askArtist(s),who:s=>!!topFan(s)};
-  const can2={...can,gave:s=>lone(s).length>0,char:s=>faces(s.id).length>0,year:s=>!!DB.anime[s.id].y,blur:s=>!!(DB.anime[s.id].l||DB.anime[s.id].c)},yes=()=>true,spare=order.slice(cfg.rounds).map(l=>l[0]),fancy=cfg.kinds.some(k=>!FIRST_KINDS.includes(k));
+  const can2={...can,gave:s=>lone(s).length>0,char:s=>faces(s.id).length>0,year:s=>!!DB.anime[s.id].y,blur:s=>!!(DB.anime[s.id].l||DB.anime[s.id].c),one:s=>bold(ra,s).length>0,mean:s=>meanOf(ra,s)>0,duel:s=>!!duelOf(ra,s,others,players,()=>0)},yes=()=>true,spare=order.slice(cfg.rounds).map(l=>l[0]),others=order.slice(cfg.rounds).flat(),fancy=cfg.kinds.some(k=>!FIRST_KINDS.includes(k));
   // With the newer kinds on: half the songs stay "What's it from?", and the others take turns
   if(fancy){const extra=cfg.kinds.filter(k=>KINDS[k]&&k!=="anime"),classic=cfg.kinds.includes("anime");let want=n-(classic?Math.ceil(n/2):0),cap=Math.max(2,Math.ceil(want/extra.length));const count={},free=shuffle(picks,r);
-    while(want){const was=want;for(const k of shuffle(extra,r)){if(!want)break;if((count[k]||0)>=cap||k==="two"&&(count.two||0)>=spare.length)continue;const i=free.findIndex(l=>l.some(can2[k]||yes));if(i<0)continue;const l=free.splice(i,1)[0];plan.set(l,[k,l.find(can2[k]||yes)]);count[k]=(count[k]||0)+1;want--}if(want===was){if(classic||cap>=n)break;cap=n}}}
+    while(want){const was=want;for(const k of shuffle(extra,r)){if(!want)break;if((count[k]||0)>=cap||(k==="two"||k==="duel")&&(count.two||0)+(count.duel||0)>=spare.length)continue;const i=free.findIndex(l=>l.some(can2[k]||yes));if(i<0)continue;const l=free.splice(i,1)[0];plan.set(l,[k,l.find(can2[k]||yes)]);count[k]=(count[k]||0)+1;want--}if(want===was){if(classic||cap>=n)break;cap=n}}}
   else for(const k of["who","name"]){if(!cfg.kinds.includes(k))continue;let want=cfg.kinds.length===1?n:Math.max(1,Math.round(n*share));for(const l of shuffle(picks,r)){if(!want)break;const s=!plan.has(l)&&l.find(can[k]);if(s){plan.set(l,[k,s]);want--}}}
   let rounds=picks.map(l=>{let[k,s]=plan.get(l)||["anime",l[0]];if(k==="name"){const t=askTitle(s),a=askArtist(s);k=t&&a?r()<.5?"title":"artist":t?"title":"artist"}
     if(k==="gave"){const o=options(k)[0],[u,m]=shuffle(lone(s),r)[0];return{s:sid(s),q:k,o,a:o.indexOf(u),n:m}}
+    if(k==="one"){const o=DB.people.map(p=>p.user),[u,m]=shuffle(bold(ra,s),r)[0];return{s:sid(s),q:k,o,a:o.indexOf(u),n:m,r:Object.fromEntries(rated(ra,sid(s)))}}
+    if(k==="mean"){const m=meanOf(ra,s),l=steps4(m),[at,d]=l[Math.floor(r()*l.length)];return{s:sid(s),q:k,o:[0,1,2,3].map(i=>Math.round((m+(i-at)*d)*10)/10),a:at,r:Object.fromEntries(rated(ra,sid(s)))}}
+    if(k==="duel"){const d=duelOf(ra,s,others.filter(x=>spare.some(y=>fam(y)===fam(x))),players,r);if(d){const[u,s2]=d,o=shuffle([sid(s),sid(s2)],r),x=o.map(i=>ra[u][i]);spare.splice(spare.findIndex(y=>fam(y)===fam(s2)),1);return{s:sid(s),s2:sid(s2),q:k,o,a:x[0]>x[1]?0:1,u,r:x}}k="anime"}
     if(k==="year"){const[o,y]=options(k,s,pool,players,r);return{s:sid(s),q:k,o,a:o.indexOf(y)}}
     if(k==="two"){const twin2=sameSong(s),at=Math.max(0,spare.findIndex(x=>!twin2.has(fam(x)))),s2=spare.splice(at,1)[0],not=sameSong(s2),f2=fam(s2),o=shuffle([fam(s),f2,...options("anime",s,pool,players,r)[0].slice(1).filter(f=>f!==f2&&!not.has(f)).slice(0,2)],r);return{s:sid(s),s2:sid(s2),q:k,o,a:1<<o.indexOf(fam(s))|1<<o.indexOf(f2)}}
     const ask=k==="blur"||GROUPS["Sound twists"].includes(k)?"anime":k;
@@ -171,7 +185,9 @@ export function scoreGame(meta,players,answers,lots){
         if(why.length){let now=why[0][1];const times=(m,t)=>{if(m!==1){const d=Math.round(now*(m-1)/10)*10;why.push([t,d]);now+=d}};if(q.c&&(now>0||q.c!=="glitch"))times(q.x,`${CARDS[q.c][0]} x${q.x}`);if(double)times(2,"Opposite day x2");if(now>0&&meta.rule==="comeback"&&uids.length>1&&last.length<uids.length&&last.includes(u))times(2,"Comeback x2");spare(q,why)}
         const sat=!!w&&u!==w;if(!sat)run[u]=ok?run[u]+1:0;out[u]={ok,pts:why.reduce((s,x)=>s+x[1],0),run:run[u],why,t:got[u]?.t,answered:!!got[u],sat,secs:u===w?lot.secs:0,missed:u===w&&!hit,v}}
       for(const u of uids)sum[u]+=out[u].pts;return out}
-    for(const u of uids){const a=got[u],ok=a?.o===q.a,near=!ok&&judge(q,a?.o)===.5,why=[];if(ok)run[u]++;else if(!near)run[u]=0;
+    // Whoever the question is about sits it out, and gets what the others make on average
+    const sits=u=>!!q.u&&players[u].list===q.u,quiet=uids.filter(sits);
+    for(const u of uids){if(sits(u))continue;const a=got[u],ok=a?.o===q.a,near=!ok&&judge(q,a?.o)===.5,why=[];if(ok)run[u]++;else if(!near)run[u]=0;
       if(ok||near){const full=early(q)?speedy(a.t/(meta.rule==="rush"?10:20)):cfg.clip===FULL?speedy(a.t/limit):Math.max(250,Math.round((1000-200*(a.k||0)-750*Math.max(0,Math.min(1,a.t/limit))*.6)/10)*10);why.push(near?["Half right",Math.round(full/20)*10]:["Right answer",full]);
         if(near);else if(meta.rule==="streaks"){if(run[u]>1)why.push([`${run[u]} in a row`,100*(run[u]-1)])}else if(run[u]>=3)why.push([`${run[u]} in a row`,200]);
         if(u===steal)why.push([`Stolen from ${tens[0]}`,STEAL]);
@@ -179,6 +195,8 @@ export function scoreGame(meta,players,answers,lots){
         if(q.c)times(q.x,`${CARDS[q.c][0]} x${q.x}`);if(double)times(2,"Opposite day x2");if(meta.rule==="comeback"&&uids.length>1&&last.length<uids.length&&last.includes(u))times(2,"Comeback x2")}
       else if(a&&meta.rule==="careful")why.push(["Wrong answer",-300]);
       spare(q,why);const pts=why.reduce((s,x)=>s+x[1],0);out[u]={ok,near,pts,run:run[u],why,t:a?.t,answered:!!a}}
+    const active=uids.filter(u=>out[u]?.answered),fair=active.length?Math.max(0,Math.round(active.reduce((n,u)=>n+out[u].pts,0)/active.length/10)*10):0;
+    for(const u of quiet)out[u]={ok:false,near:false,sat:true,pts:fair,run:run[u],why:fair?[["The others' average",fair]]:[],answered:false};
     for(const u of uids)sum[u]+=out[u].pts;
     return out})}
 export function standings(meta,players,answers,lots){

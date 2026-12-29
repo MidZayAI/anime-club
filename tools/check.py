@@ -240,7 +240,9 @@ def songs(r):  # three players, every kind of question, a house rule, clips that
     for t in (a, b, c): t.js("T.$('.rate-list').scrollIntoView()"); t.shot("rating")
     bad = a.js(ROOM + """const Q=await import('/js/quiz.js'),l=Q.standings(s.meta,s.players,s.answers),shown=[...document.querySelectorAll('.board b')].map(x=>+x.innerText.replace(/[^0-9-]/g,''));return l.map(x=>x.pts).join()===shown.join()?'':'board says '+shown+' but the answers give '+l.map(x=>x.pts)""")
     if bad: r.errors.append(("a", bad))
-    c.go("stats-JomDom"); c.js("await T.until(()=>/1 rated so far/.test(T.$('#taste')?.innerText||''))")
+    c.go("stats-JomDom-songs"); c.js("await T.until(()=>/has rated 1 song so far/.test(T.$('.stat')?.innerText||''))")
+    saved(r, [a], 3, "quiz")
+
 def songsolo(r):  # alone with the wheel, one song at a time, and someone leaving mid-game
     a = Tab(r, "a", PHONE); a.go("songs"); a.js("await T.tap('Play alone');await T.until(()=>/^#room-/.test(location.hash));await T.tap('sgout');await T.tap('Quick play');T.$('.custom').open=true;await T.W(200)"); a.shot("settings"); a.js(SONG_SET % "wheel" + ";await T.tap('Start');T.mode='normal'")
     r.watch([a], ("results",))
@@ -298,6 +300,21 @@ def songkinds(r):  # every new kind of question: one player's clips are blocked,
         if t.js("return T.log.filter(x=>x==='answer').length") < 13: r.errors.append((t.seat, "couldn't answer the questions"))
     bad = a.js(ROOM + """const Q=await import('/js/quiz.js'),l=Q.standings(s.meta,s.players,s.answers),shown=[...document.querySelectorAll('.board b')].map(x=>+x.innerText.replace(/[^0-9-]/g,''));return l.map(x=>x.pts).join()===shown.join()?'':'board says '+shown+' but the answers give '+l.map(x=>x.pts)""")
     if bad: r.errors.append(("a", bad))
+def songours(r):  # the questions about your song ratings: whoever it's about sits it out, and a rating during the game changes nothing
+    a, b, c = Tab(r, "a", DESK), Tab(r, "b", PHONE), Tab(r, "c", PHONE); a.go("songs"); a.js(SEED + "localStorage['club-songs-cfg2']=JSON.stringify({...Q.BASE,kinds:['one','duel','mean','anime'],who:'open',tiers:[1,2,3,4]});localStorage['club:ratings']=JSON.stringify(Object.fromEntries(DB.people.map((p,k)=>[p.user,Object.fromEntries(DB.songs.map((s,i)=>[Q.sid(s),1+(i*(k+3)+k*2)%10]))])))")
+    a.js("await T.tap('Start a room');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); code = a.js("return location.hash.slice(6)")
+    for t, who in ((b, "sgout"), (c, "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}');await T.until(()=>T.$('.board')?.innerText.includes('{who}'))")
+    a.js("await T.until(()=>/JomDom/.test(T.$('.board').innerText)&&/sgout/.test(T.$('.board').innerText));await T.tap('Start')"); [t.js("T.mode='normal'") for t in (a, b, c)]; sat = []
+    def on(tabs):
+        for t in tabs:
+            q = t.js("const e=T.$('.ask'),k=T.$('.kind')?.innerText||'',o=T.$('.opts');return e&&o?(e.classList.contains('turned')?'out-'+(/sat this one out/i.test(e.innerText)?'sat':o.querySelector('.duo')?'duel':/What.s our/i.test(k)?'mean':(e.className.match(/is-(\\w+)/)||[])[1]):/rate higher/i.test(k)?(/about you/i.test(e.innerText)?'sit':'duel'):/our score/i.test(k)?'mean':/Who gave/i.test(k)?'one':''):''")
+            if q == "sit": sat.append(t.seat)
+            if q and "k-" + q not in t.seen: time.sleep(.12); t.shot("k-" + q)
+    r.watch([a, b, c], ("results",), on=lambda _: on([a, b, c]), limit=200)
+    bad = json.loads(a.js(ROOM + """const Q=await import('/js/quiz.js'),qs=Object.values(s.meta.qs),g=Q.scoreGame(s.meta,s.players,s.answers),bad=[],n={};qs.forEach((q,i)=>{n[q.q]=(n[q.q]||0)+1;if(q.q!=='duel')return;const u=Object.keys(s.players).find(x=>s.players[x].list===q.u),o=Object.keys(s.players).filter(x=>x!==u).map(x=>g[i][x].pts);if(s.answers?.[i]?.[u])bad.push('the person it is about answered');if(Math.abs(g[i][u].pts-o.reduce((a,b)=>a+b,0)/o.length)>5)bad.push(`sat out for ${g[i][u].pts}, the others made ${o}`)});
+      for(const k of['one','duel','mean'])if(!n[k])bad.push('never asked '+k);return JSON.stringify([bad,JSON.stringify(n)])""")); r.info = bad[1]
+    if not sat: r.errors.append(("", "nobody was told to sit out"))
+    for e in bad[0]: r.errors.append(("a", e))
 def songlobby(r):  # picking a name once, switching, a taken name, a guest, and Start on screen without scrolling
     a, b, c = Tab(r, "a", DESK), Tab(r, "b", PHONE), Tab(r, "c", PHONE); err = lambda s, ok, what: ok or r.errors.append((s, what))
     a.go("songs"); a.js("await T.tap('yMarsss');await T.W(200)"); err("a", a.js("return /Playing as/.test(T.$('.who-bar').innerText)"), "the picked name isn't shown")
@@ -336,7 +353,7 @@ def songtap(r):  # someone gets into a room without a tap (an invite link, or th
     def click(t, sel):
         x, y = js(t, "const e=document.querySelector('%s');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]" % sel)
         for k in ("mousePressed", "mouseReleased"): t.do("Input.dispatchMouseEvent", type=k, x=x, y=y, button="left", clickCount=1)
-    clip = "const C=await import([...performance.getEntriesByType('resource')].map(r=>r.name).find(n=>/js\\/clips\\.js/.test(n))),w=C.what();return [w.playing,w.src.startsWith('http'),w.at,!![...document.querySelectorAll('button')].find(b=>b.innerText.startsWith('Tap to turn'))]"
+    clip = "const C=await import([...performance.getEntriesByType('resource')].map(r=>r.name).find(n=>/js\\/clips\\.js/.test(n))),w=C.what();return [w.playing,w.src.startsWith('http'),w.at,!![...document.querySelectorAll('button')].find(b=>b.innerText.startsWith('Tap to turn')),`loaded ${w.ready} of 4, network ${w.net}, error ${w.failed}`,w.src]"
     try:
         a, b, d = Tab(q, "a", DESK), Tab(q, "b", PHONE), Tab(q, "c", PHONE); go(a, r.base + "/#songs")
         js(a, "await T.tap('yMarsss');await T.tap('Start a playlist draft');await T.until(()=>/^#room-/.test(location.hash)&&T.$('.seat'))", True); room = js(a, "return location.hash")
@@ -374,6 +391,100 @@ def mix(part):  # the playlist draft's rules and formula: nobody ends up empty, 
         t = Tab(r); t.go("songs"); out = t.js(f"const mixPart={part};" + (ROOT / "tools/test/mix.js").read_text("utf-8"), timeout=220); r.info = out["info"]
         for e in out["bad"]: r.errors.append(("", e))
     return f
+def saved(r, tabs, n, kind):  # every player with a list leaves one record, a refresh adds none, and nothing else in the Gallery shows it
+    a = tabs[0]; a.js(f"await T.until(()=>Object.keys(JSON.parse(localStorage['club:gallery']||'{{}}')).filter(k=>k.startsWith('song-')).length>={n},6000).catch(()=>{{}})")
+    a.do("Page.reload"); time.sleep(2)
+    for e in json.loads(a.js(ROOM + """const g=Object.entries(JSON.parse(localStorage['club:gallery']||'{}')).filter(([k])=>k.startsWith('song-')),v=g.map(x=>x[1]),bad=[],same=(a,b,t)=>a===b||bad.push(`saved results: ${t} is ${a}, should be ${b}`);
+      same(g.length,%d,'how many');same(new Set(v.map(x=>x.by)).size,g.length,'how many people');same(v.every(x=>x.kind==='%s'&&x.game===s.meta.seed&&x.n===Object.keys(s.players).length),true,'the kind of game');same(v.filter(x=>x.place===1).length>0,true,'a winner');
+      if(s.meta.final)for(const x of v){const u=Object.keys(s.players).find(u=>s.players[u].list===x.by),f=s.meta.final[u];same(x.total,f.total,x.by+' total');same(+Object.values(x.rows).reduce((a,b)=>a+b,0).toFixed(1),+f.total.toFixed(1),x.by+' parts');same(100-x.songs.reduce((a,y)=>a+y.c,0),x.left,x.by+' money')}
+      else for(const x of v)same(Object.values(x.kinds).reduce((a,y)=>a+y[0],0),x.right,x.by+' right answers');
+      return JSON.stringify(bad)""" % (n, kind))): r.errors.append(("a", e))
+    a.go("gallery"); a.js("await T.until(()=>/Gallery/.test(document.querySelector('#app').innerText))"); r.errors += [("a", "a song game shows up in the Gallery")] if a.js("return /undefined|NaN/.test(document.querySelector('#app').innerText)||document.querySelectorAll('#app .poster,#app .board').length>0") else []
+
+
+SEED = """const {DB}=await import('/js/core.js'),Q=await import('/js/quiz.js');await (await import('/js/core.js')).loadRest();const ids=DB.songs.slice(0,60).map(Q.sid),ra={};DB.people.forEach((p,k)=>ra[p.user]=Object.fromEntries(ids.map((id,i)=>[id,1+(i*(k+3)+k*2)%10])));localStorage['club:ratings']=JSON.stringify(ra);"""
+def person(part):
+    who = ("yMarsss", "sgout", "JomDom")[part]
+    def f(r):  # Stats: every tab, with and without ratings, then a rating and a finished game arriving while it's open
+        for seat, size, calm, full in (("a", DESK, False, True), ("b", PHONE, False, True), ("c", DESK, True, False)):
+            t = Tab(r, seat, size, calm, speed=1); err = lambda ok, what: ok or r.errors.append((seat, what)); t.go("draft"); t.js("localStorage.removeItem('club:gallery')")
+            if full: t.js(SEED)
+            else: t.js("localStorage.removeItem('club:ratings')")
+            for tab in ("anime", "songs", "games"):
+                t.go(f"stats-{who}-{tab}"); t.js("await T.until(()=>T.$('.stat')&&!/Loading songs/.test(T.$('.stat').innerText));for(let y=0;y<document.documentElement.scrollHeight;y+=700){scrollTo(0,y);await T.W(90)}await T.W(300)")
+                x = json.loads(t.js("""const s=T.$('.stat');return JSON.stringify({bad:(s.innerText.match(/undefined|NaN|Infinity|\\[object/)||[''])[0],wide:document.documentElement.scrollWidth-innerWidth,n:T.$$('.pn:not([hidden])').length,name:T.$('.hero-c h1').innerText,hand:T.$$('.hand .lot').length,empty:T.$$('.pn:not([hidden]) .pn-b').filter(b=>!b.children.length).length,moves:document.getAnimations().length,tab:T.$('[role=tab][aria-selected=true]').innerText})"""))
+                err(not x["bad"], f"{tab}: the page says {x['bad']}"); err(x["wide"] <= 0, f"{tab}: wider than the screen"); err(x["n"] >= (5 if full or tab != "songs" else 1), f"{tab}: only {x['n']} panels"); err(x["name"] == who and x["hand"] == 5, f"{tab}: the player card is wrong"); err(not x["empty"], f"{tab}: an empty panel"); err(x["tab"].lower() == tab, f"opened {x['tab']} instead of {tab}"); err(not calm or not x["moves"], "something moves with reduced motion")
+                t.js("scrollTo(0,0)"); t.shot("stats-" + tab)
+            # The numbers on the page against a plain count
+            for e in json.loads(t.js("""const {DB,loadLive}=await import('/js/core.js');await loadLive();const p=DB.live.find(x=>x.user==='%s'),H=await(await fetch('data/history.json')).json(),bad=[],n=[...T.$$('.hero-n b')].map(b=>+b.innerText.replace(/,/g,'')),is=(a,b,t)=>Math.abs(a-b)<.06||bad.push(`${t}: the page says ${a}, it should be ${b}`);
+              const sc=p.rows.filter(r=>r.score).map(r=>r.score);is(n[1],p.rows.filter(r=>r.status===2).length,'finished');is(n[2],sc.reduce((a,b)=>a+b,0)/sc.length,'average');is(n[4],H.filter(x=>x.by===p.user&&x.place===1).length,'wins');return JSON.stringify(bad)""" % who)): err(False, e)
+            if not full: continue
+            # Live: a song gets a rating and a game ends. The page changes in place.
+            t.go(f"stats-{who}-songs"); t.js("await T.until(()=>T.$$('.scores b').length);scrollTo(0,700);await T.W(2200)")
+            x = json.loads(t.js("""const y=scrollY,root=T.$('.stat'),n=+T.$$('.hero-n b')[3].innerText,l=JSON.parse(localStorage['club:ratings']),{DB}=await import('/js/core.js'),Q=await import('/js/quiz.js');const b=await(await import('/js/room.js')).backend(false);
+              await b.put({['ratings/%s/'+Q.sid(DB.songs[200])]:10});await T.W(1500);const o={n,now:+T.$$('.hero-n b')[3].innerText,same:root===T.$('.stat'),y:scrollY-y,won:+T.$$('.hero-n b')[4].innerText};
+              await b.put({'gallery/song-TEST-zz_me':{theme:'song',by:'%s',at:Date.now(),game:'zz',kind:'quiz',n:2,place:1,with:['Bo'],total:900,of:10,right:9,kinds:{anime:[9,10]}}});await T.W(1500);o.won2=+T.$$('.hero-n b')[4].innerText;return JSON.stringify(o)""" % (who, who)))
+            err(x["now"] == x["n"] + 1, "a new rating doesn't show up"); err(x["same"] and abs(x["y"]) < 3, "the page jumps when a rating arrives"); err(x["won2"] == x["won"] + 1, "a finished game doesn't show up")
+            # Songs they'd like: ten unrated songs. Only they can rate them, and the list stays where it is.
+            t.go("draft"); t.js("localStorage['club-list']=JSON.stringify('%s')" % who); t.go(f"stats-{who}-songs"); t.js("await T.until(()=>T.$('.like .nums'))")
+            x = json.loads(t.js("""const names=()=>T.$$('.like-t b').map(e=>e.innerText),was=names(),n=+T.$$('.hero-n b')[3].innerText;T.$$('.like')[1].querySelectorAll('.nums button')[2].click();await T.W(1500);const o={n:was.length,dup:new Set(was).size,stay:names().join()===was.join(),real:T.$$('.like')[1].querySelector('.real b')?.innerText,saved:JSON.parse(localStorage['club:ratings'])['%s'],guess:[...T.$$('.like-n:not(.real) b')].map(b=>+b.innerText)};o.saved=Object.keys(o.saved).length;T.$('.likes+.more').click();await T.W(300);o.again=names().filter(x=>was.includes(x)).length;return JSON.stringify(o)""" % who))
+            err(x["n"] == 10 and x["stay"] and x["real"] == "3" and x["again"] == 0 and all(1 <= g <= 10 for g in x["guess"]) and x["guess"] == sorted(x["guess"], reverse=True), f"songs they'd like: {x}")
+            other = "sgout" if who != "sgout" else "JomDom"; t.go(f"stats-{other}-songs"); err(t.js("await T.until(()=>T.$('.like'));return !T.$('.like .nums')"), "can rate songs for somebody else")
+            # Turning a card, filtering by a genre, a song that plays, another player
+            t.go("stats-" + who); t.js("T.$('.hand .flip').click();await T.W(800)"); err(t.js("return !!T.$('.hand .behind')||!!T.$('dialog[open]')"), "a card doesn't turn over")
+            t.js("T.$('dialog[open] button')?.click();T.$('.wheel').scrollIntoView({block:'center'});await T.until(()=>T.$('.wheel.on'));const w=T.$('.wheel svg');w.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));await T.until(()=>!T.$('.filter').hidden,6000)"); err(t.js("return T.$$('.dot-s.dim').length>5"), "the genre doesn't filter the dots"); t.shot("filter")
+            t.js("T.$$('.dots').at(0).scrollIntoView({block:'center'});await T.W(1500)"); t.shot("years"); t.js("T.$('.filter button').click();await T.W(300)"); err(t.js("return T.$('.filter').hidden&&!T.$$('.dot-s.dim').length"), "the filter doesn't clear")
+            other = [w for w in ("yMarsss", "sgout", "JomDom") if w != who][0]; t.js(f"T.$$('.who-t button').find(b=>b.innerText==='{other}').click();await T.W(900)"); err(t.js("return T.$('.hero-c h1').innerText+location.hash") == f"{other}#stats-{other}", "switching player doesn't work")
+        r.errors = [e for e in r.errors if "deezer" not in str(e)]
+    return f
+
+
+def compare(part):
+    def f(r):  # Compare: everyone and each pair, every tab, with and without ratings, then dragging, tapping, sorting and a rating arriving while it's open
+        seat, size, calm, full = (("a", DESK, False, True), ("b", PHONE, False, True), ("c", DESK, True, False))[part]
+        t = Tab(r, seat, size, calm, speed=1); err = lambda ok, what: ok or r.errors.append((seat, what)); t.go("draft"); t.js("localStorage.removeItem('club:gallery');localStorage.removeItem('club:ratings')")
+        if full: t.js(SEED)
+        U = ("yMarsss", "sgout", "JomDom"); pairs = [(U[0], U[1]), (U[0], U[2]), (U[1], U[2])]; who = [None, *pairs] if part == 0 else [None, pairs[part - 1]]
+        for tab in ("shows", "songs", "games"):
+            for p in who:
+                at = f"{tab}{'-' + '--'.join(p) if p else ''}"; t.go("compare-" + at); t.js("await T.until(()=>T.$('.compare')&&!/Loading songs/.test(T.$('.compare').innerText));for(let y=0;y<document.documentElement.scrollHeight;y+=700){scrollTo(0,y);await T.W(90)}await T.W(1000)")
+                x = json.loads(t.js("""const s=T.$('.compare'),st=document.createElement('style');st.textContent='.ln-track span{transition:none!important}';document.head.append(st);return JSON.stringify({bad:(s.innerText.match(/undefined|NaN|Infinity|\\[object/)||[''])[0],wide:document.documentElement.scrollWidth-innerWidth,n:T.$$('.pn:not([hidden])').length,empty:T.$$('.pn:not([hidden]) .pn-b').filter(b=>!b.children.length).length,moves:document.getAnimations().length,off:T.$$('.mn.off').length,tab:T.$('[role=tab][aria-selected=true]').innerText,over:T.$$('.ln').filter(e=>(e.classList.add('on'),e.offsetParent)).filter(e=>{const l=[...e.querySelectorAll('.ln-track span')].map(m=>m.getBoundingClientRect()).sort((a,b)=>a.left-b.left);return l.some((b,i)=>i&&b.left<l[i-1].right-8)}).length})"""))
+                err(not x["bad"], f"{at}: the page says {x['bad']}"); err(x["wide"] <= 0, f"{at}: wider than the screen"); err(x["n"] >= (3 if full or tab != "songs" else 1), f"{at}: only {x['n']} panels"); err(not x["empty"], f"{at}: an empty panel"); err(x["tab"].lower() == tab, f"{at}: opened {x['tab']}"); err(x["off"] == (1 if p else 0), f"{at}: the wrong people are in front"); err(not calm or not x["moves"], f"{at}: something moves with reduced motion"); err(not x["over"], f"{at}: {x['over']} lines have marks on top of each other")
+                t.js("scrollTo(0,0)"); t.shot("compare-" + at)
+        # The numbers against a plain count
+        t.go("compare"); t.js("await T.until(()=>T.$$('.ml').length===3);await T.W(1300)")
+        for e in json.loads(t.js("""const {DB}=await import('/js/core.js'),H=await(await fetch('data/history.json')).json(),bad=[],is=(a,b,t)=>a===b||bad.push(`${t}: the page says ${a}, it should be ${b}`),P=DB.live,done=P.map(p=>new Set(p.rows.filter(r=>r.status===2).map(r=>r.a.id)));
+          const part=k=>+T.$$('.vn').find(e=>e.dataset.k===k)?.querySelector('text').textContent;is(part(P.map(p=>p.user).join('+')),[...done[0]].filter(i=>done[1].has(i)&&done[2].has(i)).length,'seen by all');is(part(P[0].user),[...done[0]].filter(i=>!done[1].has(i)&&!done[2].has(i)).length,'seen by one');
+          const m=(a,b)=>{const y=new Map(b.rows.filter(r=>r.score).map(r=>[r.a.id,r.score])),l=a.rows.filter(r=>r.score&&y.has(r.a.id)).map(r=>[r.score,y.get(r.a.id)]),n=l.length,s=f=>l.reduce((t,x)=>t+f(x),0),X=s(x=>x[0]),Y=s(x=>x[1]);return Math.round(100*(n*s(x=>x[0]*x[1])-X*Y)/Math.sqrt((n*s(x=>x[0]**2)-X*X)*(n*s(x=>x[1]**2)-Y*Y)))+'%'};
+          const say=(a,b)=>T.$$('.ml').find(e=>e.getAttribute('aria-label').startsWith(a.user+' and '+b.user))?.innerText;for(const [i,j] of [[0,1],[0,2],[1,2]])is(say(P[i],P[j]),m(P[i],P[j]),P[i].user+' and '+P[j].user);
+          T.$$('.tabs button')[2].click();await T.W(1500);const g={};for(const x of H)(g[x.game]??={})[x.by]=x;const over=(a,b)=>Object.values(g).filter(x=>x[a]&&x[b]&&x[a].place<x[b].place).length;const rows=T.$('.tugs').querySelectorAll('.tug');[[0,1],[0,2],[1,2]].forEach(([i,j],k)=>{const s=rows[k].querySelectorAll('strong');is(+s[0].innerText,over(P[i].user,P[j].user),'games '+P[i].user);is(+s[1].innerText,over(P[j].user,P[i].user),'games '+P[j].user)});return JSON.stringify(bad)""")): err(False, e)
+        # Two taps make a pair, a third goes back. A drag is not a tap, and the circle comes back.
+        t.go("compare"); t.js("await T.until(()=>T.$$('.ml').length===3);await T.W(1300)"); x = t.js("""const m=T.$$('.mn'),at=e=>{const b=e.getBoundingClientRect();return[b.x+b.width/2,b.y+b.height/2]},go=(e,k,x,y)=>e.dispatchEvent(new PointerEvent(k,{pointerId:1,clientX:x,clientY:y,bubbles:true,button:0})),a=at(m[1]);m[1].setPointerCapture=()=>{};go(m[1],'pointerdown',...a);go(m[1],'pointermove',a[0]-60,a[1]-30);await T.W(300);const b=at(m[1]);go(m[1],'pointerup',a[0]-60,a[1]-30);m[1].click();await T.W(1600);const c=at(m[1]),still=location.hash;m[0].click();await T.W(100);m[2].click();await T.W(400);const pair=location.hash;m[0].click();await T.W(400);return[Math.hypot(b[0]-a[0],b[1]-a[1]),Math.hypot(c[0]-a[0],c[1]-a[1]),still,pair,location.hash]""")
+        err(x[0] > 20, f"a circle can't be dragged: {x}"); err(x[1] < 4, f"a dragged circle doesn't come back: {x}"); err(x[2] == "#compare" and x[3] == "#compare-yMarsss--JomDom" and x[4] == "#compare", f"tapping the circles is wrong: {x[2:]}")
+        t.go("versus-yMarsss--sgout"); err(t.js("await T.until(()=>T.$('.compare'));return location.hash") == "#compare-yMarsss--sgout", "an old Versus link doesn't work")
+        err(t.js("await T.until(()=>T.$('.vn'));T.$('.vn').dispatchEvent(new MouseEvent('click',{bubbles:true}));await T.W(300);return /^Only yMarsss/.test(T.$('.tray-h').innerText)&&T.$$('.vn.sel').length===1"), "tapping the overlap does nothing")
+        if full:
+            t.go("compare-songs"); t.js("await T.until(()=>T.$$('.rk').length===10)")
+            x = json.loads(t.js("""const o={},v=()=>T.$$('.rk>strong').map(e=>+e.innerText),tap=async s=>{T.$$('.wrap-p button').find(b=>b.innerText===s).click();await T.W(900)};o.best=v();T.$('.pn .more').click();await T.W(300);o.all=T.$$('.rk').length;await tap('Worst');o.worst=v();await tap('Biggest fights');o.fights=v();await tap('sgout');o.sgout=v();T.$('.rank').scrollIntoView({behavior:'instant'});await T.W(200);
+              const root=T.$('.compare'),y=scrollY,{DB}=await import('/js/core.js'),Q=await import('/js/quiz.js'),b=await(await import('/js/room.js')).backend(false),n=+T.$('.hero-n b').innerText,id=Q.sid(DB.songs[200]);await b.put({['ratings/yMarsss/'+id]:10,['ratings/sgout/'+id]:10,['ratings/JomDom/'+id]:10});await T.W(1700);o.live=[+T.$('.hero-n b').innerText-n,root===T.$('.compare'),scrollY-y];return JSON.stringify(o)"""))
+            down = lambda l: l == sorted(l, reverse=True); err(down(x["best"]) and down(x["fights"]) and down(x["sgout"]) and down(x["worst"][::-1]), f"the chart is in the wrong order: {x}"); err(x["all"] > 40 and len(x["worst"]) == 20, f"the chart has {x['all']} and {len(x['worst'])} songs"); err(x["live"][0] == 1 and x["live"][1] and abs(x["live"][2]) < 3, f"a new rating doesn't show up in place: {x['live']}"); t.shot("chart")
+        # Two people, and four: every panel still works
+        x = t.js("""const {DB}=await import('/js/core.js'),C=await import('/js/compare.js'),all=DB.live,bad=[];location.hash='#draft';await T.W(300);for(const l of [all.slice(0,2),[...all,{...all[0],user:'Fourth',color:'#ff9be0',rows:all[1].rows}]])for(const tab of ['shows','songs','games']){DB.live=l;const p=C.comparePage(tab);T.$('#app').replaceChildren(...p.nodes);await T.W(700);if(T.$$('.mn').length!==l.length||T.$$('.pn:not([hidden])').length<1||/undefined|NaN/.test(T.$('.compare').innerText))bad.push(tab+' with '+l.length);p.stop()}DB.live=all;return bad.join()"""); err(not x, f"breaks for {x}")
+        r.errors = [e for e in r.errors if "deezer" not in str(e)]
+    return f
+
+
+def fresh(r):  # today's lists reach the Stats pages, also with a show the games don't have, and never the games
+    t = Tab(r, "", DESK); t.go("stats-sgout")
+    for e in json.loads(t.js("""const C=await import(T.src?.('core')||[...document.querySelectorAll('link[rel=modulepreload]')].map(l=>l.href).find(h=>h.includes('/js/core.js'))),bad=[];await C.loadLive();
+      if(!C.DB.live)bad.push('the daily lists did not load');else{const f=await(await fetch('data/live.json')).json();for(const p of f.people){const q=C.DB.live.find(x=>x.user===p.user);if(q.rows.length!==p.list.length)bad.push(p.user+' is missing shows');if(q.rows.some(r=>!r.a.t||!r.a.id))bad.push(p.user+' has a show without a name')}
+        if(C.DB.people===C.DB.live)bad.push('the games use the daily lists')}
+      if(!document.getElementById('updated').innerText.includes(C.DB.updated))bad.push('the date is wrong');return JSON.stringify(bad)""")): r.errors.append(("", e))
+    t.do("Network.enable"); t.do("Network.setBlockedURLs", urls=["*live.json*"]); t.go("stats-JomDom"); t.do("Page.reload"); time.sleep(1.5)
+    if "JomDom" not in t.js("return document.querySelector('#app').innerText"): r.errors.append(("", "Stats is empty when the daily lists don't load"))
+    r.errors = [e for e in r.errors if "live.json" not in str(e) and "ERR_BLOCKED" not in str(e)]
+
+
 def songmix(how):
     def f(r):  # a whole playlist draft. three: with votes and one player's clips blocked. two: only points. leave: the host closes the page. none: nobody bids
         n = 2 if how in ("two", "none") else 3
@@ -397,20 +508,18 @@ def songmix(how):
         for e in out[0]: r.errors.append(("b", e))
         titles = {t.js("return T.$('h1').innerText") for t in rest}
         if len(titles) > 1: r.errors.append(("", f"screens disagree on the winner: {titles}"))
+        if how in ("three", "two"): saved(r, rest, n, "mix")
     return f
 def pages(r):
     for seat, size, calm in (("a", DESK, False), ("b", PHONE, False), ("c", DESK, True)):
         t = Tab(r, seat, size, calm, speed=1)
-        for p in ("home", "stats", "stats-yMarsss", "versus", "versus-yMarsss--sgout", "draft", "songs", "gallery", "room-ZZZZ"):
+        for p in ("home", "stats", "stats-yMarsss", "compare", "draft", "songs", "gallery", "room-ZZZZ"):
             if p == "gallery" and not calm:  # a build saved by the version before galaxy cards
                 t.js("""const A=await import('/js/auction.js'),{DB}=await import('/js/core.js'),ids=Object.keys(DB.anime).filter(i=>DB.anime[i].ch?.length>1).slice(0,8);
                   const old={name:'Old one',by:'sgout',color:'#ff4d5e',theme:'best',final:57.3,at:1,picks:[{slot:'story',id:+ids[0],c:3}]};localStorage['club-solo']=JSON.stringify([{...old,id:'x'}]);localStorage['club:gallery']=JSON.stringify({OLD0:old,OLD1:{name:"yMarsss's anime",by:'yMarsss',color:'#2347ff',theme:'auction',genre:Object.keys(A.GENRES)[0],title:'A test build',final:90.1,won:true,at:1,
                     picks:A.SLOTS.map(([slot],i)=>({slot,id:+ids[i],c:i+1,...(slot==='lead'?{ch:[0,1]}:{}),...(i===1?{sp:{kind:'flop',owner:'sgout',score:1}}:i===2?{sp:{kind:'signature',owner:'sgout'}}:{})}))}})""")
             t.go(p); t.js("await testReal(150)"); t.shot("page-" + p)
             if p == "gallery" and not calm and t.js("return T.$$('#app .poster').length") != 3: r.errors.append((seat, "an old build is missing from the Gallery"))
-            if p.startswith("versus"):
-                n = t.js("const S=await import('/js/stats.js'),{DB}=await import('/js/core.js'),n=[T.$$('.web circle').length,T.$$('.web rect').length,DB.people.length],all=DB.people;let bad='';for(const l of [all.slice(0,2),[...all,{...all[0],user:'Fourth',rows:all[1].rows}]]){DB.people=l;const g=S.group(l);if(S.versusPage().length<4||g.pairs.length!==l.length*(l.length-1)/2)bad=l.length+' people'}DB.people=all;return[...n,bad]")
-                if n[0] != n[2] or n[1] != n[2] * (n[2] - 1) / 2 or n[3]: r.errors.append((seat, f"versus is wrong: {n}"))
             if len(t.js("return T.$('#app').innerText")) < 40: r.errors.append((seat, "empty page: " + p))
         if calm:  # reduced motion: nothing may move, and no full-screen reveal
             n = t.js("location.hash='#draft';await T.W(300);const m=await import('/js/stage.js');m.takeover({ten:'x'},Object.keys((await import('/js/core.js')).DB.anime)[0]);return document.getAnimations().length+(T.$('.nova')?100:0)")
@@ -496,7 +605,7 @@ def sums(r):  # points shown have to add up, labels have to follow the ratings, 
     if not 40 <= g["wins"] <= 58: r.errors.append(("", f"going for glitched cards wins {g['wins']}%"))
     r.info = f"{s['cards']} cards add up, {s['neg']} below zero; {l['by']}; going for glitched cards wins {g['wins']}% ({g['took']} against {g['avoided']} a game)"
 
-ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songlobby": songlobby, "songmemory": songmemory, "songtap": songtap, "draftlobby": draftlobby, "songday": songday, "songstory": songstory, "songkinds": songkinds, "songfull": songfull, "quiz": quiz, **{f"mix{i + 1}": mix(i) for i in range(3)}, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
+ALL = {"variety": variety, "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songlobby": songlobby, "songmemory": songmemory, "songtap": songtap, "draftlobby": draftlobby, "songday": songday, "songstory": songstory, "songkinds": songkinds, "songours": songours, "songfull": songfull, "quiz": quiz, **{f"mix{i + 1}": mix(i) for i in range(3)}, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "fresh": fresh, **{f"person{i + 1}": person(i) for i in range(3)}, **{f"compare{i + 1}": compare(i) for i in range(3)}, "update": update, "cards": cards, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):

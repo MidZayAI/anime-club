@@ -12,7 +12,7 @@ import {ratings} from "./taste.js";
 import {bonuses,goalOf,goalSays} from "./bonus.js";
 import {countScreen,crownScreen,pickScreen,sumUp,why} from "./mixend.js";
 import {mark} from "./heard.js";
-import {CARD,M,VERSION,averages,bonusOf,buildMix,canBuy,enter,freeze,isBig,lotOf,mixMoments,most,pace,quality,rescore,rivals,scoreAll,setOf,songAt,tableOf} from "./mix.js";
+import {CARD,M,VERSION,averages,bonusOf,buildMix,canBuy,enter,freeze,isBig,lotOf,lovers,mixMoments,most,pace,quality,rescore,rivals,scoreAll,setOf,songAt,tableOf,valuesOf} from "./mix.js";
 
 const NIGHT="#14121f",ui={};
 // When a song's entrance starts and its bidding opens
@@ -71,7 +71,7 @@ function playScreen(room,later){
       if(before<=0&&!sent&&over()&&(host||x>lot.ends+2000)){sent=true;send({[`lots/${r}/sold`]:{n:String(n),at:room.stamp()}},[`lots/${r}/sold`]).then(()=>setTimeout(()=>sent=false,1500))}};
     const act=h("div.pb-act"+(mine?".winning":""),{},h("p.pb-say",{role:"status"},say),h("div.time",{},bar),inIt?h("div.pb-bids",{style:`--k:${buttons.length+1}`},buttons,pass):null);tick();later(setInterval(tick,80));
     return shell(open()?"":".pre-bid",meta.roundAt-now,songCard(q,{tag:tagFor(q),big:true,id:"mix-cover",late:meta.roundAt-now}),[isBig(q)&&h("p.pb-claim",{},claim(q)),price(lot.c,top,"No bids yet"),act,tapFor(room)],
-      [shelves(room,t,{lead:top,out:lot.out}),inIt&&goalLine(meta,me,setOf(me,t.won,players,meta),players[me]?.list),cfg.bonus!==false&&h("details.pl-help",{open:!!ui.help,ontoggle:e=>{ui.help=e.target.open}},h("summary",{},"Bonuses you can earn"),bonusCards(bonuses([],most(meta)-2)))])}
+      [shelves(room,t,{lead:top,out:lot.out}),inIt&&goalLine(meta,me,valuesOf(me,t.won,players,meta),players[me]?.list),inIt&&chase(room,t)])}
 
   // Sold: the hammer, a stamp across the card, and it flies to its new owner. The song plays on.
   const age=now-lot.sold.at,win=lot.uid,name=players[win]?.name,love=quality(song,meta),stay=!win?M.none:isBig(q)?M.big:M.sold,end=lot.sold.at+stay,pts=win?bonusOf(q,win,players,meta.taste):0;
@@ -81,7 +81,7 @@ function playScreen(room,later){
   if(win&&!landed){const id=setInterval(()=>{if(room.now()<flyAt)return;clearInterval(id);if(ui.flown!==r){ui.flown=r;fly(win,r)}},50);later(id)}
   return shell(".is-sold",lot.sold.at-now,h("div.pb-hold"+(landed?".gone":""),{id:"mix-cover"},songCard(q,{tag:tagFor(q),stamp:win?"Sold":"No bids",late:lot.sold.at-now,love,big:true})),
     [price(lot.c,win,"Nobody wanted it"),h("div.pb-act.done",{},h("p.pb-say",{role:"status"},win?joke(name,lot.c,q,love):love>=7.5?"Nobody took it. Ouch.":"Nobody took it."),q.k&&win&&h("p.pb-pts",{},q.k==="signature"&&pts===3?`Stolen from ${q.o}, +3`:(q.k==="rust"||q.k==="banned")&&!pts?`${CARD[q.k][0]}, but ${name} likes it. No penalty`:`${CARD[q.k][0]}, ${pts?sign(pts):"nothing"}`)),tapFor(room)],
-    [shelves(room,t,{lead:win,landing:win&&!landed?r:null}),inIt&&goalLine(meta,me,setOf(me,t.won,players,meta),players[me]?.list)])}
+    [shelves(room,t,{lead:win,landing:win&&!landed?r:null}),inIt&&goalLine(meta,me,valuesOf(me,t.won,players,meta),players[me]?.list),inIt&&chase(room,t)])}
 // The cover flies from the stage into the winner's playlist.
 function fly(u,r){
   const from=document.getElementById("mix-cover")?.querySelector("img"),mini=document.getElementById(`mini-${u}-${r}`);if(!mini)return;const land=()=>{mini.classList.remove("landing");mini.classList.add("landed");sfx.buy(6)};
@@ -91,8 +91,14 @@ function fly(u,r){
 // Listening to one song, away from what the room hears
 const hear=(key,id)=>{unlock();ui.song=key;loop(id,{up:.3,v:.7}).catch(()=>{})};
 const tracks=(l,meta,count=99)=>h("ol.tracks",{},l.map((x,i)=>{const s=songOf(x.s);return h("li"+(i>=count?".rest":""),{},h("i",{},i<count?i+1:"–"),h("button",{"data-quiet":"","aria-label":"Play "+s.n,onclick:()=>hear("pick"+x.s,x.s)},"▶"),h("div",{},h("b",{},s.n),h("span",{},`${s.by}. ${show(s).t}`)),h("em",{title:"Quality"},quality(s,meta).toFixed(1)),h("strong",{},x.free?"Free":`$${x.c}`))}));
-const goalLine=(meta,uid,l,list)=>{const g=meta.goals?.[uid];if(!g)return null;const x=goalOf(g,l,{uid,list});return h("p.pl-goal"+(x.ok?".on":""),{},h("b",{},"Secret goal"),h("span",{},`${goalSays(g)}${x.n>1&&!x.ok?` (${x.has} of ${x.n})`:""}`),h("strong",{},x.ok?"✓ +3":"+3"))};
-const bonusCards=l=>h("div.pl-bonus",{},l.map(b=>h("div"+(b.on?".on":""),{},h("b",{},b.t),h("span",{},b.d),h("strong",{},`${b.on?"✓ ":""}+${b.pts}`))));
+const goalLine=(meta,uid,l,list)=>{const g=meta.goals?.[uid];if(!g)return null;const x=goalOf(g,l,{uid,list});return h("p.pl-goal"+(x.ok?".on":""),{},h("b",{},"Secret goal"),h("span",{},`${goalSays(g)}${x.n>1&&!x.ok?` (${x.has} of ${x.n})`:""}`),h("strong",{},x.ok?"✓ +5%":"+5%"))};
+// How close your own playlist is to every bonus. Open it to see what each one asks for.
+function chase(room,t){
+  const {meta,players}=room.state,me=room.uid;if(meta.cfg?.bonus===false)return null;
+  const l=bonuses(setOf(me,t.won,players,meta),most(meta)-2,lovers(meta,players)),had=ui.had,now=new Set(l.filter(b=>b.on).map(b=>b.k));ui.had=now;if(had&&[...now].some(k=>!had.has(k)))sfx.combo();
+  return h("details.pl-help",{open:!!ui.help,ontoggle:e=>{ui.help=e.target.open}},
+    h("summary",{},h("b",{},"Bonuses"),l.map(b=>h("span.chase"+(b.on?".on":""),{style:`--p:${b.has/b.n}`},h("span",{},b.on?`✓ ${b.t}`:`${b.t} ${b.has}/${b.n}`,b.at&&h("small",{},` ${b.at}`))))),
+    h("div.pl-bonus",{},l.map(b=>h("div"+(b.on?".on":""),{},h("b",{},b.t),h("span",{},b.d),h("strong",{},`${b.on?"✓ ":""}+10%`)))),h("p.small",{},"Each adds 10% of what your songs earn. Two of them count."))}
 
 // ---- the result
 // The game that was just played, under every other way to score it. Nothing here changes the result.

@@ -91,6 +91,7 @@ const visible=(g,sp,sold)=>g.rule==="blind"&&!sold?{kind:sp.kind==="big"||VARIAN
 
 function rates(g,id,user){
   const all=[...new Set(g.lists)].map(u=>[u,ratingOf(u,id)]),mine=user&&all.find(x=>x[0]===user)[1],rest=all.filter(x=>x[0]!==user&&x[1]);
+  if(g.plain)return h("span.rate",{},all.map(([u,r])=>r?h("span.by",{},h("span.dot",{style:`--c:${listColor(u)}`}),`${u} ${r}`):null)); // the Stats page
   return[user&&h("span.rate",{},mine?[h("b",{},mine),h("span",{},"/10 from you"),fairly(user,mine)!==mine&&h("span.as",{},`counts as ${fairly(user,mine)}`)]:h("span",{},mine===0?"Not rated":"Not on your list")),rest.length>0&&h("span.rate",{},rest.map(([u,r])=>h("span.by",{},h("span.dot",{style:`--c:${listColor(u)}`}),`${u} ${r}`,fairly(u,r)!==r&&` (as ${fairly(u,r)})`)))]}
 const fits=id=>h("span.fits",{},Object.keys(GENRES).filter(k=>belongs(id,k)).map(k=>h("span",{},GENRES[k][0])));
 export function face(g,id,sp,user,{sold,since=9e9,age=9e9,big,back,tag,dear,hints}={}){

@@ -13,8 +13,9 @@ def git(*a): return subprocess.run(["git", *a], cwd=ROOT, check=True, capture_ou
 
 
 def stamp():
-    """Gives every file an address that changes when the file does, so old and new code can't mix."""
-    files = [*sorted((ROOT / "js").glob("*.js")), *sorted((ROOT / "data").glob("*.json")), *sorted((ROOT / "audio").glob("*.mp3")), ROOT / "style.css"]
+    """Gives every file an address that changes when the file does, so old and new code can't mix.
+    Not live.json: a job replaces it every day, so the site always asks for the newest one."""
+    files = [*sorted((ROOT / "js").glob("*.js")), *(p for p in sorted((ROOT / "data").glob("*.json")) if p.name != "live.json"), *sorted((ROOT / "audio").glob("*.mp3")), ROOT / "style.css"]
     v = {p.relative_to(ROOT).as_posix(): hashlib.sha256(body(p)).hexdigest()[:10] for p in files}
     js, data = [f for f in v if f.startswith("js/")], [f for f in v if f.startswith("data/")]
     page = ROOT / "index.html"
@@ -69,7 +70,8 @@ def main():
     t = time.time()
     if git("status", "--porcelain"): git("commit", "-m", args[0])
     branch = git("branch", "--show-current")
-    if branch != "main": git("switch", "main"); git("merge", "--ff-only", branch)
+    git("fetch", "origin", "main"); git("rebase", "origin/main")  # the daily lists may have been published since
+    if branch != "main": git("switch", "main"); git("merge", "--ff-only", "origin/main"); git("merge", "--ff-only", branch)
     git("push", "origin", "main")
     bad = live(build)
     print(f"Published, but {bad}" if bad else f"Live after {time.time() - t:.0f} seconds: {LIVE}")

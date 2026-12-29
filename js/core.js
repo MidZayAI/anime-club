@@ -1,5 +1,5 @@
 // Shared helpers and the loaded data.
-export const DB={anime:{},people:[],songs:[],scores:{},signatures:{},byTitle:{},updated:"",ready:false};
+export const DB={anime:{},people:[],songs:[],scores:{},signatures:{},byTitle:{},updated:"",ready:false,live:null};
 // index.html lists a fingerprint for every file, so a changed file gets a new address and an unchanged one comes from the browser's own copy.
 const get=(f,x)=>{const v=window.FILES?.[f];return fetch("data/"+f+(v?"?v="+v:""),{cache:v?"default":"no-cache",...x}).then(r=>{if(!r.ok)throw Error(f);return r.json()})};
 // First what every page needs, then the rest while the first page is already showing.
@@ -8,6 +8,14 @@ export const load=()=>first??=Promise.all([get("people.json"),get("anime.json"),
   DB.byTitle={};for(const id in anime){anime[id].id=+id;DB.byTitle[anime[id].t]??=anime[id]}
   DB.anime=anime;DB.scores=scores;DB.signatures=signatures;DB.updated=people.updated;
   DB.people=people.people.map(p=>({...p,on:onColor(p.color),rows:p.list.map(([id,status,score,eps])=>({a:anime[id],status,score,eps})).filter(r=>r.a)}))});
+// Today's lists, for the Stats pages. Games keep the ones above, so cards and prices never change halfway through (tools/daily.py).
+let fresh=null;
+export const loadLive=()=>fresh??=load().then(()=>get("live.json")).then(({updated,people,anime})=>{
+  for(const id in anime){anime[id].id=+id;DB.anime[id]??=anime[id]}const show=id=>DB.anime[id];
+  DB.updated=updated;DB.live=people.map(p=>({...p,on:onColor(p.color),rows:p.list.map(([id,status,score,eps])=>({a:show(id),status,score,eps})).filter(r=>r.a)}))}).catch(()=>{});
+// Song games from before results were saved online
+let past=null;export const loadPast=()=>past??=get("history.json").catch(()=>{past=null;return[]});
+export const folks=()=>DB.live||DB.people;
 // Characters and songs, for rooms, the song game and the Gallery.
 export const loadRest=()=>rest??=Promise.all([get("cast.json"),get("songs.json").catch(()=>[]),load()]).then(([cast,songs])=>{for(const id in cast)if(DB.anime[id])DB.anime[id].ch=cast[id];DB.songs=songs;DB.ready=true}).catch(e=>{rest=null;throw e});
 export const WATCHING=1,DONE=2,HOLD=3,DROPPED=4,PLAN=6;

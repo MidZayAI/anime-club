@@ -3,31 +3,31 @@ import {DB,avg} from "./core.js";
 
 /* Every function here gets songs as mix.js works them out:
    {song, show, info: the round it came up in, like: what its owner thinks of it, love: 0 to 10, c: price} */
-export const BONUS_MAX=5,GOAL=3;
+export const BONUS=.1,BONUS_TOP=2,GOAL=.05; // parts of what the songs earn: for each bonus, how many bonuses count, for the secret goal
 const decade=x=>x.show.y&&Math.floor(x.show.y/10)*10;
 const most=(l,f)=>{const m={};for(const x of l)for(const k of[f(x)].flat())if(k)m[k]=(m[k]||0)+1;return Object.entries(m).sort((a,b)=>b[1]-a[1])[0]||["",0]};
 const hated=x=>x.info?.e==="rust",gem=x=>!!x.song.lb?.some(l=>l==="under"||l==="deep"),big=x=>!!x.info?.e&&!hated(x);
-export const needOf=n=>Math.max(3,Math.ceil(n*2/3)); // how many songs make a theme
+const BROAD=["Award Winning","Action","Comedy","Drama","Fantasy","Shounen","Seinen","Shoujo","Josei","Kids"]; // so common that almost any playlist has four, and who a show is made for
+const lower=g=>g==="Sci-Fi"?"sci-fi":g.toLowerCase();
 
-// Every bonus: name, what it asks for, points, whether this playlist has it. own: every song they bought, also the ones that don't count. fans: for every player with a list, whether they love a song.
-export function bonuses(l,n,fans=[],own=l){
-  const need=needOf(n),ages=Math.min(4,Math.max(2,Math.round(n*.6)));
-  const era=most(l,decade),genre=most(l,x=>(x.show.g||[]).filter(g=>g!=="Award Winning")),artist=most(l,x=>x.song.by),theme=artist[1]>1?`Two by ${artist[0]}`:genre[1]>=need?`${genre[1]} ${genre[0]} songs`:era[1]>=need?`${era[1]} songs from the ${era[0]}s`:"";
+// Every bonus: name, what it asks for, how far this playlist is (has of n, on: got it), at: what it's about. fans: for every player with a list, whether they love a song.
+export function bonuses(l,n,fans=[]){
+  const need=Math.max(3,Math.ceil(n*.6)),ages=Math.min(4,need),[genre,g]=most(l,x=>(x.show.g||[]).filter(k=>!BROAD.includes(k))),[artist,a]=most(l,x=>x.song.by),all=n<5?1:2;
   return[
-    ["skips","No skips","Every song you own is a 6 or better",2,own.length>0&&own.every(x=>x.love>=6)],
-    ["theme","Theme",theme||`${need} songs of one genre or decade, or 2 by one artist`,2,!!theme],
-    ["travel","Time traveler",`Songs from ${ages} decades`,2,new Set(l.map(decade).filter(Boolean)).size>=ages],
-    ["all","For everyone",n<5?"A favorite of every player":"Two favorites of every player",2,fans.length>1&&fans.every(f=>l.filter(f).length>1||n<5&&l.some(f))]
-  ].map(([k,t,d,pts,on])=>({k,t,d,pts,on:!!on}))}
+    ["theme","Theme",`${need} songs of one genre. Action, comedy, drama and fantasy don't count`,g,need,genre&&lower(genre)],
+    ["artist","Double feature","Two songs by one artist",a,2,a>1?artist:""],
+    ["all","Crowd pleaser",n<5?"A song everybody loves":"Two songs everybody loves",fans.length>1?l.filter(x=>fans.every(f=>f(x))).length:0,all,""],
+    ["travel","Time traveler",`Songs from ${ages} decades`,new Set(l.map(decade).filter(Boolean)).size,ages,""]
+  ].map(([k,t,d,has,n,at])=>({k,t,d,has:Math.min(has,n),n,at:at||"",on:has>=n}))}
 
-/* Secret goals: what it says, whether a song counts, how many you need, and how many have to come up before it's dealt.
+/* Secret goals count every song you own, also the ones that don't score. For each: what it says, whether a song counts, how many you need, and how many have to come up before it's dealt.
    me: {list, uid}. g: a genre, for the goal that needs one. */
 const GOALS={
   ten:{say:"A song from a show somebody else gave 10/10",hit:(x,me)=>x.tens.some(u=>u!==me.list),n:1,least:2},
   old:{say:"Two songs from before 2010",hit:x=>x.show.y&&x.show.y<2010,n:2,least:4},
   fresh:{say:"Two songs from 2022 or later",hit:x=>x.show.y>=2022,n:2,least:4},
-  genre:{say:g=>`Two ${g==="Sci-Fi"?"sci-fi":g.toLowerCase()} songs`,hit:(x,me,g)=>x.show.g?.includes(g),n:2,least:4},
-  hated:{say:"A hated song. Yes, on purpose",hit:hated,n:1,least:1},
+  genre:{say:g=>`Three ${lower(g)} songs`,hit:(x,me,g)=>x.show.g?.includes(g),n:3,least:6},
+  hated:{say:"A song worth 3.5 or less. Yes, on purpose",hit:x=>hated(x)||x.love<=3.5,n:1,least:1},
   shiny:{say:"A gold, prismatic or glitched song",hit:x=>["gold","prism","glitch"].includes(x.info?.k),n:1,least:2},
   thief:{say:"A song from someone else's signature show",hit:(x,me)=>x.info?.k==="signature"&&x.info.o!==me.list,n:1,least:1},
   main:{say:"A main event song",hit:x=>x.info?.e==="main",n:1,least:1},
@@ -39,7 +39,7 @@ export function goalOf(g,l,me){const x=GOALS[g?.k];if(!x)return null;const has=l
 // One for everyone, never the same one twice while there are others left. all: every song that will come up.
 const NARROW=["Romance","Sci-Fi","Sports","Horror","Mystery","Supernatural","Slice of Life","Suspense"];
 export function dealGoals(players,all,shuffled){
-  const used=new Set(),out={},genres=shuffled(NARROW.filter(g=>all.filter(x=>x.show.g?.includes(g)).length>=4));
+  const used=new Set(),out={},genres=shuffled(NARROW.filter(g=>all.filter(x=>x.show.g?.includes(g)).length>=6));
   for(const p of players){const can=shuffled(Object.keys(GOALS)).filter(k=>GOALS[k].money||(k!=="genre"||genres.length)&&all.filter(x=>GOALS[k].hit(x,p,genres[0])).length>=GOALS[k].least),k=can.find(k=>!used.has(k))||can[0];used.add(k);out[p.uid]=k==="genre"?{k,g:genres[0]}:{k}}
   return out}
 

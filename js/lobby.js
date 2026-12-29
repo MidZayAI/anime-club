@@ -2,6 +2,7 @@
 import {DB,h,num,store} from "./core.js";
 import {artFor,frame,smallCards} from "./frame.js";
 import {unlock} from "./clips.js";
+import {ratings} from "./taste.js";
 import {forget,heardBy,myHeard} from "./heard.js";
 import {leadOf} from "./ask.js";
 import {startPlaylist} from "./playlist.js";
@@ -18,7 +19,7 @@ function settings(room,players,x){
   const cfg=cfgOf(room.state.meta),save=v=>{const next={...cfg,...v};store.set("club-songs-cfg2",next);if(next.mode==="mix")store.set("club-mix-cfg2",next);room.put({"meta/cfg":next})},flip=(l,x)=>l.includes(x)?l.filter(y=>y!==x):[...l,x],same=p=>Object.keys(BASE).every(k=>SCORING.includes(k)||JSON.stringify({...BASE,...p}[k])===JSON.stringify(cfg[k]));
   const chips=(name,all,on,pick)=>h("div.set",{},h("h3",{},name),h("div.chips-set",{role:"group","aria-label":name},all.map(([k,t])=>h("button",{"aria-pressed":String(on(k)),onclick:()=>pick(k)},t)))),pickOne=(k,all)=>[all,x=>cfg[k]===x,x=>save({[k]:x})];
   const year=(k,t)=>h("label",{},t,h("select",{id:"year-"+k,onchange:e=>save({[k]:+e.target.value})},h("option",{value:0},k==="from"?"Any":"Now"),YEARS.map(y=>h("option",{value:y,selected:cfg[k]===y},y))));
-  if(cfg.mode==="mix")x.watch(); // the draft needs everyone's ratings when it starts
+  x.watch(); // the draft and the questions about you need everyone's ratings when a game starts
   const mix=cfg.mode==="mix",bid=!!cfg.mode,alone=bid&&players.length<2,need=mix?cfg.each*players.length+players.length:cfg.rounds,rulesHere=[...rulesFor(players,cfg)];
   const d=h("details.custom",{open:!!ui.custom,ontoggle:e=>ui.custom=e.target.open},h("summary",{},"Customize"),h("div.sets",{},
     chips("How hard to recognize",[1,2,3,4].map(k=>[k,TIERS[k]]),k=>cfg.tiers.includes(k),k=>{const t=flip(cfg.tiers,k).sort();t.length&&save({tiers:t})}),
@@ -33,7 +34,7 @@ function settings(room,players,x){
     !mix&&h("div.set",{},h("h3",{},"House rule"),h("select",{id:"song-rule","aria-label":"House rule",onchange:e=>save({rule:e.target.value})},[["none","Off"],["wheel","Spin the wheel"],...Object.entries(RULES).filter(([k])=>!bid||rulesHere.includes(k)||k===cfg.rule).map(([k,[t]])=>[k,t])].map(([k,t])=>h("option",{value:k,selected:cfg.rule===k},t))),RULES[cfg.rule]&&h("p.small",{},RULES[cfg.rule][1])),
     myHeard()&&h("div.set",{},h("h3",{},"Songs you've heard"),h("p.small",{},`${mix?"":"About 4 of 5 songs in a game are new to everyone in the room. "}When a show comes back, it brings a song you haven't heard yet, if it has one. This browser remembers what you've heard.`),h("button.forget",{onclick:()=>{if(!ui.sure){ui.sure=true;setTimeout(()=>{ui.sure=false;room.redraw()},4000)}else{ui.sure=false;forget()}room.redraw()}},ui.sure?"Sure? Tap again":"Forget what I've heard"))));
   const pool=poolOf(players,cfg,cfg.rule),shows=showsIn(pool),can=cfg.rule==="none"||cfg.rule==="wheel"||rulesFor(players,cfg).includes(cfg.rule),ok=shows>=need&&can&&!alone,heard=heardBy(players),fresh=pool.filter(s=>!heard.has(sid(s))).length;
-  const start=()=>{unlock();if(mix)return startPlaylist(room,players,cfg,heard);const left=rulesFor(players,cfg),rule=cfg.rule==="wheel"?left[Math.floor(Math.random()*left.length)]||"none":cfg.rule,qs=buildRounds(players,cfg,rule,room.state.meta.seed,null,heard);
+  const start=()=>{unlock();if(mix)return startPlaylist(room,players,cfg,heard);const left=rulesFor(players,cfg),rule=cfg.rule==="wheel"?left[Math.floor(Math.random()*left.length)]||"none":cfg.rule,qs=buildRounds(players,cfg,rule,room.state.meta.seed,null,heard,ratings());
     room.put({"meta/rule":rule,"meta/qs":qs,"meta/round":0,"meta/reveal":false,"meta/roundAt":room.now()+(leadOf(qs[0])+(rule==="none"?0:WHEEL))*1000,"meta/phase":"play"})};
   const now=nowOf(cfg),games=Object.entries(PRESETS).filter(([,g])=>!g[2].mode||!room.solo);
   const status=ok&&fresh<pool.length?`${num(fresh)} of ${num(pool.length)} songs are new to ${players.length>1?"all of you":"you"}`:ok?`${num(pool.length)} songs from ${shows} shows match`:alone?(room.solo?"This one needs a friend":"Waiting for one more player"):!can?`${RULES[cfg.rule][0]} doesn't work with these settings or players.`:shows?`Only ${shows} ${shows===1?"show matches":"shows match"}, and you need ${need}. Loosen something.`:"Nothing matches. Loosen something.";

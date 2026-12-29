@@ -24,7 +24,7 @@ export function unlock(){wake();wire();if(revive()||unlocked)return;unlocked=tru
 // Brings the song back where everyone else is. Has to run inside a tap, so play() comes first.
 function revive(){const l=asked;if(!l?.off||l.mine!==want||stopAt==null||!audio.src)return false;l.off=false;unlocked=true;
   const m=!plain&&source&&mixer(),p=audio.play();if(audio.readyState){const t=Math.max(0,l.at());try{audio.currentTime=l.secs?0:t%(audio.duration||30)}catch{}}level(l.v,.15);rest=l.v;
-  Promise.all([p,m&&m.ctx.state!=="running"?m.ctx.resume():0]).then(()=>{if(asked===l&&l.mine===want)l.on=true,dispatchEvent(new Event("club-sound"))}).catch(()=>{if(asked===l){l.on=false;l.off=true}});return true}
+  Promise.all([p,m&&m.ctx.state!=="running"?m.ctx.resume():0]).then(()=>{if(asked===l&&l.mine===want)l.on=true,together(l),dispatchEvent(new Event("club-sound"))}).catch(()=>{if(asked===l){l.on=false;l.off=true}});return true}
 for(const e of["click","keydown","touchend"])addEventListener(e,()=>{if(asked?.off){wake();wire();revive()}},true);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&asked?.off)revive()});
 // Whether this browser still waits for a tap before it lets the page play anything
@@ -37,12 +37,15 @@ export function link(id){const old=links.get(id);if(old&&Date.now()-old.t<6e5)re
   links.set(id,{t:Date.now(),p});p.catch(()=>links.delete(id));return p}
 const stale=()=>Object.assign(Error("a newer clip took over"),{name:"AbortError"});
 export async function cue(id){const url=await link(id);if(audio.src!==url){audio.src=url;audio.load()}}
+// Starting takes a moment, more on a slow phone, so a song everyone shares can end up behind. Once it plays, move it to where the others are.
+function together(l,tries=3){if(!l.shared||!tries)return;setTimeout(()=>{if(asked!==l||l.mine!==want||l.off||audio.paused||audio.seeking)return asked===l&&!l.off&&together(l,tries-1);
+  const long=audio.duration||30,t=l.at()%long,off=t-audio.currentTime;if(Math.abs(off)>.35&&Math.abs(off)<long-1){audio.currentTime=Math.min(long-.1,t+.08);together(l,tries-1)}},500)}
 // secs: stop after this many seconds, or 0 to repeat. at(): where to start. over: sound effects stay on. up: seconds to fade in.
-async function run(id,{secs=0,at=()=>0,over=false,up=0,v=1}){
-  const mine=++want,me=asked={mine,at,over,v,secs,off:false},url=await link(id);if(mine!==want)throw stale();
+async function run(id,{secs=0,at=()=>0,over=false,up=0,v=1,shared=false}){
+  const mine=++want,me=asked={mine,at,over,v,secs,shared,off:false},url=await link(id);if(mine!==want)throw stale();
   const go=async()=>{wire();calmDown();if(audio.src!==url){audio.src=url;audio.load()}loud=over;audio.loop=!secs;stopAt=secs||1e9;
-    if(audio.readyState<1&&at())await new Promise((ok,no)=>{audio.addEventListener("loadedmetadata",ok,{once:true});audio.addEventListener("error",()=>no(Object.assign(Error("clip"),{name:"NotSupportedError"})),{once:true});setTimeout(()=>no(Error("slow")),8000)});if(mine!==want)throw stale();
-    const t=Math.max(0,at());audio.currentTime=secs?t:t%(audio.duration||30);level(up?0:v);await audio.play();me.on=true;if(up)level(v,up);rest=v};
+    if(audio.readyState<1&&at())await new Promise((ok,no)=>{audio.addEventListener("loadedmetadata",ok,{once:true});audio.addEventListener("error",()=>no(Object.assign(Error("clip"),{name:"NotSupportedError"})),{once:true});setTimeout(()=>{if(mine===want&&audio.readyState<1){audio.load()}},3000);/* a clip that got stuck gets a second chance */setTimeout(()=>no(Error("slow")),9000)});if(mine!==want)throw stale();
+    const t=Math.max(0,at());audio.currentTime=secs?t:t%(audio.duration||30);level(up?0:v);await audio.play();me.on=true;together(me);if(up)level(v,up);rest=v};
   try{await go()}catch(e){if(e.name==="NotAllowedError")me.off=true;if(plain||e.name!=="NotSupportedError"||mine!==want)throw e;plain=true;source=fade=ears=null;make();await go()}
   // Playing into a mixer that's still asleep makes no sound, so ask for a tap.
   const m=!plain&&source&&mixer();if(m&&m.ctx.state!=="running"){await Promise.race([m.ctx.resume(),new Promise(r=>setTimeout(r,400))]).catch(()=>{});if(m.ctx.state!=="running"&&mine===want){me.off=true;me.on=false;audio.pause();throw Object.assign(Error("tap"),{name:"NotAllowedError"})}}}
@@ -68,7 +71,7 @@ export async function twist(q,secs){
   g.setValueAtTime(0,t);g.linearRampToValueAtTime(top,t+.03);g.setValueAtTime(top,end-.1);g.linearRampToValueAtTime(0,end);if(ears)bus.connect(ears);bus.connect(m.music);odd={bus,from,end,kind:q.q,start:t};loud=false}
 const twisting=()=>!!odd&&mixer().ctx.currentTime<odd.end;
 // Joins a repeating clip where everyone else is, "at" seconds in.
-export const join=(id,at)=>run(id,{at,over:true,v:.75});
+export const join=(id,at)=>run(id,{at,over:true,v:.75,shared:true});
 export const loop=(id,o={})=>run(id,{over:true,...o});
 // Turns the clip down or up without stopping it, for the hammer and the reveal
 export const dip=(v,secs=.3)=>{if(stopAt!=null&&!audio.paused){rest=v;level(v,secs)}};
@@ -76,7 +79,7 @@ export function hush(out=0){want++;stopAt=null;calmDown(out||.04);if(out&&fade&&
 export const playing=()=>stopAt!=null&&!audio.paused||twisting();
 export const carryOn=()=>{loud=true;audio.loop=true;stopAt=1e9}; // the clip that's playing stops stopping
 export const pause=()=>{asked=null;audio.paused?audio.play().catch(()=>{}):audio.pause();return audio.paused};
-export const what=()=>({src:audio.src,at:audio.currentTime,playing:playing(),mixed:!!source,plain,twist:twisting()?odd.kind:""}); // for tests
+export const what=()=>({ready:audio.readyState,net:audio.networkState,failed:audio.error?.code||0,src:audio.src,at:audio.currentTime,playing:playing(),mixed:!!source,plain,twist:twisting()?odd.kind:""}); // for tests
 
 // A sound wave that moves to the clip. One loop draws whichever canvas is on the page, so a redraw doesn't interrupt it.
 const BARS=48,now=new Float32Array(BARS);let drawing=false;

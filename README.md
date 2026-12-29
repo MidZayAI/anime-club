@@ -13,6 +13,8 @@ Plain HTML, CSS and JavaScript.
 - Local games don't test `database.rules.json`. After changing what rooms save, play one game online.
 
 ## Update lists or add a friend
+
+The Stats pages update themselves: a GitHub job (`.github/workflows/lists.yml`) runs `tools/daily.py` every day and writes `data/live.json`. It changes nothing if a list comes back empty or much smaller. The games keep `people.json` and `anime.json`, since new shows first need scores and songs, and a change would alter the daily draft halfway through the day. To bring the games up to date:
 1. Ask them first: their scores and drops become public here.
 2. Add their username and a color to `friends.json`. `style` is the seal on their signature cards, drawn in `style.css`: `ink` is a flame, `stage` a star, `crystal` a gem. Without one there is only the frame in their color.
 3. Run `python tools/update.py` (about 2 minutes), then `python -X utf8 tools/reviews.py` (about 6 minutes the first time).
@@ -27,6 +29,16 @@ To move to another project:
 2. Security > Authentication > Sign-in method: turn on **Anonymous**.
 3. Databases & Storage > Realtime Database: create it in **locked mode**, then paste `database.rules.json` into the Rules tab and publish.
 4. On the project overview, add a Web app (`</>`) and copy its `firebaseConfig` into `js/config.js`. Check that `databaseURL` is included.
+
+## Stats and Compare
+
+- `js/person.js` is the page: `#stats-<name>-<tab>`, with the tabs `anime`, `songs` and `games`. Each `panel` has a `sig` (what it shows) and is only filled again when that changes, so a new rating or a finished game moves the charts without redrawing the page.
+- `js/charts.js` draws the charts, without a library. Each is an element with `set(data)`. `lit()` gives a player's color on the dark panels; those were checked for color blindness.
+- `js/games.js` turns saved games into numbers. Put the code of a room used for testing the live site in `TESTS`, so its results don't count.
+- The cards come from the drafts (`face` in `js/stage.js`, `songCard`). `finish` in `js/parts.js` picks which design a show gets on someone's page.
+- `js/compare.js` is the Compare page: `#compare`, `#compare-songs`, `#compare-songs-<name>--<name>`. The circles on top (`strings` in `js/charts.js`) choose everyone or a pair, and every panel follows. Old `#versus` links lead there.
+- `js/parts.js` holds what both pages share: cards that turn over, songs that play, `panel`, the numbers (worked out once until something changes) and `follow`, which brings in new ratings and games.
+- `js/stats.js` has the home page, the numbers from someone's list (`profile`), and how lists compare (`versus`, `group`).
 
 ## The auction (drafting with friends)
 `js/auction.js` holds the rules and `js/stage.js` the screens. Everything is worked out from the room's seed and its log of bids, so every screen agrees.
@@ -88,6 +100,8 @@ Genre scores come from `tools/genres.txt`: one line per show, with a letter for 
 - **Sound twists** (`twist` in `js/clips.js`) load the clip as data, so it can be reversed, sped up, mixed with another or muffled.
 - **Which character?** uses the gender and fan count in `data/cast.json`. `python tools/update.py --cast` refreshes just those.
 - **Full clip** (`cfg.clip` is 30) plays straight through, and `speedy` turns the time into points.
+- **Questions about your song ratings** (`one`, `duel`, `mean`) keep the ratings inside the question, so a rating given during the game changes nothing. Whoever a `duel` is about (`q.u`) sits it out and gets the others' average. It picks somebody who isn't playing when it can.
+- **Songs they'd like**, on the Stats page, is in `js/guess.js`: a small ridge regression on the person's score for the show, their friends' ratings and the song's popularity. On ratings it hadn't seen it was 1.2 points off when a friend had rated the song and 1.6 when nobody had. Popularity alone was 1.8 off, and its top tenth got 7 on average instead of 8 to 9.
 - **Repeats.** Each browser remembers what it has heard (`js/heard.js`, `club-heard`) and puts that list next to the player's name in the lobby (`players/<id>/heard`). `byMemory` in `js/quiz.js` then makes about 4 of 5 songs new to everyone and picks the old ones by how long ago they were heard. Songs and shows from the last three games (`REST`) wait. The daily quiz is the same for everyone and only adds to the list. A show that comes back brings the song that has waited longest, new ones first. That also goes for the playlist draft (`next` in `buildMix`), which otherwise picks its shows without the memory. The only exception is the iconic song every draft has, when all of them have been heard.
 - **Difficulty** is how well known a song is (`ease`, 0 to 100): mostly its guess rate in Anime Music Quiz, then YouTube views, Deezer rank and the show's popularity. The tiers split the list 27, 30, 25 and 18 percent, from easy to brutal.
 - **Labels** judge the song apart from its show. The rules are in `tools/song_facts.py`; published lists, awards and hand-made calls are in `tools/song_notes.json`. Songs without enough evidence get none.
@@ -102,11 +116,12 @@ Genre scores come from `tools/genres.txt`: one line per show, with a letter for 
   - What a show is best at (`js/spec.js`) picks the texture and the entrance of its songs. It's only a look. `js/songcard.js` draws the card; the textures come from `tools/foils.py`.
   - How good a song is (`quality`, 0 to 10) is the same for everyone: the group's average counts for 60, 80 or 90% with one, two or three ratings (`TRUST`), and the rest is `popularity`. The averages are fixed when the game starts (`meta/group`). Quality stays off the screen until a song is sold, then it's on the card and decides the shine.
   - Points are `pointsOf`: 40 for a 10, and `cfg.gap` times less for every point below that. `cfg.score` picks the scoring system (`SCORES` in `js/quiz.js`). `rescore` gives the same game under other settings, for "Score it another way" on the results page.
-  - Up to `cfg.each` songs of a playlist count, the ones worth the most. Empty places cost nothing. Special cards, bonuses (up to 5) and the secret goal come on top.
+  - Up to `cfg.each` songs of a playlist count, the ones worth the most. Empty places cost nothing. Special cards come on top. Each bonus adds 10% of what the songs earn (`BONUS`, two at most) and the secret goal 5%, so they matter at every gap. On 23 real games the old 2-point bonuses never changed a winner; these changed 2.
   - Songs somebody has rated come back: up to a third of a game (`back` in `buildMix`).
   - After the last song: `count` (the countdown, from everyone's weakest song to their best, times in `countOf`), `pick` (only if the host chose votes and there are three or more players), `crown` (the winner), then `done`. The points are saved in `meta/final` when the countdown starts. The screens are in `js/mixend.js` and work out where they are from `meta/roundAt`.
   - `js/bonus.js` has the playlist bonuses, the secret goals, the DJ types and what the group's own ratings make of a song (`groupOf`: anthem, banned, or splits the room).
 - **The lobby** page is in `js/frame.js`, shared by both games. `js/lobby.js` fills it in for the songs (settings and games), `js/draftlobby.js` for the anime draft (house rules). Everyone but the host gets the same page without the buttons. Who you are is picked once and kept in the browser (`whoAmI` in `js/room.js`), and a lobby (`slipIn`) lets you straight in under that name unless someone there already has it.
+- **Saved results** (`js/results.js`): when a song game with two or more players ends, each player with a list saves one record in the online `gallery`, as `song-<room>-<seed>_<uid>`. `recordOf` works it out from the room. `data/history.json` has the games from before December 28, 2026 in the same shape. The Gallery page skips them.
 - **The daily quiz** is in `js/songday.js`. Its game stays in the player's browser, and the score goes to the online gallery like the daily draft's.
 - **Insert songs** are picked by hand: `inserts` in `tools/song_notes.json`. Add a line there, then run `tools/songs.py` and `tools/song_facts.py`.
 - **Sound needs a tap.** Browsers play nothing until someone has tapped the page, and a friend can get into a room without one (an invite link, or an update that reloads the page after "Play again"). The lobby then shows "Tap for sound". `js/clips.js` remembers which song should be playing (`asked`), and any tap brings it back at the right spot (`revive`). `unlock` never replaces a song that's there. The check `songtap` plays this with the browser's normal rules; every other check has sound allowed.

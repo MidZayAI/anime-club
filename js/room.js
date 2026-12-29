@@ -18,9 +18,9 @@ function localBackend(){
   return{uid,now:()=>Date.now(),stamp:()=>Date.now(),
     watch(path,cb){const s={k:key(path),cb};subs.add(s);cb(store.get(s.k,null));return()=>subs.delete(s)},
     async put(map,fresh=[]){const k=key(Object.keys(map)[0]);
-      await navigator.locks.request(k,()=>{const t=store.get(k,null)||{};
+      await navigator.locks.request(k,async()=>{const t=store.get(k,null)||{};
         for(const f of fresh)if(dig(t,inner(f))!==undefined)throw Error("taken");
-        for(const p in map)plant(t,inner(p),map[p]);store.set(k,t)});bus.postMessage(k);tell(k)},
+        for(const p in map)plant(t,inner(p),map[p]);store.set(k,t);if(k==="club:gallery")await new Promise(r=>setTimeout(r,30))}); /* other tabs see a change a moment later, and must not write over it */bus.postMessage(k);tell(k)},
     leave(path){const off=()=>{const k=key(path),t=store.get(k,null);if(t){plant(t,inner(path),false);store.set(k,t);bus.postMessage(k)}};addEventListener("pagehide",off);return()=>{removeEventListener("pagehide",off);off()}}};
 }
 const at="https://www.gstatic.com/firebasejs/11.1.0/firebase-",parts=()=>Promise.all(["app.js","auth.js","database.js"].map(f=>import(at+f)));
@@ -53,7 +53,7 @@ export async function openRoom(code,onState,solo=code==="SOLO"||alone(code)){
   const b=await backend(solo),uid=alone(code)?"me":b.uid,at=`rooms/${code}/`;let state=null,quit=null,joining=false;
   const room={code,solo,uid,now:b.now,stamp:b.stamp,get state(){return state},
     put:(map,fresh=[])=>b.put(Object.fromEntries(Object.entries(map).map(([k,v])=>[at+k,v])),fresh.map(f=>at+f)),
-    gallery:(id,v)=>b.put({["gallery/"+id]:v},["gallery/"+id]).catch(()=>{}),
+    gallery:(id,v)=>b.put({["gallery/"+id]:v},["gallery/"+id]).then(()=>true,()=>false),
     players:()=>Object.entries(state?.players||{}).map(([uid,p])=>({uid,...p})).sort((x,y)=>(x.at||0)-(y.at||0)),
     me:()=>state?.players?.[uid],isHost:()=>state?.meta?.host===uid,
     async join(p){joining=true;await room.put({["players/"+uid]:{...p,at:room.me()?.at||b.stamp(),online:true}});quit??=b.leave(at+`players/${uid}/online`)}};

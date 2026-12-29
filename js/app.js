@@ -1,9 +1,10 @@
-import {DB,block,h,isOld,load,loadRest,pageColor} from "./core.js";
-import {fillTaste,homePage,statsPage,versusPage} from "./stats.js";
+import {DB,block,h,isOld,load,loadLive,loadRest,pageColor} from "./core.js";
+import {homePage} from "./stats.js";
+import {comparePage} from "./compare.js";
+import {personPage} from "./person.js";
 import {openRoom,warm,watchGallery} from "./room.js";
 import {draftHome,draftRoom,galleryPage} from "./draft.js";
 import {enter,playedPage,seeGallery,watchBoard,whoPage} from "./solo.js";
-import {watchRatings} from "./taste.js";
 import {enterDay,playedDay,watchDay,whoDay} from "./songday.js";
 import {hush,songRoom,songsHome} from "./songs.js";
 import {isMuted,setVolume,sfx,slider} from "./sound.js";
@@ -18,7 +19,7 @@ function show(...nodes){
   app.replaceChildren(...nodes.flat(9).filter(Boolean));
   for(const e of app.querySelectorAll("[data-keep]"))if(kept[e.dataset.keep])[e.scrollTop,e.scrollLeft]=kept[e.dataset.keep];
   // The header takes the first section's color; the footer picks one that differs from the last.
-  const tones=[...app.querySelectorAll("[data-tone]")],first=app.firstElementChild?.matches("[data-tone],.recap")?tones[0]?.dataset.tone:"#ffd60a",last=tones.at(-1)?.dataset.tone;
+  const tones=[...app.querySelectorAll("[data-tone]")],first=app.firstElementChild?.matches("[data-tone]")?tones[0]?.dataset.tone:"#ffd60a",last=tones.at(-1)?.dataset.tone;
   pageColor(first);
   // While a full-screen choice is open, the keyboard stays inside it.
   const modal=app.querySelector("[aria-modal]");for(const e of document.querySelectorAll("header,footer,#app>*"))e.inert=!!modal&&e!==modal;
@@ -40,11 +41,12 @@ const goRoom=code=>{const to="#room-"+code;location.hash===to?route():location.h
 async function route(){
   const my=++visit,[page,...rest]=(location.hash.slice(1)||"home").split("-"),arg=rest.join("-");
   leave?.();leave=null;clear();hush();still();let scene="";if(page!=="room")follow=null;
-  const tab={stats:"stats",versus:"versus",draft:"draft",daily:"draft",practice:"draft",gallery:"draft",songs:"songs",songday:"songs"}[page];
+  const tab={stats:"stats",compare:"compare",versus:"compare",draft:"draft",daily:"draft",practice:"draft",gallery:"draft",songs:"songs",songday:"songs"}[page];
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   scrollTo({top:0,behavior:"instant"});
-  if(page==="stats"){open(statsPage(arg));loadRest().then(()=>{if(my!==visit)return;fillTaste();return watchRatings(()=>my===visit&&fillTaste()).then(stop=>my===visit?leave=stop:stop())}).catch(()=>{});return}
-  if(page==="versus")return open(versusPage());
+  if(["stats","compare","versus","home"].includes(page)){await loadLive();if(my!==visit)return}
+  if(page==="stats"){const p=personPage(arg);open(p.nodes);leave=p.stop;return}
+  if(page==="compare"||page==="versus"){const p=comparePage(arg);open(p.nodes);leave=p.stop;return} // old links say versus
   if(page==="draft"){const d=draftHome(goRoom),w=watchBoard(()=>my===visit&&d.fill(true));open(d.nodes);leave=w.stop;
     w.first.then(ok=>my===visit&&d.fill(ok));loadRest().then(()=>my===visit&&d.fill()).catch(()=>{});return}
   const wait=()=>show(block("yellow",h("p",{},"Connecting…"))),fail=()=>my===visit&&show(block("yellow",h("h1",{},"Couldn't connect"),h("p.lead",{},"Check your connection, then try again."),h("div",{style:"margin-top:24px"},h("button.go",{onclick:route},"Try again"))));
@@ -86,5 +88,6 @@ panel.append(...bars.map(b=>b.row),hushAll);speaker.after(panel);speaker.setAttr
 speaker.onclick=()=>{if(panel.hidden){panel.hidden=false;speaker.setAttribute("aria-expanded","true");fill()}else shut()};fill();
 addEventListener("pointerdown",e=>!panel.hidden&&!e.target.closest("#volume,#sound")&&shut());addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden){shut();speaker.focus()}});
 if(/^#(room-|daily|practice|songs|songday|gallery)/.test(location.hash))loadRest().catch(()=>{});
-try{await load();document.getElementById("updated").textContent=`Lists updated ${DB.updated}.`;addEventListener("hashchange",()=>{route();refresh()});route();setTimeout(()=>loadRest().catch(()=>{}),300)}
+const dated=()=>document.getElementById("updated").textContent=`Lists updated ${DB.updated}.`;
+try{await load();dated();loadLive().then(dated);addEventListener("hashchange",()=>{route();refresh()});route();setTimeout(()=>loadRest().catch(()=>{}),300)}
 catch(e){console.error(e);show(block("yellow",h("h1",{},"The lists didn't load"),h("p.lead",{},"Refresh the page to try again.")))}

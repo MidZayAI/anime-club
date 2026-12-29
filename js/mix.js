@@ -3,10 +3,10 @@ import {DB,avg,rng,shuffle} from "./core.js";
 import {list,ratingOf} from "./market.js";
 import {cardOf} from "./auction.js";
 import {GAPS,SCORES,fam,poolOf,showsIn,sid,songOf,songsUp} from "./quiz.js";
-import {BONUS_MAX,GOAL,bonuses,dealGoals,goalOf,groupOf} from "./bonus.js";
+import {BONUS,BONUS_TOP,GOAL,bonuses,dealGoals,goalOf,groupOf} from "./bonus.js";
 import {specOf} from "./spec.js";
 
-export const CASH=100,VERSION=5; // VERSION goes up when a draft from before an update can't be finished
+export const CASH=100,VERSION=6; // VERSION goes up when a draft from before an update can't be finished
 // Milliseconds. sold: from the hammer to the next song. none: when nobody bid. pick: choosing the best playlist. crown: the winner.
 export const M={lead:1500,settle:900,sold:2600,big:3400,none:1700,pick:15000,crown:4600};
 // The countdown: every playlist fills up from its weakest song to its best. n: how many songs the longest one has. at(i): when step i lands. sum: bonuses and secret goals, all at once.
@@ -130,9 +130,10 @@ export function valuesOf(uid,won,players,meta){
 export const lovers=(meta,players)=>list(meta.order).filter(u=>players[u]?.list).map(u=>x=>(opinion(u,players[u],x.song,meta.taste)||0)>=8);
 export const setOf=(uid,won,players,meta)=>valuesOf(uid,won,players,meta).slice(0,eachOf(meta)).sort((a,b)=>b.pts-a.pts||a.r-b.r); // the ones that count, best song first
 export function scoreMix(uid,won,players,meta){
-  const cfg=meta.cfg||{},own=valuesOf(uid,won,players,meta),l=setOf(uid,won,players,meta),r1=x=>Math.round(x*10)/10,sum=k=>r1(l.reduce((s,x)=>s+x[k],0)),goal=meta.goals?.[uid];
-  const got=cfg.bonus===false?[]:bonuses(l,eachOf(meta),lovers(meta,players),own).filter(b=>b.on),done=goal&&goalOf(goal,l,{uid,list:players[uid]?.list}).ok;
-  const rows=[...(cfg.score==="old"?[["Popularity",sum("q")],["Your own taste",sum("own")],["The room's taste",sum("room")]]:[["Songs",sum("pts")]]),["Special cards",Math.max(-CARD_MAX,Math.min(CARD_MAX,sum("card")))],["Playlist bonuses",Math.min(BONUS_MAX,got.reduce((s,b)=>s+b.pts,0))],["Secret goal",done?GOAL:0]];
+  const cfg=meta.cfg||{},own=valuesOf(uid,won,players,meta),l=setOf(uid,won,players,meta),r1=x=>Math.round(x*10)/10,sum=k=>r1(l.reduce((s,x)=>s+x[k],0)),goal=meta.goals?.[uid],songs=sum("pts");
+  // Bonuses and the goal are a part of what the songs earn, so they matter as much at every gap
+  const got=cfg.bonus===false?[]:bonuses(l,eachOf(meta),lovers(meta,players)).filter(b=>b.on).slice(0,BONUS_TOP).map(b=>({...b,pts:r1(songs*BONUS)})),done=goal&&goalOf(goal,own,{uid,list:players[uid]?.list}).ok;
+  const rows=[...(cfg.score==="old"?[["Popularity",sum("q")],["Your own taste",sum("own")],["The room's taste",sum("room")]]:[["Songs",songs]]),["Special cards",Math.max(-CARD_MAX,Math.min(CARD_MAX,sum("card")))],["Playlist bonuses",r1(got.reduce((s,b)=>s+b.pts,0))],["Secret goal",done?r1(songs*GOAL):0]];
   return{rows,order:l.map(x=>x.r),vals:l.map(x=>r1(x.pts)),got:got.map(b=>[b.t,b.pts]),goal:!!done,total:r1(rows.reduce((s,x)=>s+x[1],0))}}
 export const scoreAll=(meta,players,lots)=>{const m={...meta,phase:"done"},t=tableOf(m,lots);return Object.fromEntries(t.order.map(u=>[u,scoreMix(u,t.won,players,m)]))};
 // The same game under other settings. group: other ratings than the ones it started with.
