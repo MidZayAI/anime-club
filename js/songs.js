@@ -113,7 +113,7 @@ export function songRoom(room,later){
   const s=room.state,{meta}=s,me=room.me(),host=room.isHost(),players=room.players(),here=players.filter(p=>p.online),cfg=cfgOf(meta);
   if(ui.room!==room.code+meta.seed)Object.assign(ui,{room:room.code+meta.seed,round:-1,step:0,played:false,msg:"",bad:false,redraw:null});
   const green=(...k)=>{const b=block("green",...k);b.onclick=unlock;return b},watch=()=>watching??=watchRatings(()=>ui.redraw?.()).catch(()=>watching=null);
-  if(meta.phase==="lobby"){keep();later(setInterval(keep,500))}else quiet(.6); // gone before the first song
+  if(meta.phase==="lobby"||meta.phase==="rules"){keep();later(setInterval(keep,500))}else quiet(.6); // gone before the first song
   const joining=slipIn(room);if(joining)return green(h("h1",{},"Songs quiz"),h("p.lead",{},`Joining as ${joining}…`));
   if(!me)return green(h("div.g2.wide",{},h("div",{},h("h1",{},room.solo?"Play alone":"Songs quiz"),h("p.lead",{},room.solo?"Get 60% right to win.":`${here.length} in the room`)),joinForm(room,{guestText:"No list here? Join as a guest and tick the shows you know."})));
   if(meta.phase==="lobby"){

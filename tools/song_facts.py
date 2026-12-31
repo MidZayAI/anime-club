@@ -76,6 +76,7 @@ def build():
     order = sorted((r["ease"] for r in out), reverse=True)
     cut = [order[int(len(order) * x)] for x in (.27, .57, .82)]
     for r in out: r["lv"] = 1 + sum(r["ease"] < c for c in cut)
+    import moods; moods.add(out)
     (ROOT / "data/songs.json").write_text("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in out) + "\n]\n", "utf-8")
     return out
 

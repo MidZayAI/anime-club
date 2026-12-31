@@ -1,47 +1,10 @@
-// What a playlist earns for how it's put together, the secret goals, what a group's ratings turn a song into, and everyone's DJ type. No screens here.
+// What a group's ratings turn a song into, and everyone's DJ type. No screens here.
 import {DB,avg} from "./core.js";
 
 /* Every function here gets songs as mix.js works them out:
    {song, show, info: the round it came up in, like: what its owner thinks of it, love: 0 to 10, c: price} */
-export const BONUS=.1,BONUS_TOP=2,GOAL=.05; // parts of what the songs earn: for each bonus, how many bonuses count, for the secret goal
 const decade=x=>x.show.y&&Math.floor(x.show.y/10)*10;
-const most=(l,f)=>{const m={};for(const x of l)for(const k of[f(x)].flat())if(k)m[k]=(m[k]||0)+1;return Object.entries(m).sort((a,b)=>b[1]-a[1])[0]||["",0]};
 const hated=x=>x.info?.e==="rust",gem=x=>!!x.song.lb?.some(l=>l==="under"||l==="deep"),big=x=>!!x.info?.e&&!hated(x);
-const BROAD=["Award Winning","Action","Comedy","Drama","Fantasy","Shounen","Seinen","Shoujo","Josei","Kids"]; // so common that almost any playlist has four, and who a show is made for
-const lower=g=>g==="Sci-Fi"?"sci-fi":g.toLowerCase();
-
-// Every bonus: name, what it asks for, how far this playlist is (has of n, on: got it), at: what it's about. fans: for every player with a list, whether they love a song.
-export function bonuses(l,n,fans=[]){
-  const need=Math.max(3,Math.ceil(n*.6)),ages=Math.min(4,need),[genre,g]=most(l,x=>(x.show.g||[]).filter(k=>!BROAD.includes(k))),[artist,a]=most(l,x=>x.song.by),all=n<5?1:2;
-  return[
-    ["theme","Theme",`${need} songs of one genre. Action, comedy, drama and fantasy don't count`,g,need,genre&&lower(genre)],
-    ["artist","Double feature","Two songs by one artist",a,2,a>1?artist:""],
-    ["all","Crowd pleaser",n<5?"A song everybody loves":"Two songs everybody loves",fans.length>1?l.filter(x=>fans.every(f=>f(x))).length:0,all,""],
-    ["travel","Time traveler",`Songs from ${ages} decades`,new Set(l.map(decade).filter(Boolean)).size,ages,""]
-  ].map(([k,t,d,has,n,at])=>({k,t,d,has:Math.min(has,n),n,at:at||"",on:has>=n}))}
-
-/* Secret goals count every song you own, also the ones that don't score. For each: what it says, whether a song counts, how many you need, and how many have to come up before it's dealt.
-   me: {list, uid}. g: a genre, for the goal that needs one. */
-const GOALS={
-  ten:{say:"A song from a show somebody else gave 10/10",hit:(x,me)=>x.tens.some(u=>u!==me.list),n:1,least:2},
-  old:{say:"Two songs from before 2010",hit:x=>x.show.y&&x.show.y<2010,n:2,least:4},
-  fresh:{say:"Two songs from 2022 or later",hit:x=>x.show.y>=2022,n:2,least:4},
-  genre:{say:g=>`Three ${lower(g)} songs`,hit:(x,me,g)=>x.show.g?.includes(g),n:3,least:6},
-  hated:{say:"A song worth 3.5 or less. Yes, on purpose",hit:x=>hated(x)||x.love<=3.5,n:1,least:1},
-  shiny:{say:"A gold, prismatic or glitched song",hit:x=>["gold","prism","glitch"].includes(x.info?.k),n:1,least:2},
-  thief:{say:"A song from someone else's signature show",hit:(x,me)=>x.info?.k==="signature"&&x.info.o!==me.list,n:1,least:1},
-  main:{say:"A main event song",hit:x=>x.info?.e==="main",n:1,least:1},
-  cheap:{say:"Two songs for $3 or less each",hit:x=>x.c>0&&x.c<=3,n:2,money:true},
-  rich:{say:"One song for $35 or more",hit:x=>x.c>=35,n:1,money:true},
-  gem:{say:"Two hidden gems",hit:gem,n:2,least:4}};
-export const goalSays=g=>{const x=GOALS[g?.k];return x?typeof x.say==="function"?x.say(g.g):x.say:""};
-export function goalOf(g,l,me){const x=GOALS[g?.k];if(!x)return null;const has=l.filter(y=>x.hit(y,me,g.g)).length;return{has:Math.min(has,x.n),n:x.n,ok:has>=x.n}}
-// One for everyone, never the same one twice while there are others left. all: every song that will come up.
-const NARROW=["Romance","Sci-Fi","Sports","Horror","Mystery","Supernatural","Slice of Life","Suspense"];
-export function dealGoals(players,all,shuffled){
-  const used=new Set(),out={},genres=shuffled(NARROW.filter(g=>all.filter(x=>x.show.g?.includes(g)).length>=6));
-  for(const p of players){const can=shuffled(Object.keys(GOALS)).filter(k=>GOALS[k].money||(k!=="genre"||genres.length)&&all.filter(x=>GOALS[k].hit(x,p,genres[0])).length>=GOALS[k].least),k=can.find(k=>!used.has(k))||can[0];used.add(k);out[p.uid]=k==="genre"?{k,g:genres[0]}:{k}}
-  return out}
 
 /* What the group's own ratings make of a song, once two of you have rated it.
    anthem: 8.5 or more with nobody under 8. split: 5 or more apart. banned: 3.5 or less. */
@@ -50,6 +13,13 @@ export function groupOf(taste,id){
   const v=l.map(x=>x[1]),hn=Math.max(...v),ln=Math.min(...v),n=Math.round(avg(v)*10)/10,who=x=>l.filter(y=>y[1]===x).map(y=>y[0]);
   return hn-ln>=5?{k:"split",hn,ln,hi:who(hn),lo:who(ln)}:avg(v)>=8.5&&ln>=8?{k:"anthem",n,by:l.map(x=>x[0])}:avg(v)<=3.5?{k:"banned",n,by:l.map(x=>x[0])}:null}
 
+/* Which intro the ratings give a song (js/ourstage.js), the first that fits. pop: how popular it is outside the group, 0 to 10.
+   short: only 10s and a single 9. anthem, split, banned: as above. same: all of you gave it the same number, 4 to 9. ours: 8 or more, but 3 points less out there. fan: a 9 or 10 from one of you, and 6 or less from all the others, at least two. That's more than a split room. */
+export function introOf(taste,id,pop){
+  const all=DB.people.map(p=>[p.user,+taste?.[p.user]?.[id]||0]),l=all.filter(x=>x[1]),v=l.map(x=>x[1]),full=l.length>1&&l.length===all.length,g=groupOf(taste,id);
+  const k=full&&v.filter(x=>x===9).length===1&&v.every(x=>x>8)?"short":full&&v.length>2&&v.filter(x=>x>8).length===1&&v.every(x=>x>8||x<7)?"fan":g?g.k:full&&v[0]>3&&v[0]<10&&v.every(x=>x===v[0])?"same":l.length>1&&avg(v)>=8&&avg(v)-pop>=3?"ours":"";
+  return k&&{k,l:["short","split","fan"].includes(k)?l.sort((a,b)=>b[1]-a[1]):l}}
+
 // Everyone's DJ type, from how they spent and what they got. Nobody gets the same one, as long as there are enough.
 const DJS=[
   ["The high roller",(l,c)=>c.max>=30?c.max/12:0,(l,c)=>`$${c.max} on one song`],
@@ -57,7 +27,7 @@ const DJS=[
   ["The headliner",l=>l.filter(big).length*1.1,l=>`${l.filter(big).length} big songs on one bill`],
   ["The crate digger",l=>l.filter(gem).length*1.2,l=>`${l.filter(gem).length} songs nobody talks about enough`],
   ["The villain",l=>l.filter(hated).length*2.4,l=>"Paid real money for a song people hate"],
-  ["The thief",(l,c,me)=>l.filter(x=>x.info?.k==="signature"&&x.info.o!==me.list).length*2.6,(l,c,me)=>`Stole from ${l.find(x=>x.info?.k==="signature"&&x.info.o!==me.list)?.info.o}`],
+  ["The thief",(l,c,me)=>l.filter(x=>x.info?.o&&x.info.o!==me.list).length*2.6,(l,c,me)=>`Stole from ${l.find(x=>x.info?.o&&x.info.o!==me.list)?.info.o}`],
   ["The time traveler",l=>new Set(l.map(decade).filter(Boolean)).size>2?1.7:0,l=>`From ${Math.min(...l.map(x=>x.show.y||9999))} to ${Math.max(...l.map(x=>x.show.y||0))}`],
   ["The crowd pleaser",l=>Math.max(0,avg(l.map(x=>x.love))-5)*.7,()=>"Songs almost everyone loves"],
   ["The one with taste",l=>Math.max(0,avg(l.map(x=>x.like??6))-6)*.8,l=>"Bought what they already love"],

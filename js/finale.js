@@ -2,7 +2,8 @@
 import {DB,block,h,paint} from "./core.js";
 import {GLITCH,breakdown,slotName,tenth} from "./auction.js";
 import {STAGE,stampOn,tally} from "./stage.js";
-import {sfx} from "./sound.js";
+import {getScore,sfx} from "./sound.js";
+import {cue} from "./openings.js";
 import {calm} from "./motion.js";
 
 // Only a game that was just played here gets the big ending. Opening a finished one goes straight to the result.
@@ -10,10 +11,11 @@ const ready=new Set(),shows=new Map();
 export const arm=key=>ready.add(key);
 const f=n=>(n<0?"-":"")+Math.abs(n).toFixed(1),plusMinus=n=>(n<0?"-":"+")+Math.abs(n).toFixed(1),clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>1-(1-clamp(x))**3;
 
-// How long everything takes. In each beat the cards turn over, count up, and get their stamps. The votes come last.
-const COUNT=300,ROLL=750,LATE=9e8;
+// How long everything takes. In each beat the cards turn over, count up, and get their stamps. Then Double, if it came up: the worst show of whoever has it steps forward and lands twice (TWICE). The votes come last.
+const COUNT=300,ROLL=750,LATE=9e8,TWICE=1250;
 function schedule(sides){
   const beats=[0,1,2,3,4,5,6,7].map(j=>{const cards=sides.map(s=>s.s.rows[7-j]),bug=cards.some(c=>c?.p.special?.kind==="glitch");return{cards,bug,len:1400+(bug?ROLL:0)}}),plus=Math.max(...sides.map(s=>s.plus.length));
+  if(sides.some(s=>s.s.rows.some(r=>r.twice))){beats.push({twice:true,cards:[],len:3400});getScore("open-twice").catch(()=>{})}
   return plus?[...beats,{votes:true,cards:[],len:700+plus*550}]:beats}
 
 // Nothing moves on until someone presses. o.stage: a game with friends, where the host presses for everyone: {n: beats shown, at: when the last one started, now, next: only for the host, host: their name}. Without it, the page keeps count itself.
@@ -33,10 +35,13 @@ function reveal(o,show){
     const {n,t}=pos(),cur=beats[n-1];if(n>=beats.length&&t>=cur.len+900)return finish();
     if(next){next.disabled=n>=beats.length||(n>0&&t<cur.len);const say=beats[n]?.votes?"Add the votes":n?"Next":"Reveal";if(next.textContent!==say)next.textContent=say}
     const top=Math.min(n,8)-1,sums=sides.map(()=>0);view.forEach(v=>on(v.shut,!n));
-    beats.forEach((b,j)=>{const x=j<n-1?LATE:j===n-1?calm()?LATE:t:-1,hear=k=>x<b.len+600&&said(k);if(b.votes)return;if(x>=0&&hear("in"+j))sfx.flip(j%4);
-      b.cards.forEach((row,i)=>{const e=view[i].cards[j];on(e,j===top);if(!row||x<0)return;
-        const num=e.querySelector("strong"),bug=row.times.find(y=>y[1]==="Glitch"),late=COUNT+(b.bug?ROLL:0),flat=row.plus.reduce((a,[n])=>a+n,0),stamp=late+450,k=ease((x-late)/380),v=(row.points-flat)*k+(x>=stamp?flat:0);
-        if(j===top){num.textContent=bug&&x>COUNT&&x<late?`x${GLITCH[Math.floor(x/70)%GLITCH.length]}`:f(x>stamp?row.points:tenth(v));e.querySelectorAll(".fit").forEach((y,m)=>on(y,x>=stamp+m*250));
+    // Double. b2: which beat it is, two: how long ago it began
+    const b2=beats.findIndex(b=>b.twice),two=b2<0||n<=b2?-1:n-1>b2||calm()?LATE:t,now2=n-1===b2&&b2>0;if(b2>0&&now2&&!calm())cue("open-twice","twice"+o.key,()=>pos().t,{hit:TWICE/1000,len:3.6});root.classList.toggle("twice",now2);
+    beats.forEach((b,j)=>{const x=j<n-1?LATE:j===n-1?calm()?LATE:t:-1,hear=k=>x<b.len+600&&said(k);if(b.votes||b.twice)return;if(x>=0&&hear("in"+j))sfx.flip(j%4);
+      b.cards.forEach((row,i)=>{const e=view[i].cards[j],its=now2&&sides[i].s.rows.findIndex(r=>r.twice),pts=row?row.twice||row.points:0;on(e,j===(now2&&its>=0?7-its:top));if(!row||x<0)return;
+        if(row.twice){const boom=two>=TWICE;e.classList.toggle("worst",now2);e.classList.toggle("boom",now2&&boom);on(e.querySelector(".twice"),boom);if(two>=0){e.querySelector("strong").textContent=f(boom?row.points:row.twice);if(boom)sums[i]+=row.twice}}
+        const num=e.querySelector("strong"),bug=row.times.find(y=>y[1]==="Glitch"),late=COUNT+(b.bug?ROLL:0),flat=row.plus.reduce((a,[n])=>a+n,0),stamp=late+450,k=ease((x-late)/380),v=(pts-flat)*k+(x>=stamp?flat:0);
+        if(j===top&&!now2&&!(row.twice&&two>=0)){num.textContent=bug&&x>COUNT&&x<late?`x${GLITCH[Math.floor(x/70)%GLITCH.length]}`:f(x>stamp?pts:tenth(v));e.querySelectorAll(".fit:not(.twice)").forEach((y,m)=>on(y,x>=stamp+m*250));
           if(bug&&x>=late){e.querySelector(".lot").classList.add(bug[0]<1?"torn":"lucky");if(hear("bug"+i+j))sfx.rolled(bug[0])}if(row.fit&&x>=stamp&&hear("fit"+i+j))row.fit>1?sfx.slam(1):row.fit>0?sfx.combo():sfx.gross();if(row.p.steal&&x>=stamp&&hear("steal"+i+j))sfx.steal()}
         sums[i]+=v});
       if(x>COUNT+(b.bug?ROLL:0)&&hear("sum"+j))sfx.tick(j/8)});

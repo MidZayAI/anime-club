@@ -53,7 +53,9 @@ async function route(){
   if(["songs","songday","gallery","room","daily","practice"].includes(page)&&!DB.ready){wait();try{await loadRest()}catch(e){console.warn(e);return fail()}if(my!==visit)return}
   if(page==="songs"){warm();const d=songsHome(goRoom),w=watchDay(()=>my===visit&&d.fill(true));open(d.nodes);leave=w.stop;w.first.then(ok=>my===visit&&d.fill(ok));return}
   if(page==="gallery"){wait();try{const stop=await watchGallery(g=>my===visit&&(seeGallery(g),scene?show(galleryPage(g)):(scene="g",open(galleryPage(g)))));my===visit?leave=stop:stop()}catch{fail()}return}
-  const draw=room=>{if(my!==visit)return;if(held){owed=()=>draw(room);return}const s=room.state;
+  // Drawing a page can change the room (a clock that's already over), and that asks for a new drawing. It waits for this one, or the old page would end up on top
+  let busy=false,again=null;const draw=room=>{if(busy){again=room;return}busy=true;try{paint(room)}finally{busy=false}if(again){const x=again;again=null;draw(x)}};
+  const paint=room=>{if(my!==visit)return;if(held){owed=()=>draw(room);return}const s=room.state;
     if(!s?.meta)return show(block("yellow",h("h1",{},"No room with that code"),h("p.lead",{},"Check the 4 letters, or start a new one."),h("div.row",{style:"margin-top:24px"},h("a.btn.go",{href:"#draft"},"Anime draft"),h("a.btn",{href:"#songs"},"Songs quiz"))));
     const me=room.me();
     if(s.meta.next){if(document.querySelector(".showdown,.story")){room.redraw=()=>draw(room);return} // let the ending play out first

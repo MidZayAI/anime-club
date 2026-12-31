@@ -11,7 +11,7 @@ import {backend,startSolo,watchGallery} from "./room.js";
 import {sfx} from "./sound.js";
 import {calm,confetti} from "./motion.js";
 
-const V=8; // goes up when scores from before an update can't be compared anymore. Records start over then.
+const V=9; // goes up when scores from before an update can't be compared anymore. Records start over then.
 const f=n=>n.toFixed(1);
 export const place=n=>n+(["th","st","nd","rd"][n%100>10&&n%100<14?0:n%10]||"th");
 

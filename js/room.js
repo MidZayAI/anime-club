@@ -7,7 +7,12 @@ const LETTERS="ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const newCode=()=>Array.from({length:4},()=>LETTERS[Math.floor(Math.random()*LETTERS.length)]).join("");
 
 const dig=(t,path)=>path.split("/").reduce((o,k)=>o?.[k],t);
-function plant(t,path,v){const ks=path.split("/"),last=ks.pop();let o=t;for(const k of ks)o=o[k]??={};if(v===null)delete o[last];else o[last]=v}
+function plant(t,path,v){const ks=path.split("/"),last=ks.pop();let o=t;for(const k of ks)o=o[k]??={};v=kept(v);if(v===undefined)delete o[last];else o[last]=v}
+// The online database drops empty lists and objects, and refuses undefined and some letters in names. Rooms on this computer do the same, so the checks notice.
+function kept(v){
+  if(v===undefined)throw Error("undefined can't be saved");if(v===null)return;if(typeof v!=="object")return v;
+  const l=Object.entries(v).map(([k,x])=>{if(/[.#$/[\]]/.test(k))throw Error("a name can't be saved: "+k);return[k,kept(x)]}).filter(x=>x[1]!==undefined);
+  return!l.length?undefined:Array.isArray(v)&&l.length===v.length?l.map(x=>x[1]):Object.fromEntries(l)}
 
 function localBackend(){
   let uid=sessionStorage.getItem("club-uid");if(!uid){uid="t"+Math.random().toString(36).slice(2,10);sessionStorage.setItem("club-uid",uid)}

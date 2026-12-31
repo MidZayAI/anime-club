@@ -1,7 +1,8 @@
 """Plays the whole site by itself and reports anything broken:  python tools/check.py  [--only bids,solo] [--speed 8]
 Uses the installed Chrome, out of sight, with a temporary profile. Rooms stay on this computer, so nothing reaches the online database.
 Screenshots go to tools/.cache/shots, with all of them on one page in sheet.png."""
-import argparse, base64, concurrent.futures as cf, functools, http.server, json, os, pathlib, queue, shutil, socket, struct, subprocess, sys, tempfile, threading, time
+import tempo
+import argparse, base64, concurrent.futures as cf, functools, http.server, json, os, pathlib, queue, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "tools/.cache/shots"
@@ -103,7 +104,7 @@ class Tab:
         if t and (self.seat, t) not in self.errors: self.errors.append((self.seat, t))
     def js(self, code, timeout=90):
         r = self.c.send("Runtime.evaluate", self.s, timeout, expression=f"(async()=>{{{code}}})()", awaitPromise=True, returnByValue=True, userGesture=True)
-        if "exceptionDetails" in r: raise RuntimeError(r["exceptionDetails"].get("exception", {}).get("description", "script failed").split("\n")[0])
+        if "exceptionDetails" in r: raise RuntimeError(" < ".join(r["exceptionDetails"].get("exception", {}).get("description", "script failed").split("\n    at ")[:3])[:400])
         return r["result"].get("value")
     def go(self, hash):
         self.do("Page.navigate", url=self.run.base + "/?" + str(time.time_ns()) + "#" + hash); self.ready()
@@ -162,7 +163,7 @@ def auction(r, seats, on=None, leaver=None, fixed=False, results=True, event="of
     # The finished game has to add up, whatever anyone clicked
     out = tabs[0].js(ROOM + """const A=await import('/js/auction.js'),g=A.read(s,Date.now()),bad=[];if(g.phase!=='over')bad.push('not over: '+g.phase);for(const l of g.log){const mine=Math.max(0,...l.bids.filter(b=>b.uid===l.uid).map(b=>b.c));if(l.k===0&&l.c!==Math.max(1,mine))bad.push('the winner paid '+l.c+', not '+mine);}
       for(const u of g.order){const b=g.builds[u];if(b.length!==8||new Set(b.map(p=>p.slot)).size!==8)bad.push(u+' has '+b.length+' shows');if(g.money[u]<0)bad.push(u+' overspent');for(let c=0;c<8;c++)if(g.log.filter(l=>l.cat===c&&l.uid===u&&!l.gift).length!==1)bad.push(u+' round '+c);if(!s.genres?.[u])bad.push(u+' has no pitch')}
-      const E=(await import('/js/events.js')).eventOf(s.meta);if((E?.kind||'off')!=='%s')bad.push('the event was '+E?.kind);const h=g.log.find(l=>l.heist);if(E?.kind==='heist'&&!(h&&g.log.find(l=>l.gift&&l.uid===h.from)))bad.push('the heist never happened');
+      const E=(await import('/js/events.js')).eventOf(s.meta);if((E?.kind||'off')!=='%s')bad.push('the event was '+E?.kind);const h=g.log.find(l=>l.heist);if(h&&!g.log.find(l=>l.gift&&l.uid===h.from))bad.push('nobody got a free show after the heist');
       return{bad,money:g.order.map(u=>u+' $'+g.money[u]),log:g.log.map(l=>[l.uid,l.id,l.c,g.builds[l.uid].find(p=>p.id===l.id)?.slot].join()),scores:g.order.map(u=>+A.scoreBuild(g,u).total.toFixed(2)),bids:g.log.reduce((n,l)=>n+l.bids.length,0),mystery:g.log.filter(l=>l.hidden).length}""" % event)
     for t in tabs:  # what each button said has to be what was paid
         for b in t.js("const L=" + json.dumps(out["log"]) + ".map(x=>x.split(',')),out=[];for(const [id,c] of JSON.parse(sessionStorage.t_paid||'[]')){const l=L.find(l=>l[0]===sessionStorage['club-uid']&&+l[1]===id);if(l&&+l[2]!==c)out.push('button said $'+c+' but '+l[2]+' was paid')}return out"): r.errors.append((t.seat, b))
@@ -198,7 +199,7 @@ def surprise(kind): return lambda r: auction(r, [("a", "yMarsss", "normal", DESK
 def leaves(r):  # the host closes the page in the middle of a heist
     gone = []
     def on(tabs, s):
-        if not gone and any(t.js("return !!/Heist/.test(T.$('.g-round b')?.innerText||'')") for t in tabs): gone.append(tabs.pop(0)); gone[0].do("Page.navigate", url="about:blank")
+        if not gone and any(t.js(ROOM + "const A=await import('/js/auction.js'),E=await import('/js/events.js'),g=A.read(s,Date.now());return g.cat===E.eventOf(s.meta)?.cat&&['open','event','pick'].includes(g.phase)") for t in tabs[:1]): gone.append(tabs.pop(0)); gone[0].do("Page.navigate", url="about:blank")
     auction(r, [("a", "yMarsss", "normal", DESK), ("b", "sgout", "normal", PHONE), ("c", "JomDom", "normal", DESK)], on, event="heist")
     if not gone: r.errors.append(("", "nobody left before the heist"))
 def solo(r):  # the daily draft on two devices, practice in the middle of it, then the ranking and records
@@ -390,12 +391,12 @@ def songtap(r):  # someone gets into a room without a tap (an invite link, or th
         js(a, "await T.tap('yMarsss');await T.tap('Start a playlist draft');await T.until(()=>/^#room-/.test(location.hash)&&T.$('.seat'))", True); room = js(a, "return location.hash")
         for t, who in ((b, "sgout"), (d, "JomDom")): js(a, "localStorage['club-list']=JSON.stringify('%s')" % who); go(t, r.base + "/" + room); js(t, "await T.until(()=>T.$('.seat')&&T.$('.sound-on'),20000)")
         b.shot("lobby"); click(d, ".sound-on"); js(d, "await T.until(()=>!T.$('.sound-on'))")
-        js(a, "await T.tap('Start')", True); ready = "await T.until(()=>T.$('.mix-bid:not(:disabled)'),30000);await T.W(900);"
+        pick = "(await T.until(()=>T.$('.how-foot .go'))).click()"; js(a, "await T.tap('Start');" + pick, True); [js(t, pick) for t in (b, d)]; ready = "await T.until(()=>T.$('.mix-bid:not(:disabled)'),30000);await T.W(900);"
         js(d, ready); w = js(d, clip); err(w[0] and not w[3], f"no sound after the lobby's button: {w}")
         w = js(b, clip); err(not w[0] and w[3], f"without a tap there should be a button: {w}")
         for i in range(3):
             if i: js(a, "T.$('.mix-bid:not(:disabled)')?.click();await T.W(400)")
-            click(b, ".mix-bid:not(:disabled)"); time.sleep(.8); w = js(b, clip); w2 = js(d, clip); err(w[0] and w[1] and not w[3], f"bid {i + 1} stops the song: {w}"); err(w2[0] and abs(w[2] - w2[2]) < 1, f"not at the same spot: {w} {w2}")
+            click(b, ".mix-bid:not(:disabled)"); time.sleep(.8); js(b, "await T.until(()=>![...document.querySelectorAll('button')].some(x=>x.innerText.startsWith('Tap to turn')),3000).catch(()=>{})"); w = js(b, clip); w2 = js(d, clip); err(w[0] and w[1] and not w[3], f"bid {i + 1} stops the song: {w}"); err(w2[0] and abs(w[2] - w2[2]) < 1, f"not at the same spot: {w} {w2}")
         r.info = f"at {w[2]:.1f} s and {w2[2]:.1f} s"; r.errors += q.errors
     finally: c.close()
 def draftlobby(r):  # the same lobby for the anime draft: straight in, the events setting, a guest who only watches, no controls for friends
@@ -427,7 +428,7 @@ def saved(r, tabs, n, kind):  # every player with a list leaves one record, a re
     a.do("Page.reload"); time.sleep(2)
     for e in json.loads(a.js(ROOM + """const g=Object.entries(JSON.parse(localStorage['club:gallery']||'{}')).filter(([k])=>k.startsWith('song-')),v=g.map(x=>x[1]),bad=[],same=(a,b,t)=>a===b||bad.push(`saved results: ${t} is ${a}, should be ${b}`);
       same(g.length,%d,'how many');same(new Set(v.map(x=>x.by)).size,g.length,'how many people');same(v.every(x=>x.kind==='%s'&&x.game===s.meta.seed&&x.n===Object.keys(s.players).length),true,'the kind of game');same(v.filter(x=>x.place===1).length>0,true,'a winner');
-      if(s.meta.final)for(const x of v){const u=Object.keys(s.players).find(u=>s.players[u].list===x.by),f=s.meta.final[u];same(x.total,f.total,x.by+' total');same(+Object.values(x.rows).reduce((a,b)=>a+b,0).toFixed(1),+f.total.toFixed(1),x.by+' parts');same(100-x.songs.reduce((a,y)=>a+y.c,0),x.left,x.by+' money')}
+      if(s.meta.final)for(const x of v){const u=Object.keys(s.players).find(u=>s.players[u].list===x.by),f=s.meta.final[u];same(x.total,f.total,x.by+' total');same(+Object.values(x.rows).reduce((a,b)=>a+b,0).toFixed(1),+f.total.toFixed(1),x.by+' parts');const threw=Object.values(s.meta.qs).reduce((a,q,r)=>a+(q.z==='potato'?Object.values(s.lots?.[r]?.bids||{}).slice(0,+s.lots[r].sold?.n||0).filter(b=>b.uid===u).reduce((n,b)=>n+b.c,0):0),0);same(x.left,100-threw-x.songs.reduce((a,y)=>a+y.c,0),x.by+' money')}
       else for(const x of v)same(Object.values(x.kinds).reduce((a,y)=>a+y[0],0),x.right,x.by+' right answers');
       return JSON.stringify(bad)""" % (n, kind))): r.errors.append(("a", e))
     a.go("gallery"); a.js("await T.until(()=>/Gallery/.test(document.querySelector('#app').innerText))"); r.errors += [("a", "a song game shows up in the Gallery")] if a.js("return /undefined|NaN/.test(document.querySelector('#app').innerText)||document.querySelectorAll('#app .poster,#app .board').length>0") else []
@@ -490,7 +491,7 @@ def compare(part):
           const say=(a,b)=>T.$$('.ml').find(e=>e.getAttribute('aria-label').startsWith(a.user+' and '+b.user))?.innerText;for(const [i,j] of [[0,1],[0,2],[1,2]])is(say(P[i],P[j]),m(P[i],P[j]),P[i].user+' and '+P[j].user);
           T.$$('.tabs button')[2].click();await T.W(1500);const g={};for(const x of H)(g[x.game]??={})[x.by]=x;const over=(a,b)=>Object.values(g).filter(x=>x[a]&&x[b]&&x[a].place<x[b].place).length;const rows=T.$('.tugs').querySelectorAll('.tug');[[0,1],[0,2],[1,2]].forEach(([i,j],k)=>{const s=rows[k].querySelectorAll('strong');is(+s[0].innerText,over(P[i].user,P[j].user),'games '+P[i].user);is(+s[1].innerText,over(P[j].user,P[i].user),'games '+P[j].user)});return JSON.stringify(bad)""")): err(False, e)
         # Two taps make a pair, a third goes back. A drag is not a tap, and the circle comes back.
-        t.go("compare"); t.js("await T.until(()=>T.$$('.ml').length===3);await T.W(1300)"); x = t.js("""const m=T.$$('.mn'),at=e=>{const b=e.getBoundingClientRect();return[b.x+b.width/2,b.y+b.height/2]},go=(e,k,x,y)=>e.dispatchEvent(new PointerEvent(k,{pointerId:1,clientX:x,clientY:y,bubbles:true,button:0})),a=at(m[1]);m[1].setPointerCapture=()=>{};go(m[1],'pointerdown',...a);go(m[1],'pointermove',a[0]-60,a[1]-30);await T.W(300);const b=at(m[1]);go(m[1],'pointerup',a[0]-60,a[1]-30);m[1].click();await T.W(1600);const c=at(m[1]),still=location.hash;m[0].click();await T.W(100);m[2].click();await T.W(400);const pair=location.hash;m[0].click();await T.W(400);return[Math.hypot(b[0]-a[0],b[1]-a[1]),Math.hypot(c[0]-a[0],c[1]-a[1]),still,pair,location.hash]""")
+        t.go("compare"); t.js("await T.until(()=>T.$$('.ml').length===3);await T.W(1300)"); x = t.js("""const m=T.$$('.mn'),at=e=>{const b=e.getBoundingClientRect();return[b.x+b.width/2,b.y+b.height/2]},go=(e,k,x,y)=>e.dispatchEvent(new PointerEvent(k,{pointerId:1,clientX:x,clientY:y,bubbles:true,button:0})),a=at(m[1]);m[1].setPointerCapture=()=>{};go(m[1],'pointerdown',...a);go(m[1],'pointermove',a[0]-60,a[1]-30);await T.W(300);const b=at(m[1]);go(m[1],'pointerup',a[0]-60,a[1]-30);m[1].click();await T.W(400);for(let i=0;i<56&&Math.hypot(at(m[1])[0]-a[0],at(m[1])[1]-a[1])>=4;i++)await T.W(100);const c=at(m[1]),still=location.hash;m[0].click();await T.W(100);m[2].click();await T.W(400);const pair=location.hash;m[0].click();await T.W(400);return[Math.hypot(b[0]-a[0],b[1]-a[1]),Math.hypot(c[0]-a[0],c[1]-a[1]),still,pair,location.hash]""")
         err(x[0] > 20, f"a circle can't be dragged: {x}"); err(x[1] < 4, f"a dragged circle doesn't come back: {x}"); err(x[2] == "#compare" and x[3] == "#compare-yMarsss--JomDom" and x[4] == "#compare", f"tapping the circles is wrong: {x[2:]}")
         t.go("versus-yMarsss--sgout"); err(t.js("await T.until(()=>T.$('.compare'));return location.hash") == "#compare-yMarsss--sgout", "an old Versus link doesn't work")
         err(t.js("await T.until(()=>T.$('.vn'));T.$('.vn').dispatchEvent(new MouseEvent('click',{bubbles:true}));await T.W(300);return /^Only yMarsss/.test(T.$('.tray-h').innerText)&&T.$$('.vn.sel').length===1"), "tapping the overlap does nothing")
@@ -516,31 +517,309 @@ def fresh(r):  # today's lists reach the Stats pages, also with a show the games
     r.errors = [e for e in r.errors if "live.json" not in str(e) and "ERR_BLOCKED" not in str(e)]
 
 
+KINDS = dict(three=(["drop", "flip"], "{swap:0,bounty:1}"), two=(["flip", "power", "potato"], "{swap:0,bounty:0}"), none=(["drop", "doors", "blind"], "{swap:0,bounty:0}"), leave=(["flip", "potato"], "{swap:1,bounty:0}"), lazy=(["drop", "flip", "blind"], "{swap:0,bounty:0}"))
+SHOWN = """const C=await import('/js/clips.js'),X=await import('/js/mix.js'),k=Object.keys(localStorage).find(k=>k.startsWith('club:rooms/'));let s;const read=()=>s=JSON.parse(localStorage[k]);read();"""
 def songmix(how):
-    def f(r):  # a whole playlist draft. three: with votes and one player's clips blocked. two: only points. leave: the host closes the page. none: nobody bids
+    def f(r):  # a whole playlist draft. three: one player's clips blocked. two: a refresh in the fight. leave: the host closes the page. none: nobody bids. lazy: nobody answers the potato or a secret price, and someone leaves in the middle
         n = 2 if how in ("two", "none") else 3
         tabs = [Tab(r, "a", DESK), Tab(r, "b", PHONE), Tab(r, "c", PHONE, how == "leave", block=("*deezer*", "*itunes*") if how == "three" else ())][:n]; a, b = tabs[:2]; a.go("songs")
         a.js("await T.tap('Start a playlist draft');await T.until(()=>/^#room-/.test(location.hash));await T.tap('yMarsss')"); code = a.js("return location.hash.slice(6)")
         for t, who in zip(tabs[1:], ("sgout", "JomDom")): t.go("room-" + code); t.js(f"await T.tap('{who}');await T.until(()=>T.$('.board')?.innerText.includes('{who}'))")
-        a.js("await T.until(()=>T.$$('.board .name,.board p,.board li,.board>*').length>=%d&&/%s/.test(T.$('.board').innerText));T.$('.custom').open=true;await T.W(200)" % (n, "JomDom" if n == 3 else "sgout")); a.js("await T.tap('Votes, with');await T.W(200)") if how == "three" else None; a.shot("settings"); a.js("await T.tap('Start')")
-        for t in tabs: t.js(f"T.mode='{'low' if how == 'none' else 'normal'}'")
-        rest = tabs
+        a.js("await T.until(()=>T.$$('.board .name,.board p,.board li,.board>*').length>=%d&&/%s/.test(T.$('.board').innerText));T.$('.custom').open=true;await T.W(200)" % (n, "JomDom" if n == 3 else "sgout")); a.shot("settings"); a.js("const W=await import('/js/twists.js');W.ODDS.splice(0,3,0,0,1);W.POOL.splice(0,9,...%s);Object.assign(W.RARE,%s);await T.tap('Start')" % KINDS[how])  # always three surprises here, and between them these games have all nine
+        # The rules first: nothing starts before the last one is ready
+        for t in tabs: t.js("await T.until(()=>T.$('.how-foot .go'))")
+        [t.shot("rules") for t in tabs[:2]]; b.js("T.$('.how-foot .go').click();await testReal(900)")
+        if not a.js("return !!T.$('.how-foot .go')&&T.$$('.how-who .on').length===1"): r.errors.append(("a", "the draft started before everyone was ready, or doesn't show who is"))
+        for t in tabs: t.js(f"T.mode='{dict(none='low', lazy='lazy').get(how, 'normal')}'")
+        rest = tabs; end = "/^mix-(fight|crown)|results/.test(T.phase())"
         if how == "leave": b.js("await T.until(()=>T.log.filter(x=>x==='bid').length>=2,60000)"); a.go("stats"); rest = tabs[1:]
-        if how in ("two", "none"):  # in the countdown: a refresh lands in the same place, and it goes on when the host closes the page
-            b.js("await T.until(()=>/^mix-(title|count|best)/.test(T.phase()),300000)")
-            if how == "two": b.go("room-" + code); b.js("await T.until(()=>/^mix-(title|count|best|sum|crown)|results/.test(T.phase()),9000)")
+        if how == "lazy": b.js("await T.until(()=>/^mix-(sold|bid|enter)/.test(T.phase())&&T.log.filter(x=>x==='bid').length>=4,300000)"); tabs[2].go("stats"); rest = tabs[:2]
+        if how in ("two", "none"):  # in the fight: a refresh lands in the same place, and it goes on when the host closes the page
+            b.js(f"await T.until(()=>{end},300000)")
+            if how == "two":  # the right song plays, from the right moment, and it's the same one after a refresh
+                w = json.loads(b.js(SHOWN + """const bad=[],B=await import('/js/brawl.js');let seen=0;for(let i=0;i<100&&s.meta.phase==='fight';i++){await testReal(100);read();const f=C.flowing(),x=X.fight(s.meta,s.players,s.lots);if(!f||s.meta.phase!=='fight'||Date.now()-s.meta.roundAt<3000)continue;seen++;const t=Date.now()-s.meta.roundAt-x.intro,l=B.script(x).l,at=l.find(y=>t<y.at+y.len)||l.at(-1),ko=l.findLast(y=>y.k==='ko'&&y.at<=t);if((!ko||t-ko.at>700)&&!at.on.some(o=>o.s.s===f.id))bad.push('the fight plays '+f.id+', which is not fighting')}return JSON.stringify([seen,[...new Set(bad)]])""", timeout=60))
+                for e in w[1][:3]: r.errors.append(("b", e))
+                b.go("room-" + code); b.js(f"await T.until(()=>{end},9000)")
             else: a.go("stats"); rest = [b]
-        r.watch(rest, ("results",), limit=260); [t.js("await testReal(900)") for t in rest]; [t.shot("end") for t in rest]
-        out = json.loads(b.js(ROOM + """const X=await import('/js/mix.js'),l=X.rankMix(s.meta,s.players,s.lots,s.votes),t=X.tableOf(s.meta,s.lots),v=Object.entries(s.votes||{}),shown=[...document.querySelectorAll('.ballot h2')].map(x=>x.innerText);
-          const bad=[];if(v.some(([a,b])=>a===b))bad.push('someone voted for their own playlist');if(shown.join()!==l.l.map(x=>x.p.name).join())bad.push('the page shows '+shown+' but the order is '+l.l.map(x=>x.p.name));if(Object.values(t.money).some(m=>m<0))bad.push('someone overspent');if(l.l.some(x=>!x.songs.length))bad.push('an empty playlist');const again=X.scoreAll(s.meta,s.players,s.lots);for(const x of l.l)if(Math.abs(again[x.uid].total-x.total)>.01||again[x.uid].order.join()!==x.songs.map(y=>y.r).join())bad.push('the saved result is not what the order gives');if(l.vote&&!v.length)bad.push('nobody picked a playlist');if(!document.querySelector('h1').innerText.startsWith(l.l[0].p.name))bad.push('wrong winner in the title');
-          return JSON.stringify([bad,l.l.map(x=>x.p.name+' '+x.songs.length+' songs $'+(100-x.left)+' '+x.votes+'v '+x.total).join(', ')])"""))
-        heard = json.loads(b.js(ROOM + "const h=JSON.parse(localStorage['club-heard']).t.split('|').at(-1).split(',').sort(),l=s.meta.qs.slice(0,s.meta.round+1).map(q=>q.s).sort();return JSON.stringify(h.join()===l.join()?[]:['the draft remembers '+h.length+' songs of '+l.length])")); out[0] += heard
-        r.info = out[1]
+        r.watch(rest, ("results",), limit=320, stuck=16); [t.js("await testReal(900)") for t in rest]; [t.shot("end") for t in rest]
+        out = json.loads(b.js(ROOM + """const X=await import('/js/mix.js'),W=await import('/js/twists.js'),l=X.rankMix(s.meta,s.players,s.lots),t=X.tableOf(s.meta,s.lots),shown=[...document.querySelectorAll('.ballot .ballot-top h2')].map(x=>x.innerText),qs=Object.values(s.meta.qs);
+          const bad=[];if(shown.join()!==l.l.map(x=>x.p.name).join())bad.push('the page shows '+shown+' but the order is '+l.l.map(x=>x.p.name));if(Object.values(t.money).some(m=>m<0))bad.push('someone overspent');const none=%s;const again=X.scoreAll(s.meta,s.players,s.lots);
+          for(const x of l.l){const n=x.songs.length;if(!none&&!n)bad.push('an empty team');if(none&&(n!==1||x.left!==100))bad.push('nobody bid, so everyone should have the one free song');if(n>X.OWN)bad.push('too many songs');
+            if(Math.abs(again[x.uid].total-x.total)>.01||again[x.uid].fight!==x.fight)bad.push('the saved result is not what the songs give')}
+          
+          const z=qs.filter((q,r)=>q.z&&r<W.heardIn(s.meta)).map(q=>q.z);if(z.length>3)bad.push('too many surprise rounds');
+          if(!document.querySelector('h1').innerText.startsWith(l.l[0].p.name))bad.push('wrong winner in the title');
+          return JSON.stringify([bad,l.l.map(x=>x.p.name+' '+x.songs.length+' songs $'+(100-x.left)+' '+x.total).join(', ')+'; '+z.join(', ')])""" % ("true" if how == "none" else "false")))
+        heard = json.loads(b.js(ROOM + "const h=(JSON.parse(localStorage['club-heard']||'{}').t||'').split('|').at(-1).split(',').sort(),W=await import('/js/twists.js'),l=s.meta.qs.slice(0,W.heardIn(s.meta)).map(q=>q.s).sort();return JSON.stringify(h.join()===l.join()?[]:['the draft remembers '+h.length+' songs of '+l.length])")); out[0] += heard
+        r.info = out[1] + (f", heard the fight {w[0]} times" if how == "two" else "")
         for e in out[0]: r.errors.append(("b", e))
         titles = {t.js("return T.$('h1').innerText") for t in rest}
         if len(titles) > 1: r.errors.append(("", f"screens disagree on the winner: {titles}"))
         if how in ("three", "two"): saved(r, rest, n, "mix")
     return f
+def drawn(r):  # the drawn scenes: every one paints something that moves, the same on every screen, on wide and tall screens, and holds still with reduced motion
+    def one(x):
+        seat, size, calm = x
+        t = Tab(r, seat, size, calm, speed=1); t.go("stats")
+        for e in json.loads(t.js("""await import('/js/stories.js');const S=await import('/js/scenes.js'),A=await import('/js/moments.js'),bad=[],w=innerWidth>700?480:240,h=innerWidth>700?270:420,pix=(o)=>{const c=S.still(w,h,{title:'A title',names:['yMarsss','sgout'],maker:'sgout',...o});return c.getContext('2d').getImageData(0,0,w,h).data},diff=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>24)n++;return n/(w*h)};
+          for(const idea of Object.keys(A.IDEAS))for(const slot of ['op',...A.IDEAS[idea][1].map(m=>m[0]),'ed']){const own=S.hasScenes(idea);for(const v of own?[0,1,2,3,5,7]:[0]){const at=idea+' '+slot+' '+v;try{const a=pix({idea,slot,v,t:4}),b=pix({idea,slot,v,t:4}),c=pix({idea,slot,v,t:7.3}),e=pix({idea,slot,v,t:0});pix({idea,slot,v,t:17});if(diff(a,b)>0)bad.push(at+' is different every time');if(diff(a,c)<.003)bad.push(at+' stands still');let lo=765,hi=0;for(let k=0;k<e.length;k+=400){const x=e[k]+e[k+1]+e[k+2];lo=Math.min(lo,x);hi=Math.max(hi,x)}if(hi-lo<60)bad.push(at+' starts empty')}catch(x){bad.push(at+': '+x.message)}}
+            if(own&&!['op','ed'].includes(slot)&&diff(pix({idea,slot,v:0,t:4}),pix({idea,slot,v:1,t:4}))<.3)bad.push(idea+' '+slot+' has the same scene twice')}
+          const ui={},d=document.createElement('div');d.style='position:fixed;inset:0';document.body.append(d);let time=1000;const x=S.sceneOf(ui,{idea:'romance',slot:'meet',seed:'q',from:0,now:()=>time,pulse:()=>.5,title:'x',names:['a'],maker:'a'});x.style='width:100%%;height:100%%';d.append(x);await testReal(400);const g=()=>x.getContext('2d').getImageData(0,0,x.width,x.height).data,p=g();time=5000;await testReal(400);let moved=0;const q=g();for(let i=0;i<p.length;i+=40)if(Math.abs(p[i]-q[i])>12)moved++;if((moved>50)===%s)bad.push(moved>50?'moves with reduced motion':'the canvas on the page stands still');return JSON.stringify(bad)""" % ("true" if calm else "false"), timeout=120)): r.errors.append((seat, e))
+    with cf.ThreadPoolExecutor(3) as ex: list(ex.map(one, (("a", DESK, False), ("b", PHONE, False), ("c", PHONE, True))))
+def films(r):  # the reveal entrances, frame by frame: the same on every screen, nothing gives the name away before the drop, and all of it is said after
+    def one(x):
+        seat, size = x; t = Tab(r, seat, size, speed=1); t.go("stats")
+        for e in json.loads(t.js("""const R=await import('/js/reveals.js'),V=await import('/js/reveal.js'),bad=[],W=innerWidth,H=innerHeight,info={song:'SONGNAME',by:'SINGERS',title:'SHOWNAME',names:['yMarsss','sgout','JomDom'],line:'WHO LOVES IT',col:'#ff4dd2',on:'#0b0714'};await document.fonts.load('800 60px Unbounded');
+          const P=CanvasRenderingContext2D.prototype,text=P.fillText,draw=P.drawImage;let said=[],pics=new Set();const near={};
+          for(const [k,f] of Object.entries(R.REVEALS)){await R.loaded(f.art);for(const n of f.art)if(!V.picture(n).naturalWidth)bad.push(k+': picture '+n+' is missing');for(const n of f.art)near[n]=V.picture(n);const logo=near[f.art.find(n=>/logo/.test(n))];
+            P.fillText=function(s,...a){const m=this.getTransform(),w=this.measureText(s).width*m.a;said.push([s,m.e+a[0]*m.a,w,this.textAlign]);return text.call(this,s,...a)};P.drawImage=function(i,...a){if(i===logo)pics.add('logo');return draw.call(this,i,...a)};
+            const shot=(t,x=info)=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});said=[];pics.clear();f.draw(V.tools(g,W,H),t,t-f.hit,x);return g.getImageData(0,0,W,H).data},off=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=40)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>24)n++;return n/(a.length/40)};
+            for(let t=.3;t<f.len;t+=t>f.hit-.6&&t<f.hit+1?.1:.7){try{shot(t)}catch(e){bad.push(k+' at '+t.toFixed(1)+': '+e.message);break}if(t<f.hit&&(pics.has('logo')||said.some(x=>/SONGNAME|SINGERS|SHOWNAME|WHO LOVES/.test(x[0]))))bad.push(k+' gives it away at '+t.toFixed(1))}
+            shot(f.hit-.2);const quiet=shot(f.hit-.2);let light=0;for(let i=0;i<quiet.length;i+=40)light+=quiet[i]+quiet[i+1]+quiet[i+2];if(light/(quiet.length/40)>70)bad.push(k+' is not dark in the silence');if(off(quiet,shot(f.hit+.12))<.3)bad.push(k+': the drop hardly changes the picture');
+            const a=shot(f.still);for(const w of['SONGNAME','SINGERS','WHO LOVES IT'])if(!said.some(x=>x[0]===w))bad.push(k+' never says '+w);if(!pics.has('logo'))bad.push(k+' has no logo at the end');for(const [s,x,w,al] of said)if(al==='left'&&(x<0||x+w>W+1))bad.push(k+': '+s+' runs off the screen');
+            shot(f.still,{...info,song:'An extremely long name for a song that nobody can read',line:'yMarsss, sgout and JomDom gave it 10/10 on average'});for(const [s,x,w,al] of said)if(al==='left'&&(x<0||x+w>W+1))bad.push(k+': a long name runs off the screen');shot(f.still,{...info,tens:info.names});shot(3,{...info,names:[]});
+            if(Math.random()<2&&off(shot(12),shot(12))>.02)bad.push(k+' is different every time');if(off(shot(11),shot(13.6))<.02)bad.push(k+' stands still');P.fillText=text;P.drawImage=draw}
+          return JSON.stringify(bad)""", timeout=200)): r.errors.append((seat, e))
+    with cf.ThreadPoolExecutor(3) as ex: list(ex.map(one, (("a", DESK), ("b", PHONE), ("c", (1280, 560)))))
+    t = Tab(r, "d"); t.go("stats")  # only a show's best song gets its film: the group's favorite, or the most popular one
+    for e in json.loads(t.js("""const X=await import('/js/mix.js'),Q=await import('/js/quiz.js'),{DB,loadRest}=await import('/js/core.js');await loadRest();const bad=[],[a,b,c]=DB.people.map(p=>p.user),kk='d1143848452',ao='a1692289314',eq=(x,y,m)=>x===y||bad.push(m+': '+x),top=t=>X.topSong('jujutsu',t);
+      eq(top({}),ao,'nobody rated, so the most popular');eq(top({[a]:{[kk]:4}}),kk,'the only rated one');eq(top({[a]:{[kk]:10},[b]:{[kk]:7,[ao]:9},[c]:{[ao]:9}}),ao,'the highest average');eq(top({[a]:{[kk]:9,[ao]:9},[b]:{[kk]:9}}),kk,'rated by more people');
+      const o='d3024903811',t2='d3017892051',dn=t=>X.topSong('dan',t);eq(dn({}),o,'made for this song');eq(dn({[a]:{[t2]:9}}),o,'still nobody rated it');eq(dn({[a]:{[t2]:9,[o]:6}}),t2,'rated, so the best one');eq(dn({[a]:{[t2]:6},[b]:{[o]:9}}),o,'rated the best');
+      const players=DB.people.map((p,i)=>({uid:'u'+i,name:p.user,list:p.user})),cfg={...Q.BASE,...Q.PRESETS.mix[2]},taste={[a]:{[kk]:10},[b]:{[kk]:9},[c]:{[kk]:9}};let n=0;for(let i=0;i<150;i++)for(const q of X.buildMix(players,cfg,'film'+i,taste).qs){const id=Q.songOf(q.s).id;if(q.f){n++;if(!X.topSongs(q.f,taste).includes(q.s)||q.z&&q.z!=='doors')bad.push('a film for '+Q.songOf(q.s).n)}else if(q.s===kk&&q.e&&!q.z&&!['rust','split'].includes(q.e))bad.push('no film for the best song')}if(!n)bad.push('no films in 150 drafts');
+      const bb='d121134202',si='d976040302',hk='d1100592452',nt={[a]:{[bb]:10,[si]:9,[hk]:7},[b]:{[bb]:9,[si]:9,[hk]:7}},all=()=>true;eq(X.topSongs('naruto',nt,all).sort().join(),[bb,si].sort().join(),'the loved ones');eq(X.topSongs('naruto',nt,()=>false).join(),bb,'without a cut only the best one');eq(X.topSongs('naruto',{[a]:{[bb]:10,[si]:9}},all).join(),bb,'one person is not enough');
+      const got={};for(let i=0;i<150;i++){const f=X.buildMix(players,cfg,'two'+i,nt,undefined,all).qs.filter(q=>q.f==='naruto');if(f.length>1)bad.push('two films of one show in a game');for(const q of f)got[q.s]=(got[q.s]||0)+1}if(!(got[bb]&&got[si])||got[hk])bad.push('Naruto picks '+JSON.stringify(got));return JSON.stringify([...new Set(bad)])""")): r.errors.append(("d", e))
+def live_films(r, seats):  # each one in a real room and in real time: the song hits when the picture does, also after a refresh, then the bidding opens. With reduced motion it's a still picture. Its files missing: the usual entrance
+    def one(x):
+        seat, film, song, size, calm, block = x; t = Tab(r, seat, size, calm, block=block, speed=1); t.go("songs"); code = "FLM" + seat.upper(); err = lambda ok, m: ok or r.errors.append((seat, film + ": " + m))
+        got = json.loads(t.js("""const X=await import('/js/mix.js'),Q=await import('/js/quiz.js'),{loadRest}=await import('/js/core.js');await loadRest();const me='%s',players={[me]:{uid:me,name:'yMarsss',list:'yMarsss',online:true,at:1},z:{uid:'z',name:'sgout',list:'sgout',online:true,at:2}},cfg={...Q.BASE,...Q.PRESETS.mix[2]},b=X.buildMix(Object.values(players),cfg,'filmseed',{});
+          const kind=X.filmOf(Q.songOf('%s').id),qs=[{s:'%s',e:'main',by:['sgout'],n:9,f:kind},...b.qs.filter(q=>!q.z&&!q.d&&q.s!=='%s')],begin=Date.now()+5000,{len,hit}=X.enter(qs[0],cfg);window.begin=begin;
+          localStorage['club:rooms/%s']=JSON.stringify({meta:{game:'songs',phase:'play',seed:'filmseed',cfg,rule:'none',order:[me,'z'],qs,spare:b.spare,taste:{},group:{},mv:X.VERSION,round:0,startAt:begin,roundAt:begin+len,host:me,createdAt:1,at:1},players,lots:{},answers:{}});return JSON.stringify([kind,begin,len,hit,X.builds(qs[0],cfg)])""" % (seat, song, song, song, code)))
+        kind, begin, length, hit, builds = got; err(kind == film and (length, hit, builds) == (18000, 8000, True), f"wrong entrance {got}"); t.go("room-" + code)
+        wait = lambda s: time.sleep(max(0, begin / 1000 + s - time.time()))
+        state = lambda: json.loads(t.js("const E=await import('/js/entrance.js'),C=await import('/js/clips.js'),S=await import('/js/sound.js'),x=E.filmOn(),c=C.what();return JSON.stringify({t:(Date.now()-%d)/1000,film:!!T.$('.e-film .rv-c'),ent:T.$('.ent')?.className||'',score:S.scoreAt(),at:c.at,on:c.playing,hush:T.$('.e-film .hush')?.innerText||'',tap:!!T.$('.tap,.pl-tap')})" % begin))
+        near = lambda s, when: (err(s["film"], f"no film {when}: {s}"), err(s["on"] and abs(s["at"] - 10 - (s["t"] - 8)) < .1, f"the song is off {when}: {s}"), err(s["score"] is None or abs(s["score"] - s["t"]) < .12, f"the soundtrack is off {when}: {s}"))
+        t.js("dispatchEvent(new Event('pointerup'));document.body.click();return 1")
+        if block: wait(6); s = state(); err(not s["film"] and "e-" in s["ent"], f"the usual entrance doesn't take over: {s}"); return
+        wait(4.5); s = state(); err(s["film"], f"no film: {s}"); err(not s["hush"].strip(), "the name is on the page before the drop"); t.shot("film-" + film + "-" + song)
+        if calm: wait(9); s = state(); err(s["film"], "no still picture"); return
+        wait(9.5); s = state(); near(s, "after the drop"); err(s["score"] is not None, "no soundtrack"); err(s["hush"].strip(), "the name is never said"); t.shot("drop-" + film + "-" + song)
+        t.go("room-" + code); t.js("dispatchEvent(new Event('pointerup'));document.body.click();return 1"); wait(14.5); near(state(), "after a refresh"); wait(19); err(t.js("return !!T.$('.pb')&&!T.$('.ent')"), "the bidding doesn't open")
+        r.info = (r.info or "") + f" {film}: {s['at'] - 10 - (s['t'] - 8):+.3f}s"
+    with cf.ThreadPoolExecutor(5) as ex: list(ex.map(one, seats))
+def dark_films(r, seats, n):  # before a film the lights go out and the old song dies away, after a sale. Not before a usual song, and not with short entrances
+    def one(x):
+        seat, name, size = x; event, _, kind = name.rpartition("+"); t = Tab(r, seat, size, speed=1); t.go("songs"); code = "DRK" + seat.upper(); err = lambda ok, m: ok or r.errors.append((seat, name + ": " + m)); own = {"titan": ("d1631576052", 6500, 4450), "death": ("d2665289662", 7000, 5100), "fri": ("d2449469235", 7700, 5600), "april": ("d976093942", 7400, 5600), "ini": ("d638083352", 7000, 5150), "dan": ("d3024903811", 7300, 5400), "voice": ("d136341550", 8000, 6000), "jujutsu": ("d1143848452", 6900, 4750), "naruto": ("d121134202", 7300, 5150), "slayer": ("d1093334492", 7100, 4950), "sao": ("d976378422", 6800, 4750), "bebop": ("d1006876532", 6900, 5020), "chain": ("d1946911957", 6700, 4620), "ghoul": ("d975968052", 7000, 4850), "mob": ("d4381161751", 7500, 5750), "spy": ("d1701852587", 7000, 4800), "kagu": ("d976086872", 6900, 4850), "bocchi": ("d2044744267", 6900, 4950), "mai": ("d2284928197", 7800, 5950), "girl": ("d2618011022", 7300, 5150), "doll": ("d3416112701", 6700, 4700), "hori": ("d1212802752", 7500, 5450), "smoke": ("d1863872967", 7200, 5350)}; key = "girl" if kind == "sale" else kind; own = own.get(key)
+        got = json.loads(t.js("""const X=await import('/js/mix.js'),Q=await import('/js/quiz.js'),{loadRest}=await import('/js/core.js');await loadRest();const me='%s',kind='%s',s='%s',players={[me]:{uid:me,name:'yMarsss',list:'yMarsss',online:true,at:1},z:{uid:'z',name:'sgout',list:'sgout',online:true,at:2}},cfg={...Q.BASE,...Q.PRESETS.mix[2],...(kind==='short'?{show:'short'}:{})},b=X.buildMix(Object.values(players),cfg,'darkseed',{}),
+          rest=b.qs.filter(q=>!q.z&&!q.f&&!q.e&&q.s!==s),big={s,e:'main',by:['sgout'],n:9,f:'%s'},at=Date.now()+6000,bid={bids:[{uid:'z',c:9,at:at-900}],sold:{n:'1',at}},ev='%s',qs=ev?[...rest.slice(0,4),{...rest[4],z:ev},big,...rest.slice(5)]:kind==='usual'?rest:[rest[0],big,...rest.slice(1)];
+          localStorage['club:rooms/%s']=JSON.stringify({meta:{game:'songs',phase:'play',seed:'darkseed',cfg,rule:'none',order:[me,'z'],qs,spare:b.spare,taste:{},group:{},mv:X.VERSION,round:ev?4:0,...(ev==='flip'?{flip:{r:4,at:at-3000}}:{}),startAt:at-9000,roundAt:at-5000,host:me,createdAt:1,at:1},players,lots:ev?{...Object.fromEntries(['z','z',me,me].map((uid,i)=>[i,{bids:[{uid,c:5,at:at-60000}],sold:{n:'1',at:at-50000}}])),4:ev==='potato'?{bids:[{uid:me,c:2,to:'z',at:at-900}],sold:{n:'1',at,u:'z'}}:ev==='blind'?{sold:{n:'0',at,u:'z',c:9}}:{bids:bid.bids,sold:{n:'1',at,...(ev==='flip'?{c:0,f:1}:{})}}}:{0:bid},answers:ev==='blind'?{4:{z:{c:9,at:at-2000},[me]:{c:4,at:at-2500}}}:{}});return JSON.stringify([at,({potato:X.M.big,blind:X.M.prices,doors:X.M.open,flip:X.M.coin})[ev]||X.M.sold])""" % (seat, kind, own[0] if own else "d2618011022", key if own else "girl", event, code)))
+        at, length = got; t.go("room-" + code); t.js("dispatchEvent(new Event('pointerup'));document.body.click();return 1"); end = at + length
+        look = lambda ms: (time.sleep(max(0, (end + ms) / 1000 - time.time())), json.loads(t.js("const C=await import('/js/clips.js'),e=T.$('.lights-out'),m=JSON.parse(localStorage['club:rooms/%s']).meta;return JSON.stringify({took:+(T.$('.takeover')&&getComputedStyle(T.$('.takeover')).opacity)||0,torn:!!T.$('.crash-fx')&&+getComputedStyle(T.$('.crash-fx')).opacity>.5,dark:e?+getComputedStyle(e).opacity:0,on:C.what().playing,ent:T.$('.ent')?.className||'',round:m.round,start:m.startAt})" % code)))[1]
+        a = look(-600); err(not a["dark"] and a["on"], f"it's dark or silent before the card has landed: {a}")
+        if own:
+            _, dim, black = own; b = look(2300); err(b["took"] == 1 and b["on"] and not b["dark"], f"the show doesn't take over the page: {b}"); t.shot("take-" + name.replace("+", "-"));
+            want = tempo.load()[key]["drop"] * 1000 - 50  # black, and then right into the drop: no teaser
+            c = look(black + 350); err(not c["took"] and (c["dark"] == 1 or not c["ent"]), f"it isn't black before the drop: {c}"); d = look(want + 900); drop = d["start"] + 8000 - end; now = json.loads(t.js("const E=await import('/js/entrance.js'),C=await import('/js/clips.js'),S=await import('/js/sound.js');return JSON.stringify([(Date.now()-%d)/1000,C.what().at,S.scoreAt()])" % d["start"]))
+            err(not d["dark"] and "e-film" in d["ent"], f"the film isn't there at the drop: {d}"); err(abs(drop - want) < 30, f"the drop is {drop} ms after the sale, off the beat ({want:.0f})"); err(abs(now[1] - 10 - (now[0] - 8)) < .1, f"the song is off at the drop: {now}"); err(now[2] is None or abs(now[2] - now[0]) < .12, f"the soundtrack is off at the drop: {now}"); t.shot("straight-" + key); gap = round(drop)
+        else: b = look(-100); c = look(900); err(not b["dark"] and not c["dark"] and c["round"] == 1, f"the lights go out for no reason: {b} {c}"); gap = c["start"] - end; err(gap < 600, f"a pause of {gap} ms for no reason")
+        r.info = (r.info or "") + f" {kind}: {gap} ms"
+    with cf.ThreadPoolExecutor(n) as ex: list(ex.map(one, seats))
+def filmdark(r): dark_films(r, (("a", "sale", DESK), ("b", "usual", PHONE), ("c", "short", PHONE)), 3)
+def filmdark2(r): dark_films(r, (("a", "titan", DESK), ("b", "death", PHONE), ("c", "fri", DESK)), 3)  # shows with a takeover of their own
+def filmdark3(r): dark_films(r, (("a", "april", DESK), ("b", "ini", PHONE), ("c", "dan", DESK), ("d", "voice", PHONE)), 2)
+def filmdark4(r): dark_films(r, (("a", "jujutsu", DESK), ("b", "naruto", PHONE), ("c", "slayer", DESK), ("d", "sao", PHONE)), 2)
+def filmdark5(r): dark_films(r, (("a", "bebop", DESK), ("b", "chain", PHONE), ("c", "ghoul", DESK), ("d", "mob", PHONE)), 2)
+def filmdark6(r): dark_films(r, (("a", "spy", DESK), ("b", "kagu", PHONE), ("c", "bocchi", DESK), ("d", "mai", PHONE)), 2)
+def filmdark7(r): dark_films(r, (("a", "girl", DESK), ("b", "doll", PHONE), ("c", "hori", DESK), ("d", "smoke", PHONE)), 2)
+def filmevents(r): dark_films(r, (("a", "potato+death", DESK), ("b", "blind+jujutsu", PHONE), ("c", "doors+slayer", DESK), ("d", "drop+naruto", PHONE)), 2)  # right after a surprise round
+def filmevents2(r): dark_films(r, (("a", "flip+sao", DESK), ("b", "power+titan", PHONE), ("c", "swap+fri", DESK)), 2)
+def filmlive(r): live_films(r, (("a", "jujutsu", "d1143848452", DESK, False, ()), ("b", "death", "d2665289662", PHONE, False, ()), ("c", "april", "d976093942", DESK, False, ()), ("d", "april", "d976093942", PHONE, True, ()), ("e", "death", "d2665289662", DESK, False, ("*img/reveal*",))))
+def filmlive2(r): live_films(r, (("a", "bebop", "d1006876532", DESK, False, ()), ("b", "titan", "d1631576052", PHONE, False, ()), ("c", "slayer", "d1093334492", DESK, False, ()), ("d", "naruto", "d121134202", DESK, False, ())))
+def filmlive3(r): live_films(r, (("a", "girl", "d2618011022", DESK, False, ()), ("b", "doll", "d3416112701", PHONE, False, ()), ("c", "mob", "d4381161751", DESK, False, ()), ("d", "spy", "d1701852587", DESK, False, ())))
+def filmlive4(r): live_films(r, (("a", "hori", "d1212802752", DESK, False, ()), ("b", "kagu", "d976086872", DESK, False, ()), ("c", "ghoul", "d975968052", DESK, False, ()), ("d", "sao", "d976378422", PHONE, False, ())))
+def filmlive5(r): live_films(r, (("a", "bocchi", "d2044744267", DESK, False, ()), ("b", "chain", "d1946911957", DESK, False, ()), ("c", "mai", "d2284928197", DESK, False, ()), ("d", "voice", "d136341550", PHONE, False, ())))
+def filmlive6(r): live_films(r, (("a", "smoke", "d1863872967", DESK, False, ()), ("b", "dan", "d3024903811", DESK, False, ()), ("c", "fri", "d2449469235", DESK, False, ()), ("d", "ini", "d638083352", PHONE, False, ())))
+# The other loved songs of a show, each with its own cut, beat and soundtrack
+def filmlive7(r): live_films(r, (("a", "naruto", "d976040302", DESK, False, ()), ("b", "naruto", "d1100592452", PHONE, False, ()), ("c", "bebop", "a489777848", DESK, False, ()), ("d", "kagu", "d3902497081", DESK, False, ())))
+def filmlive8(r): live_films(r, (("a", "doll", "d1581982082", DESK, False, ()), ("b", "doll", "d3423410251", PHONE, False, ()), ("c", "bocchi", "d2044744337", DESK, False, ()), ("d", "mob", "d4381161651", DESK, False, ())))
+def filmlive9(r): live_films(r, (("a", "titan", "d472698952", DESK, False, ()), ("b", "titan", "d1236495642", PHONE, False, ()), ("c", "mai", "d975905312", DESK, False, ()), ("d", "chain", "d3540533651", DESK, False, ())))
+def tablerules(r):  # the tug of war, the last call and the kinds of sale, as rules. And the time to bid is what it always was
+    t = Tab(r, ""); t.go("draft")
+    for e in json.loads(t.js("""const B=await import('/js/table.js'),X=await import('/js/mix.js'),A=await import('/js/auction.js'),bad=[],is=(a,b,m)=>JSON.stringify(a)===JSON.stringify(b)||bad.push(m+': '+JSON.stringify(a)+' instead of '+JSON.stringify(b));
+        const run=s=>s.split(' ').map((x,i)=>({u:x[0],c:+x.slice(1),at:i*1000})),w=s=>{const x=B.warOf(run(s));return x&&[x.left,x.right,x.third,x.steps.length,x.since]},to=s=>B.warOf(run(s)).steps.at(-1).to;
+        is(w('a1 b2 a3'),null,'three bids');is(w('a1 b2 a3 b4'),['a','b',null,1,3000],'four bids');is(w('c1 a2 b3 a4 b5'),['a','b',null,1,4000],'a third player first');is(w('a1 b2 a3 b4 c5'),['a','b','c',2,3000],'a third player breaks in');is(w('a1 b2 a3 b4 c5 b6 c7 a8'),['a','b','c',5,3000],'the fight goes on between three');is(w('a1 b2 c3 a4 b5'),null,'three who have not bid twice');is(w('a1 b2 c3 a4 b5 c6'),['a','b','c',1,5000],'three taking turns');
+        is([to('a1 b2 a3 b4'),to('a1 b2 c3 a4 b5 c6')],[[0,0],[0,0]],'every fight starts in the middle');const base=to('a1 b2 a3 b4 c5'),dir=u=>{const p=to('a1 b2 a3 b4 c5 '+u+'9');return [Math.sign(+(p[0]-base[0]).toFixed(6)),Math.sign(+(p[1]-base[1]).toFixed(6))]};is([dir('a'),dir('b')],[[1,1],[-1,1]],'where a bid pushes');if(!(to('a1 b2 a3 b4 c5 a6 c9')[1]<to('a1 b2 a3 b4 c5 a6')[1]))bad.push('the third player does not push up');
+        const big=B.warOf(run('a1 b2 a3 b4 a14')),small=B.warOf(run('a1 b2 a3 b4 a5'));if(!(big.steps.at(-1).to[0]>small.steps.at(-1).to[0]))bad.push('a bigger raise does not push harder');for(let i=0;i<200;i++){const l=Array.from({length:4+i%30},(_,k)=>({u:k<4||i%2?'ab'[k%2]:'abc'[(k*(1+i%2)+i)%3],c:k*(1+i%5)+1,at:k}));if(B.warOf(l)?.steps.some(s=>Math.abs(s.to[0])>.27||s.to[1]<-.24||s.to[1]>.2))bad.push('the line leaves the page')}
+        is([5000,3001,2999,1501,1499,1,0].map(x=>B.callOf(x,5000)),[0,0,1,1,2,2,0],'the last call');is([3500,2101,2099,1049].map(x=>B.callOf(x,3500)),[0,0,1,2],'the last call in a fast game');
+        is([[6,8,0],[8,7.5,0],[9,9,0],[25,6,0],[25,6,25],[24,6,0],[40,8,31],[15,4.9,0],[14,4.9,0],[60,4,0],[15,5,0]].map(x=>X.saleOf(...x)),['steal','steal','fair','dear','fair','fair','dear','over','fair','over','fair'],'the kind of sale');
+        const meta=p=>({cfg:{pace:p},qs:[{s:1},{s:2}],roundAt:1e6,order:['a','b']}),ends=(p,b)=>{const m=meta(p);return X.lotOf(m,{0:{bids:b}},0).ends-(b.length?b.at(-1).at:m.roundAt)};is(['relaxed','normal','fast'].map(p=>[ends(p,[]),ends(p,[{uid:'a',c:1,at:1.001e6}])]),[[15000,8000],[10000,5000],[7000,3500]],'the time to bid');is([A.T.first,A.T.raise,A.T.rush],[14000,8000,3000],'the time to bid in the anime draft');
+        is(X.dearestOf({...meta('normal'),qs:[{s:1},{s:2},{s:3}]},{0:{bids:[{uid:'a',c:31,at:1}],sold:{n:'1',at:2}},1:{bids:[{uid:'b',c:50,at:3}]}},2),31,'the highest price so far');return JSON.stringify(bad)""")): r.errors.append(("", e))
+def table(r):  # the real thing in real time, in both drafts: every moment comes, nothing covers a bid button, a refresh lands in the middle of it, and it's smooth on a slow phone
+    want = {"war": (5.6, "war"), "late": (6.1, "smash"), "calls": (5.4, "call0"), "all": (5.2, "heart"), "three": (9.9, "war"), "steal": (4.6, "snatch"), "dear": (4.2, "sold"), "over": (3.7, "crack")}
+    want |= {"a" + k: want[k] for k in ("war", "dear", "three")} | {"acalls": (8.4, "call0"), "alate": (6.2, None), "aall": (5.6, "heart")}
+    def one(x):
+        k, size, slow = x; at, cue = want[k]; own = Run(r.name, r.c, r.base, 1); own.errors = r.errors; t = Tab(own, "a", size, speed=1); t.do("Page.navigate", url=r.base + "/tools/moments.html"); time.sleep(1.5);
+        for _ in range(60):
+            if t.js("return !!window.show"): break
+            time.sleep(.2)
+        t.js("document.querySelector('nav').style.display='none';window.opens=0;window.show('%s');return 1" % k, 60); o = 0
+        while not o: o = t.js("return window.opens||0"); time.sleep(.05)
+        if slow: t.do("Emulation.setCPUThrottlingRate", rate=4)
+        wait = lambda s: time.sleep(max(0, o / 1000 + s - time.time())); inside = "const f=document.querySelector('iframe'),w=f.contentWindow,d=f.contentDocument;"
+        look = lambda: json.loads(t.js(inside + "if(!w.shown){const x=d.createElement('script');x.type='module';x.textContent=\"import {shown} from '/js/table.js';window.shown=shown\";d.head.append(x);for(let i=0;i<60&&!w.shown;i++)await new Promise(ok=>setTimeout(ok,50))}return JSON.stringify(w.shown?.()||null)"))
+        covered = lambda: t.js(inside + "return [...d.querySelectorAll('.mix-bid,.mix-out,.bids button')].filter(b=>{const q=b.getBoundingClientRect(),e=d.elementFromPoint(q.x+q.width/2,q.y+q.height/2);return e&&!b.contains(e)}).length")
+        if slow:
+            wait(2.8); fps = t.js(inside + "return await new Promise(ok=>{let n=0;const a=performance.now(),go=()=>{n++;performance.now()-a<4500?w.requestAnimationFrame(go):ok(n/4.5)};go()})", 20); r.info += f" {k} on a slow phone: {fps:.0f} pictures a second;"
+            if fps < 28: r.errors.append((k, f"only {fps:.0f} pictures a second on a slow phone"))
+        wait(at); s = look(); t.shot(k + ("-slow" if slow else ""))
+        if not s: r.errors.append((k, "the table is gone: " + t.js(inside + "return w.location.href+' '+d.body.innerText.slice(0,200)"))); return
+        if covered(): r.errors.append((k, "something covers a bid button"))
+        if cue and not any(c.startswith(cue) for c in s["heard"]): r.errors.append((k, f"never heard {cue}: {s}"))
+        if k.endswith(("war", "three")):
+            if k.endswith("three") and not s["war"]["third"]: r.errors.append((k, "only two fight"))
+            t.js(inside + "w.location.reload();return 1"); time.sleep(1.6); again = look()
+            if not again or not again["war"] or again["war"]["n"] < s["war"]["n"] or any(again["war"][z] != s["war"][z] for z in ("left", "third")): r.errors.append((k, f"a refresh loses the tug of war: {s} then {again}"))
+        for z in ("steal", "dear", "over"):
+            if k.endswith(z) and s["kind"] != z: r.errors.append((k, f"the sale is {s['kind']}, not {z}"))
+        r.c.send("Target.disposeBrowserContext", browserContextId=own.ctx)
+    jobs = [("war", DESK, 0), ("calls", PHONE, 0), ("late", DESK, 0), ("all", PHONE, 0), ("steal", DESK, 0), ("dear", PHONE, 0), ("over", DESK, 0), ("awar", PHONE, 0), ("acalls", DESK, 0), ("aall", DESK, 0), ("adear", PHONE, 0), ("three", PHONE, 0), ("athree", DESK, 0)]
+    with cf.ThreadPoolExecutor(3) as ex: list(ex.map(one, jobs))
+    for k in ("war", "awar", "three", "all", "aall"): one((k, PHONE, 1))
+def stagerules(r):  # which big song gets which stage, and how long it builds up. The host works it out once
+    t = Tab(r, ""); t.go("draft")
+    for e in json.loads(t.js("""const X=await import('/js/mix.js'),Q=await import('/js/quiz.js'),B=await import('/js/bigstage.js'),T=await import('/js/beats.js'),{DB,loadRest}=await import('/js/core.js');await loadRest();await T.loadBeats();const bad=[],n={},say=m=>bad.length<8&&bad.push(m);
+        for(const s of DB.songs){const m=X.moodOf(s);n[m]=(n[m]||0)+1;const {b,u}=X.buildOf(Q.sid(s)),h=B.hitsOf(b/1000,u/1000);if(!(b>=2400&&b<=4000))say(s.n+' builds up for '+b);if(h.length!==8||h[0]>b/1000+.01||h.some((x,i)=>i&&x>=h[i-1])||h.at(-1)<.2)say(s.n+' has wrong hits: '+h);const k=T.beatsNow()[Q.sid(s)]?.[0];if(k&&Math.abs(b/1000/k-Math.round(b/1000/k))>.02)say(s.n+' is not on its beat')}
+        for(const m of X.MOODS)if(!(n[m]>25))say('hardly anything is '+m+': '+n[m]);
+        const players=DB.people.map((p,i)=>({uid:'u'+i,name:p.user,list:p.user})),cfg={...Q.BASE,...Q.PRESETS.mix[2]};let twice=0,big=0;
+        for(let i=0;i<120;i++){const {qs}=X.buildMix(players,cfg,'stage'+i,{}),had=[];for(const q of qs){const w=['main','icon','ten'].includes(q.e)&&(!q.z||q.z==='doors')&&!q.f,q2=X.behind(q,cfg)||q;if(!!q.b!==w||!!q.m!==(w&&!q.t&&!q.p&&!q.r))say('wrong intro: '+JSON.stringify(q));if(q.m){had.push(q.m);big++}const {len,hit}=X.enter(q2,cfg);if(w&&(hit!==q.b||len-hit<5000||!X.builds(q2,cfg)))say('wrong time: '+JSON.stringify([q,len,hit]))}twice+=had.length-new Set(had).size}
+        for(const k of Object.values((await import('/js/spec.js')).SPEC).map(x=>x[1])){const e=document.createElement('section');e.className='block pl '+k;e.append(document.createElement('i'));document.body.append(e);const c=getComputedStyle(e),d=getComputedStyle(e.firstChild);if(c.position==='fixed'||c.pointerEvents==='none'||c.animationName!=='none'||d.position==='fixed')say('the texture '+k+' has the same name as an effect');e.remove()}if(!big)say('no stages at all');if(twice>big*.3)say('the same stage too often: '+twice+' of '+big);return JSON.stringify(bad)""", 60)): r.errors.append(("", e))
+def ratingrules(r):  # what your ratings do to a song's intro: each kind when it should, in the right order, once a game, and never over a film
+    t = Tab(r, ""); t.go("draft")
+    for e in json.loads(t.js("""const X=await import('/js/mix.js'),Q=await import('/js/quiz.js'),B=await import('/js/bonus.js'),{DB,loadRest}=await import('/js/core.js');await loadRest();const bad=[],say=m=>bad.length<10&&bad.push(m),us=DB.people.map(p=>p.user),rate=(...v)=>Object.fromEntries(us.map((u,i)=>[u,v[i]?{x:v[i]}:{}]));
+        for(const [v,pop,k] of [[[10,10,9],9,'short'],[[9,10,10],2,'short'],[[10,10,10],9,'anthem'],[[9,9,9],9,'anthem'],[[9,9,10],3,'anthem'],[[8,9,9],3,'anthem'],[[8,8,8],3,'same'],[[7,7,7],5,'same'],[[4,4,4],5,'same'],[[3,3,3],5,'banned'],[[1,2,4],5,'banned'],[[10,5,7],5,'split'],[[10,1],5,'split'],[[8,8],5,'ours'],[[8,8],5.1,''],[[7,8,9],5,'ours'],[[7,7],5,''],[[0,9],5,''],[[10],9,''],[[8],2,''],[[6,9,5],5,'fan'],[[1,2,10],9,'fan'],[[10,6,6],2,'fan'],[[10,7,6],5,''],[[9,10,2],5,'split'],[[10,9],5,'anthem'],[[],5,''],[[6,7,8],5,'']]){const got=B.introOf(rate(...v),'x',pop)?.k||'';if(got!==k)say(v+' with '+pop+' outside is '+(got||'nothing')+', not '+(k||'nothing'))}
+        const players=DB.people.map((p,i)=>({uid:'u'+i,name:'N'+i,list:p.user})),cfg={...Q.BASE,...Q.PRESETS.mix[2]},n={},R=Q=>{let s=Q;return()=>(s=(s*16807)%2147483647)/2147483647};let lifts=0,films=0;
+        for(let g=0;g<90;g++){const r=R(g+7),taste=Object.fromEntries(us.map(u=>[u,{}]));for(const s of DB.songs){if(r()<.55)continue;const id=Q.sid(s),a=r(),base=1+Math.floor(r()*10);for(const u of us)if(a<.75||r()<.4)taste[u][id]=a<.2?base:a<.3?(r()<.3?9:10):Math.max(1,Math.min(10,base+Math.floor(r()*5)-2));if(a>.7&&a<.75){taste[us[0]][id]=Math.min(4,taste[us[0]][id]||4);taste[us[1]][id]=8;taste[us.at(-1)][id]=10}else if(a>.68&&a<.7)us.forEach((u,i)=>taste[u][id]=i===1?10:5)}
+          const {qs}=X.buildMix(players,cfg,'rate'+g,taste),had=new Set();for(const [i,q] of qs.entries()){const v=us.map(u=>taste[u][q.s]).filter(Boolean),avg=v.reduce((a,b)=>a+b,0)/v.length,{len,hit}=X.enter(X.behind(q,cfg)||q,cfg);
+            if(q.f)films++;if(q.r){if(had.has(q.r))say('twice in a game: '+q.r);had.add(q.r);n[q.r]=(n[q.r]||0)+1;const want=B.introOf(taste,q.s,X.popularity(Q.songOf(q.s)))?.k;if(want!==q.r)say('wrong intro: '+q.r+' for '+v);if(q.f||q.m||q.t||q.p||q.z&&q.z!=='doors')say('two intros at once: '+JSON.stringify(q));if(!q.vs?.length||q.vs.some(([w])=>!/^N/.test(w)))say('wrong names: '+JSON.stringify(q.vs));const early=['same','split','banned'].includes(q.r);if(early!==(hit<2000)||len-hit<4400||early===!!q.b)say('wrong time: '+JSON.stringify([q,len,hit]));if(i&&qs[i-1].e)say('two big ones in a row')}
+            if(q.l){lifts++;if(q.e||q.z||!(avg>=6&&avg<8))say('a pop-up for '+v+' '+JSON.stringify(q))}else if(!q.e&&!q.z&&v.length&&avg>=6&&avg<8)say('no pop-up for '+v);if((q.e==='same'||q.g==='banned'||q.g==='split')&&!q.r&&!q.z)say('an intro without its drawing: '+JSON.stringify(q));if(q.b&&!q.m&&!q.t&&!q.p&&!q.r)say('no stage: '+JSON.stringify(q))}}
+        for(const k of ['short','anthem','ours','fan','same','split','banned'])if(!n[k])say('never '+k);if(!lifts||!films)say('no pop-ups or films at all');const l=X.enter({e:'',l:1},cfg).len-X.enter({e:''},cfg).len;if(l!==X.LIFT||X.enter({e:'',l:1},{...cfg,show:'short'}).len!==X.enter({e:''},{...cfg,show:'short'}).len)say('the pop-up has the wrong length');return JSON.stringify([...bad,...(bad.length?[JSON.stringify(n)]:[])])""", 90)): r.errors.append(("", e))
+def ourstages(r): stages(r, ("short", "anthem", "fan", "ours", "same", "split", "banned"))
+def stages(r, only=None):  # the real thing in real time: it builds up without a sound, the song comes out at the drop, the stage stands, a refresh lands in it, and it's smooth on a slow phone
+    def one(x):
+        m, size, slow = x; own = Run(r.name, r.c, r.base, 1); own.errors = r.errors; t = Tab(own, "a", size, speed=1); t.do("Page.navigate", url=r.base + "/tools/stages.html"); time.sleep(1.5)
+        for _ in range(60):
+            if t.js("return !!window.show"): break
+            time.sleep(.2)
+        t.js("document.querySelector('nav').style.display='none';document.getElementById('before').checked=false;window.hits=0;window.show('%s');return 1" % m, 60); o = 0
+        while not o: o = t.js("return window.hits||0"); time.sleep(.05)
+        wait = lambda s: time.sleep(max(0, o / 1000 + s - time.time())); inside = "const f=document.querySelector('iframe'),w=f.contentWindow,d=f.contentDocument;"
+        look = lambda: json.loads(t.js(inside + "return JSON.stringify({bu:!!d.querySelector('.ent.bu'),card:d.querySelector('.bs-card')?.style.opacity,haze:+(d.querySelector('.bs-haze')?.style.opacity||0),stage:!!d.querySelector('.bs-c'),bids:!!d.querySelector('.mix-bid'),grand:!!d.querySelector('.g-name'),late:Math.round(Date.now()-hits)})"))
+        if slow: t.do("Emulation.setCPUThrottlingRate", rate=4)
+        name = m + (" on a slow phone" if slow else "")
+        if not slow and m not in ("same", "split", "banned"):
+            wait(-1.2); s = look(); t.shot(m + "-build")
+            if s["late"] < -200 and not (s["bu"] and s.get("card") == "1" and s["haze"] > 0 and s["stage"]): r.errors.append((name, f"no build-up: {s}"))
+        wait(.7); s = look()
+        if s["bu"] or "card" in s or s["haze"] or not (s["grand"] if m in ("grand", "perfect") else s["stage"]): r.errors.append((name, f"no drop: {s}"))
+        if slow:
+            fps = t.js(inside + "return await new Promise(ok=>{let n=0;const a=performance.now(),go=()=>{n++;performance.now()-a<3500?w.requestAnimationFrame(go):ok(n/3.5)};go()})", 20); r.info += f" {m} {fps:.0f};"
+            if fps < 26: r.errors.append((name, f"only {fps:.0f} pictures a second"))
+        elif m in ("eerie", "soft", "ours", "split"):
+            t.js(inside + "w.location.reload();return 1"); wait(3.4); s = look()
+            if not s["stage"] or s["bu"]: r.errors.append((name, f"a refresh loses the stage: {s}"))
+        t.shot(m + ("-slow" if slow else "")); wait(0 if slow else 8.4 if only else 6.3 if m not in ("grand", "perfect") else 12.2); s = look()
+        if not slow and not s["bids"]: r.errors.append((name, f"the bidding doesn't open: {s}"))
+        r.c.send("Target.disposeBrowserContext", browserContextId=own.ctx)
+    def lights():  # after a sale the lights go down, and the build-up takes over from the dark without a gap
+        own = Run(r.name, r.c, r.base, 1); own.errors = r.errors; t = Tab(own, "a", DESK, speed=1); t.do("Page.navigate", url=r.base + "/tools/stages.html"); time.sleep(2.5)
+        x = json.loads(t.js("""window.show('sad');const f=()=>document.querySelector('iframe')?.contentDocument,a=Date.now(),W=ms=>new Promise(k=>setTimeout(k,ms));while(Date.now()-a<30000&&!f()?.querySelector('.lights-down'))await W(8);
+            const o={began:Date.now()-a<30000,sold:!!f()?.querySelector('.is-sold')},b=Date.now();while(Date.now()-b<6000&&!f().querySelector('.ent.bu')){if(!f().querySelector('.lights-down'))o.gap=true;await W(4)}o.ms=Date.now()-b;await W(400);o.left=!!f().querySelector('.lights-down');return JSON.stringify(o)""", 45))
+        if not x["began"] or not x["sold"] or x.get("gap") or x["left"] or not 900 < x["ms"] < 2000: r.errors.append(("", f"the lights don't go down into the build-up: {x}"))
+        r.c.send("Target.disposeBrowserContext", browserContextId=own.ctx)
+    if not only: lights()
+    with cf.ThreadPoolExecutor(3) as ex: list(ex.map(one, [(m, (DESK, PHONE)[i % 2], 0) for i, m in enumerate(only or ("hype", "sad", "eerie", "playful", "epic", "soft", "grand", "perfect"))]))
+    r.info += " pictures a second on a slow phone:"
+    for m in only or ("hype", "sad", "eerie", "playful", "epic", "soft"): one((m, PHONE, 1))
+OPEN_LEN = {"swap": 5.2, "bounty": 3.8}
+def openings(r): opens(r, (("potato", PHONE, ""), ("blind", DESK, "again"), ("doors", PHONE, ""), ("drop", DESK, ""), ("flip", PHONE, "again"), ("power", DESK, ""), ("swap", PHONE, ""), ("bounty", DESK, "again")))
+def openings2(r): opens(r, (("heist", PHONE, ""), ("payday", DESK, "again"), ("blackout", PHONE, ""), ("rush", DESK, ""), ("allstars", PHONE, "again"), ("dumpster", (1024, 560), ""), ("double", PHONE, ""), ("golden", DESK, "")))
+def openings3(r): opens(r, [(m, PHONE, "slow") for m in ("potato", "swap", "payday", "allstars")])
+def opens(r, what):  # the real thing in real time: every surprise and event opens its own way, the words fit and can be read, a refresh lands in the middle of it, the round starts when it should, and it's smooth on a slow phone
+    def one(x):
+        m, size, how = x; own = Run(r.name, r.c, r.base, 1); own.errors = r.errors; t = Tab(own, "a", size, speed=1); t.do("Page.addScriptToEvaluateOnNewDocument", source="{const s=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){if(this.buffer?.duration>2.9&&this.buffer.numberOfChannels===2)window.scored=(window.scored||0)+1;return s.apply(this,a)}}"); t.do("Page.navigate", url=r.base + "/tools/openings.html"); name = m + (" " + how if how else "") + ("" if size == DESK else f" at {size[0]}")
+        for _ in range(90):
+            if t.js("return !!window.show"): break
+            time.sleep(.2)
+        # the page watches itself, picture by picture. So a busy computer can't make us look too late
+        t.js("""document.querySelector('nav').style.display='none';window.begins=0;window.straight=1;window.still=1;window.lead=4500;const W=window.seen={n:0,gaps:[]};let last=0;const op=e=>{let o=1;for(;e&&e.nodeType===1;e=e.parentElement)o*=+e.ownerDocument.defaultView.getComputedStyle(e).opacity;return o};
+          const go=()=>{const f=document.querySelector('iframe'),d=f?.contentDocument,c=d?.querySelector('.op-c'),now=(Date.now()-window.begins)/1000;if(window.begins&&d){if(c){W.first??=now;W.lastSeen=now;delete W.gone;W.n++;if(last)W.gaps.push(performance.now()-last);last=performance.now();const h=d.querySelector('.op-say h1'),p=d.querySelector('.op-say p'),V=f.contentWindow;
+            if(op(h)>.9)W.name??=now;if(op(p)>.9)W.rule??=now;if(now>2.2&&!W.fit){W.text=h.textContent+': '+p.textContent;W.fit=[h,p].map(e=>{const R=d.createRange();R.selectNodeContents(e);const b=R.getBoundingClientRect();return b.left>=0&&b.right<=V.innerWidth+1&&b.top>=0&&b.bottom<=V.innerHeight+1&&b.height>8});W.wide=c.getBoundingClientRect().width>=V.innerWidth-20;W.hid=h.getBoundingClientRect().bottom>p.getBoundingClientRect().top+4;W.scroll=d.documentElement.scrollHeight-V.innerHeight}}
+            else{last=0;if(W.first!=null)W.gone??=now}}requestAnimationFrame(go)};go();window.show('%s');return 1""" % m, 60); o = 0
+        while not o: o = t.js("return window.begins||0"); time.sleep(.05)
+        long = OPEN_LEN.get(m, 3.2); wait = lambda s: time.sleep(max(0, o / 1000 + s - time.time()))
+        if how == "slow": wait(-.15); t.do("Emulation.setCPUThrottlingRate", rate=4)
+        if how == "again": wait(1); t.js("document.querySelector('iframe').contentWindow.location.reload();return 1")
+        wait(2.3); t.shot("open-" + name.replace(" ", "-")); wait(long + .9); w = json.loads(t.js("return JSON.stringify({...seen,sound:document.querySelector('iframe').contentWindow.scored||0})")); bad = lambda e: r.errors.append((name, e))
+        if w.get("first") is None: return bad("never opens")
+        if not w.get("fit") or not all(w["fit"]) or not w.get("wide") or w.get("hid") or (w.get("scroll") or 0) > 2: bad(f"the words or the picture don't fit: {({k: w.get(k) for k in ('fit', 'wide', 'hid', 'scroll')})}")
+        if w.get("gone") is None or abs(w["lastSeen"] - long) > (.5 if how == "slow" else .3): bad(f"the round starts at {w.get('gone')} instead of {long}")
+        if not how and not w["sound"]: bad("makes no sound")
+        if how != "slow" and w["first"] > .35: bad(f"opens {w['first']:.2f} s late")
+        if not how and (w.get("rule") is None or w["lastSeen"] - w["rule"] < 1.5): bad(f"the rule can be read from {w.get('rule')} to {w['lastSeen']}")
+        if how == "slow":
+            g = sorted(w["gaps"]); fps = 1000 * len(g) / max(1, sum(g)); r.info += f" {m} {fps:.0f};"
+            if fps < 26: bad(f"only {fps:.0f} pictures a second")
+        elif not how: r.info += f" {m} {w['lastSeen'] - (w.get('rule') or 9):.1f}s;"
+    with cf.ThreadPoolExecutor(2) as ex: list(ex.map(one, [x for x in what if x[2] != "slow"]))
+    for x in what:
+        if x[2] == "slow": one(x)  # alone, or they slow each other down
+# ---- secrets: rounds that show something only after the bid is won, played for real on the try-out page
+HANDS = """const F=document.querySelector('iframe').contentDocument,q=s=>[...F.querySelectorAll(s)].filter(b=>!b.disabled&&b.offsetWidth),c=e=>e&&e.click();window.L=[];window.D=[];window.V=[];let last='',lastAt=0;
+  window.id=setInterval(()=>{const F=document.querySelector('iframe')?.contentDocument;if(!F?.querySelector('#app section'))return;const q=s=>[...F.querySelectorAll(s)].filter(b=>!b.disabled&&b.offsetWidth),st=JSON.parse(localStorage[roomKey]),now=Date.now(),e=F.querySelector('#app section'),txt=F.querySelector('#app').innerText,op=x=>x&&+F.defaultView.getComputedStyle(x).opacity;
+    const row={t:now,round:st.meta.round??0,cls:e.className,sold:!!st.lots?.[st.meta.round]?.sold,film:!!q('.ent.e-film')[0],ent:!!q('.ent')[0],take:!!F.querySelector('.takeover')&&op(F.querySelector('.takeover'))>.5,shut:!!q('.pb.shut')[0],toss:!!q('.toss')[0],twice:!!q('.ending.twice')[0],rule:q('.g-round b')[0]?.innerText||'',open:!!q('.op-c')[0],steal:!!q('#steal')[0],unveil:!!q('.unveil .flip')[0],txt:txt.slice(0,900),spill:F.documentElement.scrollWidth-F.defaultView.innerWidth};
+    const w=F.defaultView;if(!w.MX){w.MX=1;w.eval("import('/js/sound.js').then(m=>window.MX=m)")}if(/^block pl pb/.test(row.cls)&&!row.sold&&w.MX.mixer?.())V.push(w.MX.mixer().music.gain.value);const key=JSON.stringify([row.round,row.cls,row.sold,row.film,row.ent,row.take,row.shut,row.toss,row.twice,row.rule,row.open,row.steal,row.unveil,row.txt]);if(key!==last){last=key;L.push(row)}
+    if(now-lastAt<350)return;lastAt=now;const g=q('#bid0')[0]||q('.mix-bid')[0]||q('.fl-go .go')[0]||q('#'+window.want)[0]||(q('.placing').length?(F.querySelector('.casting')&&!q('.star[aria-pressed=true]').length?q('.placing .star')[0]:q('#take')[0]||q('.placing .ls.can')[0]):q(window.want==='face'?'.pickable:last-child':'.pickable')[0])||q('#reveal')[0];if(g){D.push((g.id||g.className)+' '+g.innerText.slice(0,20));g.click()}},60);return 1"""
+def secret(r, what):  # what: name on the page, size, what to choose, seconds
+    def one(x):
+        m, size, want, secs = x; own = Run(r.name, r.c, r.base, 1); own.errors = r.errors; t = Tab(own, "a", size, speed=1); t.do("Page.navigate", url=r.base + "/tools/openings.html"); name = f"{m} {want}".strip(); err = lambda ok, e: ok or r.errors.append((name, e))
+        for _ in range(90):
+            if t.js("return !!window.show"): break
+            time.sleep(.2)
+        t.js("document.querySelector('nav').style.display='none';window.want='%s';await show('%s');for(let i=0;i<100&&!document.querySelector('iframe')?.contentDocument?.querySelector('#app section');i++)await new Promise(k=>setTimeout(k,50));%s" % (want or "none", m, HANDS), 60); end = time.time() + secs
+        done = {"doors": "return L.some(x=>x.round>8)", "flip": "return L.some(x=>x.round>8)", "end": "return L.some(x=>x.twice)&&!L.at(-1).twice"}.get(m.split(":")[0], "return D.some(x=>x.startsWith('take'))" if want != "face" else "return L.some(x=>/lit/.test(x.cls))")
+        while time.time() < end and not t.js(done): time.sleep(.4)
+        t.shot("secret-" + name.replace(":", "-").replace(" ", "-")); l, did = json.loads(t.js("return JSON.stringify([L,D])")); at = lambda f: next((x["t"] for x in l if f(x)), None); first = l[0]["round"]
+        err(max(x["spill"] for x in l) <= 1, "sticks out to the side"); err(not any(re.search(r"\bundefined\b|\bNaN\b", x["txt"]) for x in l), "broken text")
+        loud = t.js("return V.length?[Math.min(...V),Math.max(...V),V.length]:null") if not m.startswith(("end", "heist")) else None  # the song keeps its volume while people bid
+        if loud and loud[2] > 9: err(loud[0] > .93 * loud[1], f"the song gets quieter during the bidding: {loud}")
+        elif m == "flip": err(False, f"never heard the song during the bidding: {loud}")
+        if m.startswith("doors"):
+            song = json.loads(t.js("const C=await import('/js/core.js'),Q=await import('/js/quiz.js');await C.loadRest();const q=JSON.parse(localStorage[roomKey]).meta.qs[%d],s=Q.songOf(q.s);return JSON.stringify([s.n,C.DB.anime[s.id].t,q.f||''])" % first)); here = [x for x in l if x["round"] == first]
+            before = [x for x in here if not x["sold"] and not x["open"]]; err(before, "no bidding"); err(not any(w and len(w) > 3 and w in x["txt"] for x in before for w in song[:2]), "the song's name shows during the bidding"); err(not any("foul" in x["cls"] or x["ent"] or x["take"] for x in before), "the doors give away what it is")
+            sold = at(lambda x: x["sold"] and x["round"] == first); ent = at(lambda x: x["ent"] and x["round"] == first); err(sold, "never sold"); big = m != "doors"
+            if sold: after = [x for x in here if x["t"] >= sold]; err(any(x["shut"] for x in after[:3]) == big, "the doors don't stay shut after the hammer" if big else "the doors stay shut"); err(bool(ent) == big, "no entrance after the sale" if big else "an entrance for an ordinary song"); err(any(song[0] in x["txt"] and not x["shut"] and not x["ent"] for x in after), "the song never shows")
+            if big and ent and sold: err(ent - sold >= 1900, f"the entrance comes {ent - sold} ms after the hammer"); r.info = (r.info or "") + f" {m} {ent - sold} ms;"
+            if m == "doors:film": k = at(lambda x: x["take"]); err(any(x["film"] for x in here), "no film"); err(k and sold and k - sold < 3500, "no takeover after the win")
+            err(any(x["round"] > first for x in l), "the next song never comes")
+        elif m == "flip": a = at(lambda x: x["toss"]); b = max((x["t"] for x in l if x["toss"]), default=0); c = at(lambda x: a and x["t"] > a and not x["toss"]); err(a, f"no coin after Double or nothing: {did}"); err(not a or c and c - a > 2000, "the coin is gone too soon")
+        elif m == "end":
+            err(any(x["twice"] for x in l), "the worst show is never doubled")
+        elif m == "blackout": err(any("in-dark" in x["cls"] and "lit" not in x["cls"].split() and x["unveil"] for x in l) and any("lit" in x["cls"].split() for x in l), "the card just appears")
+        else:
+            won = at(lambda x: "at-open" in x["cls"]); say = {"heist": "Heist", "allstars": "All-stars", "dumpster": "Dumpster", "double": "Double", "golden": "Golden"}[m]; early = [x for x in l if won and x["t"] < won and "at-taken" not in x["cls"]]; err(won and early, "nobody won the bid")
+            leak = [x["rule"] or [y for y in x["txt"].split("\n") if say.lower() in y.lower()] or "the opening" for x in early if x["rule"] or x["open"] or say in x["txt"]]; err(not leak, f"the surprise shows before the bid is won: {leak[:2]}"); op = at(lambda x: x["open"]); err(op and won and op > won, "no opening after the bid is won"); err(any(x["rule"] for x in l if op and x["t"] > op), "its name isn't there afterwards")
+            if m == "heist":
+                err(any(x["steal"] for x in l), "the winner isn't asked"); g = json.loads(t.js("const A=await import('/js/auction.js');await new Promise(k=>setTimeout(k,500));const g=A.read(JSON.parse(localStorage[roomKey]),Date.now());return JSON.stringify([!!g.log.find(x=>x.heist),g.uid,g.phase])")); err(g[0] == (want == "steal"), f"chose {want}, but the heist {'happened' if g[0] else 'did not happen'}")
+    with cf.ThreadPoolExecutor(3) as ex: list(ex.map(one, what))
+def clashes():  # animations that share a name: only the last one counts, so the other quietly breaks. Inside @media it's on purpose
+    s, d, names = (ROOT / "style.css").read_text("utf-8"), 0, []
+    for m in re.finditer(r"@keyframes ([\w-]+)|[{}]", s):
+        if m[1]: names += [m[1]] if not d else []
+        else: d += 1 if m[0] == "{" else -1
+    return sorted({n for n in names if names.count(n) > 1})
+def secrets(r):
+    for n in clashes(): r.errors.append(("", f"two animations are called {n}"))
+    secret(r, (("doors:film", DESK, "", 45), ("doors:big", PHONE, "", 40), ("doors:rust", PHONE, "", 32), ("doors", DESK, "", 32), ("flip", PHONE, "", 32), ("end", PHONE, "", 14)))
+def secrets2(r): secret(r, (("heist", DESK, "steal", 34), ("heist", PHONE, "table", 34), ("allstars", PHONE, "", 40), ("dumpster", DESK, "", 34), ("double", PHONE, "", 34), ("golden", DESK, "", 34), ("blackout", PHONE, "face", 32)))
 def pages(r):
     for seat, size, calm in (("a", DESK, False), ("b", PHONE, False), ("c", DESK, True)):
         t = Tab(r, seat, size, calm, speed=1)
@@ -584,11 +863,11 @@ def scenes(r):  # every moment of a draft at the sizes people have, with every e
     def one(size):
         t = Tab(r, f"{size[0]}x{size[1]}", size, speed=1); t.go("gallery")
         for i, s in enumerate(todo):
-            s = {**s, "after": 2400 if s["phase"] in ("taken", "open", "mystery") else 700}
+            s = {**s, "after": 2400 if s["phase"] in ("taken", "open", "mystery", "event") else 700}
             for mine in ((0, 1, 2) if s["phase"] == "place" else (0,)):
-                bad = t.js("const X=await import('/tools/test/scene.js');X.scene(" + json.dumps({**s, "me": mine}) + """);document.querySelector('.fx')?.remove();await testReal(260);for(let i=0;i<20&&T.$('.g-mid')?.getAnimations({subtree:true}).some(x=>x.playState==='running'&&x.effect.getTiming().iterations!==Infinity);i++)await testReal(100);const o=[],d=document.documentElement,P=T.$('.placing'),box=P||T.$('.dg'),in_=(e,m=3)=>{const r=e.getBoundingClientRect();return!r.width||(r.left>=-m&&r.right<=innerWidth+m&&r.top>=-m&&r.bottom<=innerHeight+m)};
+                bad = t.js("const X=await import('/tools/test/scene.js');window.frozen=" + json.dumps(s["phase"] == "event") + ";X.scene(" + json.dumps({**s, "me": mine}) + """);document.querySelector('.fx')?.remove();await testReal(260);for(let i=0;i<20&&T.$('.g-mid')?.getAnimations({subtree:true}).some(x=>x.playState==='running'&&x.effect.getTiming().iterations!==Infinity);i++)await testReal(100);const o=[],d=document.documentElement,P=T.$('.placing'),box=P||T.$('.dg'),in_=(e,m=3)=>{const r=e.getBoundingClientRect();return!r.width||(r.left>=-m&&r.right<=innerWidth+m&&r.top>=-m&&r.bottom<=innerHeight+m)};
                   if(d.scrollHeight>innerHeight+1||box.scrollHeight>box.clientHeight+1)o.push('scrolls');for(const e of box.querySelectorAll('button,.chip-p,.g-say,.now-bid,.ls'))if(!e.closest('.cast')&&!in_(e))o.push('off screen: '+(e.id||e.className));
-                  if(!P){const m=T.$('.g-mid').getBoundingClientRect();for(const e of T.$$('.g-mid .lot,.g-mid .pitch,.g-mid .rival,.g-mid h1')){if(e.closest('.under'))continue;const r=e.getBoundingClientRect();if(r.top<m.top-14||r.bottom>m.bottom+14||r.left<-6||r.right>innerWidth+6){o.push('does not fit: '+e.className+' '+[r.left,r.top-m.top,r.right-innerWidth,m.bottom-r.bottom].map(Math.round));break}}}
+                  if(!P){const m=T.$('.g-mid').getBoundingClientRect();for(const e of T.$$('.g-mid .lot,.g-mid .pitch,.g-mid .rival,.g-mid h1')){if(e.closest('.under')||(""" + json.dumps(s["phase"] == "open") + """&&e.matches('.down')))continue;const r=e.getBoundingClientRect();if(r.top<m.top-14||r.bottom>m.bottom+14||r.left<-6||r.right>innerWidth+6){o.push('does not fit: '+e.className+' '+[r.left,r.top-m.top,r.right-innerWidth,m.bottom-r.bottom].map(Math.round));break}}}
                   for(const e of T.$$('.who-is,.bids button,.g-say,.ls-name,.fit'))if(e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflow==='visible'&&e.clientWidth)o.push('text sticks out: '+e.innerText);return[...new Set(o)].slice(0,3)""")
                 for x in bad: r.errors.append((t.seat, f"{s.get('event', '')} {s['phase']}{' ' + str(s['opts']) if 'opts' in s else ''}: {x}"))
                 if i < 14 and size in ((1366, 768), PHONE) and not mine: t.shot(f"{s['phase']}{i}")
@@ -680,7 +959,7 @@ def sums(r):  # points shown have to add up, labels have to follow the ratings, 
         if abs(avg - 1) > .001 or tilt: r.errors.append(("", f"glitched cards in the {where} average x{avg}, with {tilt} more ups than downs"))
     r.info = f"cards {s['card']}, totals {s['total']}; {l['by']}"
 
-ALL = {"variety1": variety(1, 150), "variety2": variety(2, 200), "variety3": variety(3, 350), "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songsteal": songsteal, "songlobby": songlobby, "songmemory": songmemory, "songtap": songtap, "draftlobby": draftlobby, "songday": songday, "songstory": songstory, "songkinds": songkinds, "songours": songours, "songfull": songfull, "quiz": quiz, **{f"mix{i + 1}": mix(i) for i in range(3)}, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "fresh": fresh, **{f"person{i + 1}": person(i) for i in range(3)}, **{f"compare{i + 1}": compare(i) for i in range(3)}, "update": update, "cards": cards, "scenes": scenes, **{f"event_{k}": surprise(k) for k in ("blackout", "rush", "allstars", "dumpster", "double", "golden")}, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
+ALL = {"tablerules": tablerules, "table": table, "stagerules": stagerules, "stages": stages, "ratingrules": ratingrules, "ourstages": ourstages, "openings": openings, "openings2": openings2, "openings3": openings3, "secrets": secrets, "secrets2": secrets2, "variety1": variety(1, 150), "variety2": variety(2, 200), "variety3": variety(3, 350), "sums": sums, "ending": ending, "odd": odd, "leaves": leaves, "pages": pages, "bids": bids, "nobids": nobids, "solo": solo, "songs": songs, "songsolo": songsolo, "songleave": songleave, "songbid": songbid(False), "songbidleave": songbid(True), "songsteal": songsteal, "songlobby": songlobby, "songmemory": songmemory, "songtap": songtap, "draftlobby": draftlobby, "songday": songday, "songstory": songstory, "songkinds": songkinds, "songours": songours, "songfull": songfull, "quiz": quiz, **{f"mix{i + 1}": mix(i) for i in range(3)}, "songmix": songmix("three"), "songmixtwo": songmix("two"), "songmixleave": songmix("leave"), "songmixnone": songmix("none"), "songmixlazy": songmix("lazy"), "films": films, "filmdark": filmdark, "filmdark2": filmdark2, "filmdark3": filmdark3, "filmdark4": filmdark4, "filmdark5": filmdark5, "filmdark6": filmdark6, "filmdark7": filmdark7, "filmevents": filmevents, "filmevents2": filmevents2, "filmlive": filmlive, "filmlive2": filmlive2, "filmlive3": filmlive3, "filmlive4": filmlive4, "filmlive5": filmlive5, "filmlive6": filmlive6, "filmlive7": filmlive7, "filmlive8": filmlive8, "filmlive9": filmlive9, "drawn": drawn, "fresh": fresh, **{f"person{i + 1}": person(i) for i in range(3)}, **{f"compare{i + 1}": compare(i) for i in range(3)}, "update": update, "cards": cards, "scenes": scenes, **{f"event_{k}": surprise(k) for k in ("blackout", "rush", "allstars", "dumpster", "double", "golden")}, **{f"balance{i + 1}": balance(i) for i in range(4)}, "balance_solo": balance_solo}
 
 
 def clock(c, base):
@@ -704,24 +983,37 @@ def sheet(c, base):
     (SHOTS / "sheet.png").write_bytes(base64.b64decode(t.do("Page.captureScreenshot", format="png")["data"]))
 
 
+CLOCKED = ("table", "stages", "ourstages", "openings", "openings2", "openings3", "secrets", "secrets2", *(f"filmlive{i}" for i in ("", *range(2, 10))), "filmdark", "filmdark2", "filmdark3", "filmdark4", "filmdark5", "filmdark6", "filmdark7", "filmevents", "filmevents2", "scenes", "drawn", "compare1", "compare2")  # these look at exact moments, and a busy computer makes them look too late. So they go last, one at a time
 def main(only=None, speed=8, compare=False, workers=6):
     t0 = time.time(); shutil.rmtree(SHOTS, ignore_errors=True); SHOTS.mkdir(parents=True)
     srv = Server(("127.0.0.1", 0), functools.partial(Site, directory=str(ROOT))); threading.Thread(target=srv.serve_forever, daemon=True).start()
     base, c, failed = f"http://localhost:{srv.server_port}", Chrome(), 0
     try:
         if compare: clock(c, base); return 0
-        def one(name):
-            t, r = time.time(), Run(name, c, base, speed)
-            try: ALL[name](r)
-            except Exception as e: r.errors.append(("", str(e)))
-            try: c.send("Target.disposeBrowserContext", browserContextId=r.ctx)
-            except Exception: pass
+        def one(name, fresh=False):  # fresh: a browser of its own. One that has been open for long gets slow, and then exact moments look late
+            t, b = time.time(), Chrome() if fresh else c
+            try:
+                r = Run(name, b, base, speed)
+                try: ALL[name](r)
+                except Exception as e: r.errors.append(("", str(e)))
+                try: b.send("Target.disposeBrowserContext", browserContextId=r.ctx)
+                except Exception: pass
+            finally:
+                if fresh: b.close()
             return r, time.time() - t
-        with cf.ThreadPoolExecutor(workers) as ex:
-            for f in cf.as_completed([ex.submit(one, n) for n in ALL if not only or n in only]):
-                r, s = f.result(); bad = list(dict.fromkeys(r.errors)); failed += bool(bad)
-                print(f"{'FAIL' if bad else 'ok  '} {r.name:9} {s:5.0f}s  {r.info}", flush=True)
-                for seat, e in bad[:12]: print(f"       {seat}: {e}" if seat else f"       {e}", flush=True)
+        def tell(r, s, word=None):
+            print(f"{word or ('FAIL' if r.errors else 'ok  ')} {r.name:9} {s:5.0f}s  {r.info}", flush=True)
+            for seat, e in list(dict.fromkeys(r.errors))[:12]: print(f"       {seat}: {e}" if seat else f"       {e}", flush=True)
+        again = []
+        todo = [n for n in ALL if not only or n in only]
+        for names, many in ([n for n in todo if n not in CLOCKED], workers), ([n for n in todo if n in CLOCKED], 1):
+          names, alone = list(names), many == 1
+          with cf.ThreadPoolExecutor(many) as ex:
+            for f in cf.as_completed([ex.submit(one, n, alone) for n in names]):
+                r, s = f.result(); tell(r, s)
+                if r.errors: again.append(r.name)
+        for n in again:  # once more with nothing else running. What fails twice is broken, what passes now only had a busy computer
+            r, s = one(n, True); tell(r, s, "STILL FAILS" if r.errors else "passed alone"); failed += bool(r.errors)
         sheet(c, base)
     finally:
         c.close(); srv.shutdown()

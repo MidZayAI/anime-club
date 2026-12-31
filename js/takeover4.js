@@ -1,0 +1,80 @@
+// Four more shows that take over the page before their film. takeover.js says how these work.
+import {move} from "./glitch.js";
+import {TAU,floor,in3,io,max,min,mix,out3,out5,part,rnd,sin,cos,span} from "./reveal.js";
+
+// ---- Cowboy Bebop: six shots with a swing to them. The page has six holes, thinks about it, and falls over.
+export const SHOTS=[.5,1.15,1.37,2.02,2.24,2.89],FALL=[3.55,4.12];
+const HOLES=[[.3,.32],[.68,.24],[.79,.52],[.22,.68],[.52,.45],[.62,.76]],FLAT="#f0a31c";
+export const bebop={dim:6900,black:5.02,hush:[2.89,.05],buzz:[0,500,70,580,60,160,60,590,60,160,60,590,120,1110,260],
+  make(x,W,H){const R=min(W,H)*.045;x.back=document.createElement("div");x.back.style.cssText=`position:absolute;inset:0;background:${FLAT}`;x.page.before(x.back);
+    x.holes=HOLES.map(([X,Y],i)=>{const e=document.createElement("i"),r=R*span(i+3,.85,1.25),n=17,p=k=>Array.from({length:n},(_,j)=>{const a=j/n*TAU,q=(j%2?.5:.78)*k*span(i*20+j,.8,1.15);return`${50+50*q*cos(a)}% ${50+50*q*sin(a)}%`}).join();e.style.cssText=`position:absolute;left:${X*W-r*1.6}px;top:${Y*H-r*1.6}px;width:${r*3.2}px;height:${r*3.2}px;opacity:0;background:#120a08;clip-path:polygon(${p(1.25)})`;const c=document.createElement("i");c.style.cssText=`position:absolute;inset:0;background:${FLAT};clip-path:polygon(${p(.8)})`;e.append(c);x.page.append(e);return e})},
+  song:(at,{dip,v})=>SHOTS.slice(0,5).forEach((s,i)=>{at(s,()=>dip(v*.08,.005));at(s+.1,()=>dip(v*(.85-i*.1),.09))}),
+  draw(F,t,x){const {g,W,H,u}=F,n=SHOTS.filter(s=>t>=s).length,last=n?SHOTS[n-1]:-9,hit=n?1-part(t,last,last+.16):0,j=floor(t*50),f=part(t,...FALL),down=f*f,[hx,hy]=HOLES[max(0,n-1)],late=t-FALL[1];
+    x.holes.forEach((e,i)=>{e.style.opacity=i<n?1:0});x.page.style.transformOrigin="50% 100%";x.page.style.transform=f?`perspective(${H*1.4}px) rotateX(${(-3*sin(min(1,f*3)*Math.PI)*(1-f)+91*down).toFixed(2)}deg)`:`translate(${span(j,-1,1)*hit*H*.01}px,${span(j+5,-1,1)*hit*H*.01}px) scale(${1+.035*part(t,.3,.5)*(1-part(t,3.1,3.5))-.012*hit}) rotate(${(hx-.5)*hit*1.2}deg)`;x.page.style.opacity=f>=1?0:1;x.page.style.filter=`brightness(${mix(1,.5,part(t,0,.45))*(1-.3*down)}) saturate(.8)`;x.back.style.filter=`brightness(${t>=4.86?0:1})`;
+    // light comes in through every hole
+    if(f<.12)F.on(()=>{for(let i=0;i<n;i++){const [X,Y]=HOLES[i],a=part(t,SHOTS[i],SHOTS[i]+.2)*(1-part(f,0,.1)),px=X*W,py=Y*H,r=min(W,H)*.016,dx=(X-.5)*W*.9+W*.12,dy=H*.95,v=g.createLinearGradient(px,py,px+dx,py+dy);v.addColorStop(0,"#ffcf6ab0");v.addColorStop(1,"#ffb03000");g.fillStyle=v;g.globalAlpha=a*(.75+.1*sin(t*3+i));g.beginPath();g.moveTo(px-r,py);g.lineTo(px+r,py);g.lineTo(px+dx+H*.17,py+dy);g.lineTo(px+dx-H*.17,py+dy);g.fill()}},{mode:"lighter"});
+    // splinters and a little smoke at every one
+    for(let i=0;i<n;i++){const q=t-SHOTS[i],[X,Y]=HOLES[i];if(q>.9)continue;g.fillStyle=i%2?"#f7e7c4":"#2a1a12";for(let k=0;k<16;k++){const a=span(i*30+k,0,TAU),v=span(i*30+k+7,.15,.75)*H,s=span(k+i,3,11)*u,px=X*W+cos(a)*v*q,py=Y*H+sin(a)*v*q+H*1.5*q*q;g.save();g.translate(px,py);g.rotate(q*14+k);g.fillRect(-s,-s*.3,s*2,s*.6);g.restore()}F.glow(X*W,Y*H,H*.3,"#ffd27a",.9*(1-part(q,0,.18)))}
+    if(hit>.5)F.fill("#fff3d0",.5*(hit-.5)*2);
+    // it's down: dust, and the last shell comes to rest
+    if(late>0&&t<4.86){F.smoke(t*2,{n:16,col:"#3a1a0c",a:.85*(1-part(late,.05,.7)),y:1.06-.07*out3(min(1,late/.5)),size:.62,speed:6});const q=late/.74,b=abs1(cos(q*5.2))*(1-q)**1.6,X=W*mix(.42,.56,q),Y=H*.62-b*H*.3,s=H*.085;F.on(()=>{g.translate(X,Y);g.rotate(q<.92?-9*(1-q)**1.5+Math.PI/2:Math.PI/2);g.fillStyle="#1a0c08";g.beginPath();g.roundRect(-s*.24,-s,s*.48,s*1.75,s*.05);g.roundRect(-s*.31,s*.8,s*.62,s*.17,s*.04);g.fill();g.fillStyle=FLAT;g.fillRect(-s*.24,s*.72,s*.48,s*.045);g.fillRect(-s*.12,-s*.85,s*.05,s*1.4)});F.on(()=>{g.fillStyle="#1a0c08";g.beginPath();g.ellipse(X,H*.62+s*.36,s*(1.1-b),s*.07,0,0,TAU);g.fill()},{a:.55-.4*b})}
+    if(t>=4.86)F.fill("#000000")}};
+const abs1=Math.abs;
+
+// ---- Chainsaw Man: something hungry. Four bites out of the page, and then all of it at once.
+export const BITES=[.95,1.75,2.4,2.9],SWALLOW=3.85;
+const MOUTH=[[.82,.2,.3,.5],[.16,.74,.36,-.45],[.78,.8,.42,-.25],[.3,.2,.5,.35]]; // where, how big, and how it's turned
+const TEETH=11;
+function half(g,R,d){g.beginPath();g.moveTo(-R*1.5,0);for(let i=0;i<=24;i++){const a=Math.PI-i/24*Math.PI;g.lineTo(cos(a)*R*1.5,d*sin(a)*R*1.42)}for(let i=0;i<=TEETH*2;i++){const a=i/(TEETH*2)*Math.PI,q=i%2?.74:1.06;g.lineTo(cos(a)*R*q,d*sin(a)*R*q)}g.closePath()}
+function jaws(F,X,Y,R,b,open){const {g,u}=F;for(const d of[-1,1])F.on(()=>{g.translate(X,Y);g.rotate(b);g.translate(0,d*R*open*1.25);g.rotate(d*open*.22);half(g,R,d);const v=g.createLinearGradient(0,d*R*1.45,0,0);v.addColorStop(0,"#0a0405");v.addColorStop(.55,"#3a0c0c");v.addColorStop(1,"#7a1512");g.fillStyle=v;g.fill();g.lineWidth=5*u;g.strokeStyle="#050102";g.stroke();
+    for(let i=0;i<TEETH;i++){const a=(i+.5)/TEETH*Math.PI,w=Math.PI/TEETH*.5;g.beginPath();g.moveTo(cos(a-w)*R*1.08,d*sin(a-w)*R*1.08);g.lineTo(cos(a+(i%2?.05:-.05))*R*.66,d*sin(a+(i%2?.05:-.05))*R*.66);g.lineTo(cos(a+w)*R*1.08,d*sin(a+w)*R*1.08);g.closePath();g.fillStyle="#d9dde2";g.fill();g.beginPath();g.moveTo(cos(a)*R*1.08,d*sin(a)*R*1.08);g.lineTo(cos(a)*R*.68,d*sin(a)*R*.68);g.lineTo(cos(a+w)*R*1.08,d*sin(a+w)*R*1.08);g.fillStyle="#7d858f";g.fill();g.fillStyle="#ff8a1c";g.beginPath();g.arc(cos(a)*R*1.24,d*sin(a)*R*1.2,R*.03,0,TAU);g.fill()}})}
+export const chain={dim:6700,black:4.62,hush:[SWALLOW,.05],buzz:[0,950,110,690,120,530,130,370,150,800,420],
+  song:(at,{dip,bend,v})=>BITES.forEach((s,i)=>{at(s,()=>dip(v*.1,.008));at(s+.17,()=>dip(v*(.85-i*.16),.1))}),
+  draw(F,t,x){const {g,W,H,u,tall}=F,S=tall?W*1.15:H,j=floor(t*50),grow=part(t,0,SWALLOW),k=BITES.reduce((a,s)=>a+(t<s?0:(1-part(t,s,s+.3))),0),end=t-SWALLOW,near=part(t,3.1,SWALLOW);let px=0,py=0;
+    BITES.forEach((s,i)=>{const p=t-s;if(p>0&&p<.5){const q=sin(min(1,p/.5)*Math.PI);px+=(MOUTH[i][0]-.5)*W*.09*q;py+=(MOUTH[i][1]-.5)*H*.09*q}});
+    x.page.style.transform=`translate(${px+span(j,-1,1)*(k*.012+near*.006)*H}px,${py+span(j+3,-1,1)*(k*.012+near*.006)*H}px) rotate(${(px/W*14).toFixed(2)}deg)`;x.page.style.filter=`brightness(${mix(1,.55,grow)}) sepia(${.6*grow}) saturate(${1+grow}) hue-rotate(${-14*grow}deg)`;
+    // what's gone stays gone
+    MOUTH.forEach(([X,Y,r,b],i)=>{const s=BITES[i];if(t<s)return;const R=r*S;F.on(()=>{g.translate(X*W+px,Y*H+py);g.rotate(b+px/W*.24);g.beginPath();const n=TEETH*2;for(let q=0;q<n*2;q++){const a=q/(n*2)*TAU,m=q%2?.76:1.02*span(i*40+q,.95,1.06);g[q?"lineTo":"moveTo"](cos(a)*R*m,sin(a)*R*m)}g.closePath();g.lineJoin="round";g.lineWidth=12*u;g.strokeStyle="#ff7a18";g.stroke();g.lineWidth=5*u;g.strokeStyle="#ffe2ae";g.stroke();g.fillStyle="#050102";g.fill()})});
+    F.on(()=>{const v=g.createRadialGradient(W/2,H/2,min(W,H)*.2,W/2,H/2,max(W,H)*.65);v.addColorStop(0,"#00000000");v.addColorStop(1,"#1c0300");g.fillStyle=v;g.fillRect(0,0,W,H)},{a:.9*grow});
+    MOUTH.forEach(([X,Y,r,b],i)=>{const s=BITES[i],p=t-s;if(p<-.42||p>.62)return;const open=p<0?mix(1.3,0,in3(part(p,-.2,0)))+.05*sin(t*60)*part(-p,.2,.05):p<.12?0:out3(part(p,.12,.62))*1.5,far=p<0?out3(part(p,-.42,-.22)):1-part(p,.3,.62);F.on(()=>jaws(F,X*W+px*1.6,Y*H+py*1.6,r*S*mix(1.25,1,far),b,open),{a:far});
+      if(p>=0)F.on(()=>{for(let q=0;q<26;q++){const a=span(i*50+q,0,TAU),v=span(i*50+q+3,.3,1.1)*H,l=max(0,1-p/.55);g.strokeStyle=q%3?"#ffb84a":"#fff1c8";g.globalAlpha=l;g.lineWidth=span(q,1.5,5)*u;const A=r*S*.8+v*p,B=A+H*.05*l,dy=H*.9*p*p;g.beginPath();g.moveTo(X*W+cos(a)*A,Y*H+sin(a)*A+dy);g.lineTo(X*W+cos(a)*B,Y*H+sin(a)*B+dy);g.stroke()}},{mode:"lighter"})});
+    // and now the rest
+    if(near>0){const o=end<0?mix(1.25,.62,out3(part(t,3.1,3.45)))*(1-in3(part(t,3.68,SWALLOW)))+.012*sin(t*70):0,n=tall?6:10,w=W*1.1/n,L=H*.3;for(const d of[-1,1])F.on(()=>{g.translate(-W*.05,H/2+d*(H*.5*o));g.fillStyle="#1a0506";g.fillRect(-W,d>0?L*.72:-L*.72-H,W*3,H);for(let i=0;i<n+1;i++){const X=(i+(d>0?.5:0))*w;for(const [c,q] of[["#dfe3e8",0],["#7d858f",1]]){g.fillStyle=c;g.beginPath();if(q){g.moveTo(X,d*L*.95);g.lineTo(X,-d*L*.42);g.lineTo(X+w*.52,d*L*.95)}else{g.moveTo(X-w*.52,d*L*.95);g.lineTo(X,-d*L*.42);g.lineTo(X+w*.52,d*L*.95)}g.fill()}}g.fillStyle="#4a0f0e";g.fillRect(-W,d>0?L*.7:-L*.95,W*3,L*.25);g.fillStyle="#ff8a1c";for(let i=0;i<n+1;i++){g.beginPath();g.arc((i+.25)*w,d*L*.83,L*.045,0,TAU);g.fill()}})}
+    if(end>=0){F.fill("#ffb84a",.7*(1-part(end,0,.09)));F.fill("#000000",part(end,.12,.55))}}};
+
+// ---- Tokyo Ghoul: four red claws come through the page from behind, get a good grip, and take it with them.
+export const STABS=[1.05,1.65,2.1,2.4],TAKE=[3.35,3.95];
+const CLAWS=[[.24,.3,-2.55,1],[.77,.66,.55,-1],[.72,.26,-.75,1],[.3,.74,2.4,-1]];
+export const ghoul={dim:7000,black:4.85,hush:[TAKE[0],.3],buzz:[0,1050,80,520,80,370,80,220,110,840,500],
+  song:(at,{dip,sink,v})=>{at(0,()=>dip(v*.7,.8));STABS.forEach((s,i)=>{at(s,()=>dip(v*.05,.006));at(s+.16,()=>dip(v*(.6-i*.09),.12))})},
+  draw(F,t,x){const {g,W,H,u,tall}=F,cold=io(part(t,0,.95)),j=floor(t*50),n=STABS.filter(s=>t>=s).length,last=n?STABS[n-1]:-9,hit=n?1-part(t,last,last+.2):0,neg=n&&t-last<.09||t>TAKE[0]&&t<TAKE[0]+.05,go=part(t,...TAKE),z=max(0,1-in3(go)*1.02),tw=-go*go*1.1,ten=part(t,2.6,TAKE[0]);
+    x.page.style.transform=`translate(${span(j,-1,1)*(hit*.013+ten*.005)*H}px,${span(j+7,-1,1)*(hit*.013+ten*.005)*H}px) scale(${(z*(1-.05*ten)).toFixed(4)}) rotate(${tw}rad)`;x.page.style.filter=`grayscale(${cold}) brightness(${mix(1,1.25,cold)}) contrast(${1+.15*cold})${neg?" invert(1)":""}`;
+    F.on(()=>{const v=g.createRadialGradient(W/2,H/2,min(W,H)*.25,W/2,H/2,max(W,H)*.7);v.addColorStop(0,"#00000000");v.addColorStop(1,"#000000");g.fillStyle=v;g.fillRect(0,0,W,H)},{a:.6*cold});
+    g.save();g.translate(W/2,H/2);g.scale(z,z);g.rotate(tw);g.translate(-W/2,-H/2);
+    CLAWS.forEach(([X,Y,b,d],i)=>{const q=t-STABS[i];if(q<0)return;const cx=X*W,cy=Y*H,S=tall?W*1.05:H,r=S*.1;
+      // broken around the hole
+      F.on(()=>{g.lineJoin="round";for(const [w,c] of[[7,"#000000"],[2,"#e8e8f0"]]){g.strokeStyle=c;for(let k=0;k<11;k++){let a=k/11*TAU+rnd(i*9+k),px=cx+cos(a)*r*.6,py=cy+sin(a)*r*.6;const l=S*span(i*30+k,.05,.13)*out5(part(q,0,.12))*(1+.5*ten);g.lineWidth=w*u*(k%2?.6:1);g.beginPath();g.moveTo(px,py);for(let m=0;m<4;m++){a+=(m%2?1:-1)*span(i*50+k*4+m,.2,.8);px+=cos(a)*l*.6;py+=sin(a)*l*.6;g.lineTo(px,py)}g.stroke()}}g.fillStyle="#000000";g.beginPath();for(let k=0;k<18;k++){const a=k/18*TAU,m=r*(k%2?.7:1.15)*span(i*20+k,.85,1.2);g[k?"lineTo":"moveTo"](cx+cos(a)*m,cy+sin(a)*m)}g.fill()});
+      // the claw: thick, plated, and never still. While it pulls, it bends back over the page
+      const L=S*.95*out5(part(q,0,.16)),grip=ten*2.1,N=26,pts=[];let a=b-d*.5,px=cx,py=cy;for(let k=0;k<=N;k++){const p=k/N;pts.push([px,py,a,r*.62*(1-p)**.75*(.75+1.1*sin(min(1,p*2.2)*Math.PI/2)*.6)]);a+=d*(.055+.05*sin(t*5+i*2-p*5)*p+grip*.075*p)+(hit&&n===i+1?.03*sin(t*70+k):0);px+=cos(a)*L/N;py+=sin(a)*L/N}
+      const edge=(m,o=0)=>{g.beginPath();pts.forEach(([X,Y,a,w],k)=>{const e=k%3===0?1.22:1;g[k?"lineTo":"moveTo"](X-sin(a)*w*m*e+o,Y+cos(a)*w*m*e+o)});for(let k=N;k>=0;k--){const [X,Y,a,w]=pts[k],e=k%3===0?1.22:1;g.lineTo(X+sin(a)*w*m*e+o,Y-cos(a)*w*m*e+o)}g.closePath()};
+      F.on(()=>{edge(1.15,14*u);g.fillStyle="#000000";g.fill()},{a:.45});F.on(()=>{edge(1);const v=g.createLinearGradient(cx,cy,...pts[N].slice(0,2).map((c,k)=>c+(k?0:.1)));v.addColorStop(0,"#2a0008");v.addColorStop(.45,"#a30018");v.addColorStop(1,"#ff3a3a");g.lineWidth=5*u;g.strokeStyle="#12000a";g.stroke();g.fillStyle=v;g.fill();g.clip();g.lineWidth=3*u;for(let k=2;k<N;k+=3){const [X,Y,a,w]=pts[k];g.strokeStyle="#30000c";g.beginPath();g.moveTo(X-sin(a)*w*1.3,Y+cos(a)*w*1.3);g.quadraticCurveTo(X+cos(a)*w,Y+sin(a)*w,X+sin(a)*w*1.3,Y-cos(a)*w*1.3);g.stroke()}g.strokeStyle="#ff8a7a";g.globalAlpha=.6;g.lineWidth=4*u;g.beginPath();pts.forEach(([X,Y,a,w],k)=>g[k?"lineTo":"moveTo"](X+sin(a)*w*.55,Y-cos(a)*w*.55));g.stroke()});F.glow(cx,cy,S*.3,"#ff1030",.35+.3*hit);
+      // bits of the page
+      if(q<1)for(let k=0;k<18;k++){const a=b+span(i*40+k,-1,1),v=S*span(i*40+k+5,.4,1.5),s=span(k+i*7,5,20)*u*(1-q);g.save();g.translate(cx+cos(a)*v*q,cy+sin(a)*v*q+S*.9*q*q);g.rotate(q*9+k);g.fillStyle=k%3?"#1d1d24":"#8d8d98";g.beginPath();g.moveTo(-s,-s*.6);g.lineTo(s,-s*.2);g.lineTo(s*.1,s);g.fill();g.restore()}});
+    g.restore();if(go>0&&z>.02)F.rays(W/2,H/2,40,floor(t*30),{from:.12+.3*z,to:1.3,w:.004,col:"#c00020",a:.5*go});F.fill("#000000",part(t,TAKE[1],TAKE[1]+.2))}};
+
+// ---- Mob Psycho 100: nothing weighs anything anymore. It all goes round and round into one point, and that point has had enough.
+export const PULLED=[2.5,3.95],BOOM=4.5;
+const NEON=["#19e3ff","#ff3fd0","#8d5bff","#fff04a","#35ffa0"];
+export const mob={dim:7500,black:5.75,hush:[3.7,.25],buzz:[0,2500,30,120,30,110,30,100,30,90,40,80,40,70,50,60,50,50,60,40,60,30,70,700,700],
+  song:(at,{dip,bend,v})=>{at(.2,()=>dip(v*.75,1.5));at(PULLED[0],late=>bend(1.7,1.4,late))},
+  draw(F,t,x){const {g,W,H,u,tall}=F,up=t**2/(1+t*.35),p=part(t,...PULLED),q=p*p*(2-p),X=W/2,Y=H*.48,after=t-BOOM,j=floor(t*50),pow=part(t,.2,PULLED[1]),shake=pow**2*H*.006;
+    x.page.style.transformOrigin=`${X}px ${Y}px`;x.page.style.transform=`translate(${span(j,-1,1)*shake}px,${span(j+3,-1,1)*shake}px) rotate(${(in3(p)*2.2).toFixed(3)}rad) scale(${max(0,1-in3(part(t,3.1,PULLED[1])))})`;x.page.style.clipPath=q>0?`circle(${Math.round(mix(max(W,H)*.78,H*.03,q)*1.02/max(.02,1-in3(part(t,3.1,PULLED[1]))))}px at ${X}px ${Y}px)`:"none";x.page.style.filter=`brightness(${mix(1,.72,part(t,0,1.4))+.7*in3(p)}) saturate(${1+1.8*pow}) hue-rotate(${Math.round(t*t*16)}deg)`;
+    x.bits.forEach((b,i)=>{const s=span(i+2,.5,1.3),f=part(t,span(i+8,.1,1),2.6),dx=b.x-X,dy=b.y-Y,fx=span(i+30,-1,1)*W*.05*up*.3*f+sin(t*1.7+i)*8*u*f,fy=-H*.055*up*s*f+sin(t*2.1+i*2)*10*u*f,a=q*span(i+5,3.5,7),k=1-q,ox=dx+fx,oy=dy+fy;move(b,(ox*cos(a)-oy*sin(a))*k-dx,(ox*sin(a)+oy*cos(a))*k-dy,span(i+12,-.16,.16)*up*f+a*.8);b.e.style.scale=max(.02,1-q*.9)});
+    // what comes off it: a flame around everything, in all the wrong colors
+    if(after<0){const amp=pow*(1-.4*p);F.on(()=>{for(let l=0;l<4;l++){const R=mix(max(W,H)*.78,H*.03,q)*(1-l*.035),n=240;g.strokeStyle=NEON[l];g.lineWidth=(16-l*3)*u*(.4+amp);g.globalAlpha=amp*(.75-l*.1);g.beginPath();for(let i=0;i<=n;i++){const a=i/n*TAU,m=1+.1*sin(a*7+t*6+l)*sin(a*3-t*4)+.07*sin(a*17-t*13+l*2),c=cos(a),s=sin(a),box=mix(min(1/max(.001,abs1(c)*max(W,H)/W*1.56),1/max(.001,abs1(s)*max(W,H)/H*1.56)),1,min(1,q*2));g[i?"lineTo":"moveTo"](X+c*R*m*box,Y+s*R*m*box)}g.closePath();g.stroke()}},{mode:"lighter"});
+      F.on(()=>{for(let i=0;i<(tall?50:90);i++){const s=span(i,.4,1.5),h=(rnd(i+3)*1.2-t*.13*s*(1+pow*2)+4)%1.2,a=q*8*s,ox=(rnd(i*7)-.5)*W*1.1,oy=(h-.6)*H*1.1,k=1-q,z=span(i+5,3,13)*u*s;g.save();g.translate(X+(ox*cos(a)-oy*sin(a))*k,Y+(ox*sin(a)+oy*cos(a))*k);g.rotate(t*s*2+i);g.fillStyle=i%4?"#0d0a18":NEON[i%5];g.fillRect(-z/2,-z/2,z,z*.8);g.restore()}},{a:part(t,.4,1.4)});
+      if(p>0)F.rays(X,Y,60,j,{from:.1+.5*(1-q),to:1.2,w:.003,col:NEON[j%5],a:.45*p});F.glow(X,Y,H*mix(.1,.5,sin(p*Math.PI)),"#a06bff",p*(1-part(t,3.9,4.2)));
+      // the point
+      const o=part(t,3.6,3.95);if(o)F.on(()=>{g.fillStyle="#ffffff";g.beginPath();g.arc(X+span(j,-1,1)*3*u*part(t,4.1,BOOM),Y+span(j+2,-1,1)*3*u*part(t,4.1,BOOM),(5+5*part(t,4.2,BOOM))*u,0,TAU);g.fill()},{a:o})}
+    else{const a=after,w=max(W,H);NEON.forEach((c,i)=>{const e=out3(part(a,i*.05,.85+i*.05));F.halo(X,Y,w*.85*e,w*.12*(1-e*.6),c,1-part(a,.25+i*.05,.95));F.ring(X,Y,w*.8*e,26*u*(1-e),"#ffffff",1-e)});F.rays(X,Y,90,7,{from:.05+a*.9,to:1.5,w:.007,col:"#ffffff",a:1-part(a,.1,.7)});
+      F.on(()=>{for(let i=0;i<80;i++){const b=rnd(i)*TAU,v=w*span(i+3,.3,1.1)*out3(min(1,a/1.1)),z=span(i+6,5,30)*u*(1-a/1.3);if(z<=0)continue;g.save();g.translate(X+cos(b)*v,Y+sin(b)*v);g.rotate(a*8+i);g.fillStyle=i%3?NEON[i%5]:"#ffffff";g.fillRect(-z/2,-z/2,z,z*.6);g.restore()}},{a:1-part(a,.5,1.1)});F.fill("#ffffff",1-part(a,.03,.4));F.fill("#000000",part(a,.75,1.2))}}};

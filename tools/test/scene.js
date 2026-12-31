@@ -1,5 +1,5 @@
 // Puts any moment of a draft on the page without playing up to it, to look at it or measure it. Used by tools/check.py.
-import {DB,loadRest,pageColor} from "/js/core.js";import * as A from "/js/auction.js";import {STAGE,VERSION,auctionRoom,fresh,playing} from "/js/stage.js";import {eventOf} from "/js/events.js";import {game} from "/tools/test/sim.js";
+import {DB,loadRest,pageColor} from "/js/core.js";import * as A from "/js/auction.js";import {STAGE,VERSION,auctionRoom,fresh,playing} from "/js/stage.js";import {eventOf,secret} from "/js/events.js";import {game} from "/tools/test/sim.js";
 await loadRest();
 // phase and cat: where to stop. k: how many have picked. me: whose screen. bids: how many bids are in. after: ms into it. opts: for game().
 export function scene({phase="bid",cat=3,k=0,me=0,bids=3,after=0,event,opts={}}={}){
@@ -8,7 +8,7 @@ export function scene({phase="bid",cat=3,k=0,me=0,bids=3,after=0,event,opts={}}=
   if(["pitch","pitched"].includes(phase)){st.lots={};st.left={};if(phase==="pitch")st.genres={}}
   const late=key=>+key[1]>cat,at=key=>+key[1]===cat;
   if(!["vote","done","over"].includes(phase)){for(const o of[st.lots,st.left])for(const key in o)if(late(key))delete o[key];const key="c"+cat,l=st.lots[key];
-    if(["event","reveal","bid"].includes(phase)&&l){delete l.sold;l.bids=phase==="bid"?l.bids.slice(0,bids):[]}
+    if(["event","reveal","bid"].includes(phase)&&l&&!(phase==="event"&&secret(event,opts.solo))){delete l.sold;l.bids=phase==="bid"?l.bids.slice(0,bids):[]}
     for(const x in st.left)if(at(x)){const i=+x.match(/_(\d)/)[1],placed=x.endsWith("p");if(["event","reveal","bid","open"].includes(phase)||(phase==="pick"&&i>=k)||(["place","mystery"].includes(phase)&&(i>k||(i===k&&placed))))delete st.left[x]}
     if(phase==="mystery"||phase==="place"){const p=st.left[`c${cat}_${k}`],ids=A.read(st,9e15).ids;if(p&&phase==="mystery"&&!A.read(st,9e15).dark)p.id=ids.at(-1)}}
   // Bids and picks happen a few seconds apart, so every clock is mid-way

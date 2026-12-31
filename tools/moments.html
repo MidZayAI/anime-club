@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><base href="/"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Watch the bidding</title>
+<!-- Plays every moment of the bidding in a made-up draft, to look at them without playing a whole game. Run  python tools/serve.py --alone  and open http://127.0.0.1:8124/tools/moments.html -->
+<style>*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:#0b0714;color:#fff;font:600 16px/1.4 system-ui,sans-serif}nav{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:8px 12px;background:#241933}nav b{min-width:112px}nav div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}button{font:inherit;min-height:40px;padding:0 16px;border:0;border-radius:12px;background:#fff;color:#121216;cursor:pointer}button.on{background:#ffd60a}iframe{flex:1;border:0;width:100%}#hint{margin:auto;padding:24px;text-align:center;max-width:32em}</style>
+<nav><div><b>Playlist draft</b><button data-m="war">Tug of war</button><button data-m="three">Three-way</button><button data-m="calls">Going once, twice</button><button data-m="late">Late bid</button><button data-m="all">All in</button><button data-m="steal">Steal</button><button data-m="fair">Normal sale</button><button data-m="dear">Big price</button><button data-m="over">Overpaid</button></div>
+<div><b>Anime draft</b><button data-m="awar">Tug of war</button><button data-m="athree">Three-way</button><button data-m="acalls">Going once, twice</button><button data-m="alate">Late bid</button><button data-m="aall">All in</button><button data-m="adear">Big price</button></div></nav>
+<p id="hint">Pick a moment. The other players bid by themselves, and you're yMarsss, so you can bid too.</p>
+<script type="module">
+import {DB,loadRest} from "/js/core.js";import {firebaseConfig} from "/js/config.js";import {BASE,PRESETS,songOf} from "/js/quiz.js";import * as X from "/js/mix.js";import * as A from "/js/auction.js";import {VERSION} from "/js/stage.js";import {link} from "/js/clips.js";
+const NAMES=["yMarsss","sgout","JomDom"],$=id=>document.getElementById(id),ids=["a","b","c"],w=ms=>new Promise(r=>setTimeout(r,ms));let run=0;
+// Who bids what and when, in ms after the bidding opens. Then it's sold
+const war=[["b",4,900],["c",6,1900],["b",11,2900],["c",12,3900],["b",22,5000],["c",24,6100],["b",34,7300],["c",35,8400],["b",40,9500]],PLAN={war,three:[["b",4,700],["c",6,1500],["b",8,2300],["c",11,3100],["b",16,4100],["a",21,5400],["c",24,6900],["b",31,8100],["a",33,9300],["c",40,10500]],calls:[["b",9,900]],late:[["b",9,900],["c",11,5700],["b",13,9400]],all:[["b",12,900],["c",52,2400]],steal:[["b",3,900],["c",6,2000]],fair:[["b",9,900],["c",14,2000]],dear:[["b",18,900],["c",31,2200]],over:[["b",11,900],["c",21,2100]]};
+async function show(m){
+  if(firebaseConfig){$("hint").textContent="This page only works with python tools/serve.py --alone.";return}
+  const mine=++run,anime=m[0]==="a"&&m!=="all",k=anime?m.slice(1):m;for(const b of document.querySelectorAll("[data-m]"))b.classList.toggle("on",b.dataset.m===m);
+  document.querySelector("iframe")?.remove();$("hint").hidden=false;$("hint").textContent="Loading";await loadRest();
+  const players=Object.fromEntries(ids.map((u,i)=>[u,{uid:u,name:NAMES[i],list:NAMES[i],online:true,at:i+1}])),room="M"+Array.from({length:3},()=>"BCDEFGHJKM"[Math.floor(Math.random()*10)]).join("");
+  const plan=anime&&k==="all"?[["b",12,900],["c",93,2600]]:PLAN[k];let state,opens,at;
+  if(anime){for(let i=0;;i++){const seed="m"+i+Math.random().toString(36).slice(2,8),now=Date.now(),meta={game:"draft",phase:"play",seed,v:VERSION,order:ids,lists:NAMES,startedAt:now-9000,events:"off",host:"a",createdAt:1,at:1},offers=A.read({meta,players,genres:{}},now).offers;
+      state={meta,players,genres:Object.fromEntries(ids.map((u,j)=>[u,{g:offers[j][0],at:now-A.T.pitched+600}])),lots:{}};const g=A.read(state,now+3000);if(!g.event&&g.opens){opens=g.opens;break}}at="c0"}
+  else{const cfg={...BASE,...PRESETS.mix[2]},seed="m"+Math.random().toString(36).slice(2,8),b=X.buildMix(Object.values(players),cfg,seed,{}),love=s=>X.quality(songOf(s),null),good=k==="steal",bad=k==="over",plain=b.qs.filter(q=>!q.z&&!q.d&&!q.f&&q.e!=="rust"),pool=DB.songs.map(s=>s.dz&&"d"+s.dz).filter(s=>s&&!X.filmOf(songOf(s).id)&&(good?love(s)>=7.8:bad?love(s)<4.6:love(s)>5.4&&love(s)<7.2)),s=pool[Math.floor(Math.random()*pool.length)];
+    const q={s,e:"",w:plain[0].w},qs=[q,...plain.filter(x=>x.s!==s&&!x.e).slice(0,8)];await Promise.race([link(s).catch(()=>{}),w(3000)]);const begin=Date.now()+1500-X.enter(q,cfg).len;opens=begin+X.enter(q,cfg).len;at="0";
+    state={meta:{game:"songs",phase:"play",seed,cfg,rule:"none",order:ids,qs,spare:b.spare,taste:{},group:{},mv:X.VERSION,round:0,startAt:begin,roundAt:opens,host:"a",createdAt:1,at:1},players,lots:{},answers:{}};
+    if(k==="all"){/* JomDom has $52 left */state.meta.qs=[qs[1],q,...qs.slice(2)];state.meta.round=1;state.lots={0:{bids:[{uid:"c",c:48,at:opens-9000}],sold:{n:"1",at:opens-6000}}};at="1"}}
+  for(const x of Object.keys(localStorage))if(/^club:(rooms)\/M[B-M]{3}$/.test(x))localStorage.removeItem(x);
+  window.opens=opens;const key="club:rooms/"+room;localStorage[key]=JSON.stringify(state);$("hint").hidden=true;const el=document.createElement("iframe");el.allow="autoplay; fullscreen";sessionStorage["club-uid"]="a";el.src="/?"+room+"#room-"+room;document.body.append(el);
+  el.onload=()=>{let n=0;const id=setInterval(()=>{el.contentWindow?.dispatchEvent(new Event("pointerup"));if(++n>20)clearInterval(id)},150)}; // your tap counts for the page inside too
+  const save=f=>{const old=localStorage[key],s=JSON.parse(old);if(f(s)===false)return;localStorage[key]=JSON.stringify(s)};
+  for(const[u,c,t]of plan){await w(Math.max(0,opens+t-Date.now()));if(mine!==run)return;save(s=>{const l=(s.lots??={})[at]??={},b=Object.values(l.bids||{});if(l.sold||b.length&&(b.at(-1).c>=c||b.at(-1).uid===u))return false;l.bids=[...b,{uid:u,c,at:Date.now(),...(b.length?{p:String(b.length-1)}:{})}]})}
+  // The others are done, except where the last call is what this is about
+  if(!["calls","late","all"].includes(k)){await w(700);if(mine===run)save(s=>{const l=s.lots[at];if(l.sold)return false;l.out={...l.out,a:true,b:plan.at(-1)[0]!=="b",c:plan.at(-1)[0]!=="c"};for(const u in l.out)if(!l.out[u])delete l.out[u]})}}
+for(const b of document.querySelectorAll("[data-m]"))b.onclick=()=>show(b.dataset.m);window.show=show;
+</script></html>

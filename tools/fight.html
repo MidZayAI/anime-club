@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><base href="/"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Watch a song fight</title>
+<!-- Plays the end of a made-up playlist draft, to look at the fight without playing a whole game. Run  python tools/serve.py --alone  and open http://127.0.0.1:8124/tools/fight.html -->
+<style>*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:#0b0714;color:#fff;font:600 16px/1.4 system-ui,sans-serif}nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#241933}button{font:inherit;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#ffd60a;color:#121216;cursor:pointer}button+button{background:#fff}button:focus-visible{outline:3px solid #38d0ff;outline-offset:2px}iframe{flex:1;border:0;width:100%}p{margin:auto;padding:20px;text-align:center}</style>
+<nav><button id="three">Three-player fight</button><button id="two">Two-player fight</button><button id="same">Same fight again</button></nav><p id="hint">Press a button. The fight takes about a minute and has sound.</p>
+<script type="module">
+import {loadRest} from "/js/core.js";import {firebaseConfig} from "/js/config.js";import {BASE,PRESETS} from "/js/quiz.js";import * as X from "/js/mix.js";
+const NAMES=["yMarsss","sgout","JomDom"],$=id=>document.getElementById(id);let last=null;
+async function show(k,seed="f"+Math.random().toString(36).slice(2,8)){
+  if(firebaseConfig){$("hint").textContent="This page only works with python tools/serve.py --alone.";return}
+  await loadRest();last=[k,seed];const ids=["a","b","c"].slice(0,k),players=Object.fromEntries(ids.map((u,i)=>[u,{uid:u,name:NAMES[i],list:NAMES[i],online:true,at:i+1}])),cfg={...BASE,...PRESETS.mix[2]},b=X.buildMix(Object.values(players),cfg,seed,{}),lots={};
+  let n=[...seed].reduce((s,c)=>(s*31+c.charCodeAt(0))%99991,7);b.qs.forEach((q,r)=>{n=(n*7919+13)%99991;const own=u=>Object.values(lots).filter(l=>(l.sold.u||l.bids[0].uid)===u).length;let u=ids[n%k];if(own(u)>=X.OWN)u=ids.find(u=>own(u)<X.OWN);lots[r]=q.z==="potato"?{bids:{0:{uid:ids[0],c:2,to:u===ids[0]?ids[1]:u,at:1}},sold:{n:"1",at:2,u:u===ids[0]?ids[1]:u}}:{bids:{0:{uid:u,c:2+n%9,at:1}},sold:{n:"1",at:2}}});
+  const room="F"+Array.from({length:3},()=>"BCDEFGHJKM"[Math.floor(Math.random()*10)]).join(""),now=Date.now(),meta={game:"songs",phase:"fight",seed,cfg,rule:"none",order:ids,qs:b.qs,spare:b.spare,taste:{},group:{},mv:X.VERSION,round:b.qs.length,startAt:now-9000,roundAt:now+1800,host:"a",createdAt:1,at:1};
+  meta.final=X.scoreAll(meta,players,lots);for(const key of Object.keys(localStorage))if(/^club:rooms\/F[B-M]{3}$/.test(key))localStorage.removeItem(key);
+  localStorage["club:rooms/"+room]=JSON.stringify({meta,players,lots,answers:{}});
+  document.querySelector("iframe")?.remove();$("hint").hidden=true;const f=document.createElement("iframe");f.allow="autoplay";sessionStorage["club-uid"]="a";f.src="/?"+room+"#room-"+room;document.body.append(f);
+  f.onload=()=>{let n=0;const id=setInterval(()=>{f.contentWindow?.dispatchEvent(new Event("pointerup"));if(++n>12)clearInterval(id)},150)}} // your tap counts for the page inside too
+$("three").onclick=()=>show(3);$("two").onclick=()=>show(2);$("same").onclick=()=>last?show(...last):show(3);
+</script></html>

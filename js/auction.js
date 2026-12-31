@@ -3,7 +3,7 @@
 import {DB,DONE,rng,shuffle} from "./core.js";
 import {POWER,cost,fame,guessOf,list,poolFor,ratingOf,slotScore} from "./market.js";
 import {SLOTS,bigOf,boardOf,fitOf,fitPoints,isDuo,isPitch,offers,picked,pictureOf,pitchName,stampOf} from "./pitch.js";
-import {eventOf} from "./events.js";
+import {eventOf,secret} from "./events.js";
 
 // Older builds had a genre slot, named after the genre, and a house rule.
 export const OLD_SLOTS=["cast","world","music","lead","end","genre","anim","story"];
@@ -14,7 +14,7 @@ const OLD_RULES={throwback:"Throwback night",gems:"Hidden gems",opposite:"Opposi
 export const ruleName=rule=>OLD_RULES[rule];
 
 // Times in ms. A card turns over after flip ms if it's a normal one, a glow (hold) and a moment to look (show) if it's special, and slam then star if it's a perfect 10.
-export const T={pitch:30000,pitched:4200,event:4200,deal:900,flip:420,hold:750,show:900,settle:700,star:3200,slam:1300,signature:5400,reveal:2700,first:14000,raise:8000,rush:3000,sold:1800,pick:20000,place:15000,mystery:4400,turn:2000,taken:5600,next:3600};
+export const T={pitch:30000,pitched:4200,event:3200,deal:900,flip:420,hold:750,show:900,settle:700,star:3200,slam:1300,signature:5400,reveal:2700,first:14000,raise:8000,rush:3000,sold:1800,pick:20000,choose:30000,place:15000,mystery:4400,turn:2000,taken:5600,next:3600};
 export const STEPS=[1,5]; // what the two bid buttons add
 export const BUDGET=100;
 // share: what a losing bid costs. tag, solo, mystery: prices when you play alone. bonus: a signature or a shared favorite. form: how far a hidden score moves from game to game. big: what the two big slots count. duo: an iconic pair in the main character slot. nine: a 9/10 from one person, for whoever takes it.
@@ -92,7 +92,8 @@ export function deal(meta,pitches){
   const loves=(o,i)=>Math.max(0,powerOf(lists[i],o.id)),joy=lists.map(()=>0),add=(o,to=faces)=>{if(!o)return;lists.forEach((_,i)=>joy[i]+=loves(o,i));o.fit.forEach((n,i)=>{if(n){count[i][0]++;if(n>1)count[i][1]++}});to.push(o)};
   // All-stars and the dumpster fill their whole round first.
   const test=event&&{allstars:o=>adored(o.id,lists),dumpster:o=>hated(o.id,lists)}[event.kind],theme=[];
-  if(test)while(theme.length<size-1)add(draw(o=>test(o)&&room(o),test,()=>true),theme);
+  // With friends the dumpster opens with an ordinary show, so nothing gives it away before somebody has paid.
+  const themed=size-1-(event?.kind==="dumpster"&&!meta.solo?1:0);if(test)while(theme.length<themed)add(draw(o=>test(o)&&room(o),test,()=>true),theme);
   // A signature show for everyone, a shared favorite and a hated show always turn up, face up.
   for(const u of new Set(lists)){const fs=new Set(shuffle(DB.signatures[u]||[],r).map(t=>DB.byTitle[t]?.f));add(draw(o=>fs.has(o.f)&&room(o),o=>fs.has(o.f)))}
   for(const kinds of[["shared"],["flop","split"]]){const is=o=>kinds.includes(special(o.id,lists).kind);add(draw(o=>is(o)&&room(o),is))}
@@ -107,11 +108,11 @@ export function deal(meta,pitches){
   // The show most worth fighting over opens each round: the one at least two players want.
   const value=o=>o.v??=(()=>{const sp=cardOf(g,o.id),l=pitches.map((p,i)=>want(meta.seed,p,lists[i],o.id,sp)).sort((a,b)=>b-a);return(l[1]??l[0])+.25*l[0]})();
   const packs=Array.from({length:8},(_,c)=>test&&c===event.cat?theme:[]),others=packs.filter(p=>p!==theme),rest=shuffle(faces,r);
-  if(!meta.solo){rest.sort((a,b)=>value(b)-value(a));shuffle(rest.splice(0,others.length),r).forEach((o,i)=>others[i].push(o))}
+  if(!meta.solo){rest.sort((a,b)=>value(b)-value(a));if(themed>=0&&event?.kind==="dumpster"){const i=rest.findIndex(o=>!hated(o.id,lists));theme.unshift(rest.splice(Math.max(0,i),1)[0])}shuffle(rest.splice(0,others.length),r).forEach((o,i)=>others[i].push(o))}
   // The others are spread so nobody's shows all land in one round.
   for(const o of shuffle(rest,r).sort((a,b)=>none(a)-none(b))){const cost=p=>p.reduce((s,x)=>s+x.fit.reduce((n,v,i)=>n+(v&&o.fit[i]?1:0),0),0)+p.length*.01;others.filter(p=>p.length<size-1).reduce((a,b)=>cost(b)<cost(a)?b:a).push(o)}
   const great=o=>["story","lead","cast","world","music","anim","end"].some(k=>slotScore(o.id,k)>=9.3),fresh=o=>!old.has(o.f);
-  const out=packs.map((p,c)=>{if(!meta.solo)p.sort((a,b)=>value(b)-value(a));const now=event?.cat===c&&event.kind,last=now==="golden"?draw(o=>great(o)&&fresh(o),great):now==="dumpster"?draw(o=>test(o)&&fresh(o),test):draw(()=>true);
+  const out=packs.map((p,c)=>{const now=event?.cat===c&&event.kind;if(!meta.solo&&now!=="dumpster")p.sort((a,b)=>value(b)-value(a));const last=now==="golden"?draw(o=>great(o)&&fresh(o),great):now==="dumpster"||now==="allstars"?draw(o=>test(o)&&fresh(o),test):draw(()=>true);
     return{ids:[...(meta.solo?shuffle(p,r):[p[0],...shuffle(p.slice(1),r)]),last].map(o=>o.id)}});
   deals.set(key,out);return out}
 
@@ -120,6 +121,7 @@ export const offersFor=(g,u)=>g.offers[g.order.indexOf(u)];
 
 // Where the game stands right now. The best show of each round turns up and everyone bids for first pick. After the sale the rest turn over, and everyone picks a show in order of their last bid.
 // Alone there's no auction (meta.solo): the cards all turn up and you pick. The cards come from everyone's lists, and meta.mine says whose ratings count.
+// due: the event that's about to show itself, so its sound can be ready on time: {at, kind, cat}. double: who won the round with Double.
 // phase: pitch, pitched, event, reveal, bid, open, pick, mystery, place, taken or over.
 export function read(state,now){
   const {meta}=state,order=list(meta.order),lists=list(meta.lists),chosen=state.genres||{},solo=!!meta.solo,listOf=u=>solo?meta.mine:lists[order.indexOf(u)],wait=ms=>solo?Infinity:ms;
@@ -133,9 +135,9 @@ export function read(state,now){
   // Everyone keeps $1 for each round still to come.
   g.max=u=>g.money[u]-(7-g.cat);
   for(let ci=0;ci<8;ci++){
-    const ids=packs[ci].ids,key="c"+ci,rec={...state.lots?.[key]},got=new Map(),ties=order.map((_,i)=>order[(i+ci)%order.length]),now_=event?.cat===ci?event.kind:null,dark=now_==="blackout";
-    Object.assign(g,{cat:ci,event:now_,dark,got:null,line:null,bids:null});
-    if(now_){if(now_==="payday")for(const u of order)g.money[u]+=tune.payday;t+=T.event;if(now<t&&!state.left?.[key+"_0"])return{...g,key,ids,phase:"event",since:t-T.event,until:t}}
+    const ids=packs[ci].ids,key="c"+ci,rec={...state.lots?.[key]},got=new Map(),ties=order.map((_,i)=>order[(i+ci)%order.length]),now_=event?.cat===ci?event.kind:null,dark=now_==="blackout",late=!!now_&&secret(now_,solo);
+    Object.assign(g,{cat:ci,event:late?null:now_,dark,got:null,line:null,bids:null});
+    if(now_&&!late){if(now_==="payday")for(const u of order)g.money[u]+=tune.payday;t+=T.event;if(now<t&&!state.left?.[key+"_0"])return{...g,key,ids,phase:"event",since:t-T.event,until:t}}
     // When each card turns over. The best one comes first, the rest wait for the sale. The mystery show never does.
     const cards=ids.map(id=>cardOf(g,id)),star=i=>isStar(cards[i]),end=ids.length-1,flips=[],dealt=t;
     const turn=(from,to,at)=>{for(let i=from;i<to;i++){const hold=!star(i)&&!!cards[i].kind&&!["silver","gold","flop"].includes(cards[i].kind),up=at+(star(i)?slamOf(cards[i]):hold?T.hold:0);flips[i]={at,up,star:star(i),hold};at=star(i)?at+lastsOf(cards[i]):up+(hold?T.show:T.flip)}return at+T.settle};
@@ -144,28 +146,31 @@ export function read(state,now){
     if(!rec.sold){const rivals=order.filter(u=>u!==top?.uid&&!out(u)),len=now_==="rush"?T.rush:bids.length?T.raise:T.first;
       return{...g,...round,able,out,gaveUp:rec.out||{},rivals,phase:now<opens?"reveal":"bid",since:t,len,until:(top?Math.max(top.at||now,opens):opens)+len,settled:!rivals.length}}
     const final=bids.slice(0,+rec.sold.n||0),last=u=>Math.max(0,...final.filter(b=>b.uid===u).map(b=>b.c)),line=[...ties].sort((x,y)=>last(y)-last(x)||g.money[y]-g.money[x]).map((uid,k)=>({uid,c:k?lostPrice(last(uid)):Math.max(1,last(uid))}));
-    if(!solo){t=rec.sold.at||now;if(!dark){const done=turn(1,end,t+T.sold);if(now<done&&!state.left?.[key+"_0"])return{...g,...round,bids:final,line,soldAt:t,phase:"open",since:t,until:done};t=done}else t+=T.sold}
+    // A secret event: first the hammer, then it shows itself, and only then the other cards
+    if(late){const at=(rec.sold.at||now)+T.sold,skip=state.left?.[key+"_0"],l={...round,bids:final,line,soldAt:rec.sold.at||now};if(now<at&&!skip)return{...g,...l,phase:"open",since:at-T.sold,until:at,due:{at,kind:now_,cat:ci}};
+      g.event=now_;if(now<at+T.event&&!skip)return{...g,...l,phase:"event",since:at,until:at+T.event}}
+    if(!solo){t=(rec.sold.at||now)+(late?T.event:0);if(!dark){const done=turn(1,end,t+T.sold);if(now<done&&!state.left?.[key+"_0"])return{...g,...round,bids:final,line,soldAt:t,phase:"open",since:t,until:done};t=done}else t+=T.sold}
     const sold={...round,bids:final,line,soldAt:rec.sold.at||now};Object.assign(g,{got,line,bids:final});
     for(let k=0;k<line.length;k++){
-      const {uid,c:least,free:gift}=line[k],pick=state.left?.[`${key}_${k}`],spot=state.left?.[`${key}_${k}p`],heist=now_==="heist"&&!k,free=heist?order.filter(u=>u!==uid).flatMap(u=>g.builds[u].map(p=>p.id)):ids.filter(id=>!got.has(id));
-      if(!pick)return{...g,...sold,phase:"pick",uid,c:least,k,free,heist,gift,since:t,until:t+wait(T.pick)};
-      const c=gift?0:owes(g,uid,least,pick.id,ids),i=ids.indexOf(pick.id),hidden=!heist&&(dark||i===end),turnAt=(pick.at||now)+T.turn,shiny=i>=0&&star(i),up=turnAt+(shiny?slamOf(cards[i]):0),x={uid,c,k,free,heist,gift,id:pick.id,special:cards[i]||cardOf(g,pick.id),hidden,turn:turnAt,up,star:shiny};t=pick.at||now;
-      // A heist: the show leaves the rival's lineup, and they get a free one from the table right away.
+      const {uid,c:least,free:gift}=line[k],pick=state.left?.[`${key}_${k}`],spot=state.left?.[`${key}_${k}p`],table=ids.filter(id=>!got.has(id)),rob=now_==="heist"&&!k?order.filter(u=>u!==uid).flatMap(u=>g.builds[u].map(p=>p.id)):[],free=[...table,...rob],chance=rob.length>0,len=chance?T.choose:T.pick;
+      if(!pick)return{...g,...sold,phase:"pick",uid,c:least,k,free,table,heist:chance,gift,len,since:t,until:t+wait(len)};
+      const heist=rob.includes(pick.id),c=gift?0:owes(g,uid,least,pick.id,ids),i=ids.indexOf(pick.id),hidden=!heist&&(dark||i===end),turnAt=(pick.at||now)+T.turn,shiny=i>=0&&star(i),up=turnAt+(shiny?slamOf(cards[i]):0),x={uid,c,k,free,heist,gift,id:pick.id,special:cards[i]||cardOf(g,pick.id),hidden,turn:turnAt,up,star:shiny};t=pick.at||now;
+      // A heist: the winner may take a show from a rival's lineup instead of the table. That rival gets a free one from the table right away.
       if(heist){const from=order.find(u=>g.builds[u].some(p=>p.id===pick.id));x.from=from;g.builds[from]=g.builds[from].filter(p=>p.id!==pick.id);line.splice(1,0,{uid:from,c:0,free:true})}
       if(hidden){const done=turnAt+(shiny?lastsOf(cards[i]):T.mystery-T.turn);if(now<done&&!spot)return{...g,...sold,...x,phase:"mystery",since:t,until:done};if(!spot)t=done}
       if(!spot)return{...g,...sold,...x,phase:"place",since:t,until:t+wait(T.place)};
-      const open=g.open(uid),double=now_==="double"&&!k&&(solo||final.length>0);g.money[uid]-=c;
-      const p={uid,id:pick.id,c,slot:open.includes(spot.slot)?spot.slot:open[0],...(spot.ch!=null?{ch:spot.ch}:{}),special:x.special,...(double?{x2:true}:{}),...(now_==="dumpster"?{dump:true}:{}),cat:ci};
+      const open=g.open(uid);if(now_==="double"&&!k)g.double=uid;g.money[uid]-=c;
+      const p={uid,id:pick.id,c,slot:open.includes(spot.slot)?spot.slot:open[0],...(spot.ch!=null?{ch:spot.ch}:{}),special:x.special,...(now_==="dumpster"&&hated(pick.id,lists)?{dump:true}:{}),cat:ci};
       // A steal: the bid winner takes a show that doesn't fit them but fits someone they outbid, and gets what the stamp would have given that person.
       if(!solo&&!k&&!heist&&!hidden&&fitOf(g.pitch[uid],p.id)<1&&fitOf(g.pitch[uid],p.id,p.slot,p.ch??[])<1){const from=[...new Set(final.map(b=>b.uid))].filter(u=>u!==uid).map(u=>[u,fitPoints(g.pitch[u],p.id)]).sort((a,b)=>b[1]-a[1])[0];if(from?.[1]>0)p.steal={from:from[0],n:from[1]}}
-      g.builds[uid].push(p);got.set(pick.id,{uid,c,at:spot.at||now});g.log.push({...x,x2:double,key:key+"_"+k,cat:ci,bids:k?[]:final,at:spot.at||now});t=spot.at||now}
-    const rest=solo?T.next:T.taken;t+=rest;if(now<t&&!(ci<7&&state.left?.[`c${ci+1}_0`]))return{...g,...sold,phase:"taken",since:t-rest,until:t}
+      g.builds[uid].push(p);got.set(pick.id,{uid,c,at:spot.at||now});g.log.push({...x,key:key+"_"+k,cat:ci,bids:k?[]:final,at:spot.at||now});t=spot.at||now}
+    const rest=solo?T.next:T.taken,next=event?.cat===ci+1&&!secret(event.kind,solo)&&event;t+=rest;if(now<t&&!(ci<7&&state.left?.[`c${ci+1}_0`]))return{...g,...sold,phase:"taken",since:t-rest,until:t,due:next?{at:t,...next}:null}
   }
   return{...g,phase:"over"}}
 
 // What someone gets if they don't choose in time: a pitch, the show they rated highest that they can see, and an open slot.
 export const autoPitch=(g,u)=>offersFor(g,u)[0];
-export const autoPick=(g,u)=>{const user=g.listOf(u),v=id=>(fairRating(user,id)||4.5)*100+(g.solo?priceOf(id):0),can=choices(g,u);if(g.dark)return can[0];return can.filter(id=>g.heist||id!==g.ids.at(-1)).sort((a,b)=>v(b)-v(a)||a-b)[0]??can[0]};
+export const autoPick=(g,u)=>{const user=g.listOf(u),v=id=>(fairRating(user,id)||4.5)*100+(g.solo?priceOf(id):0),can=choices(g,u);if(g.dark)return can[0];return can.filter(id=>g.ids.includes(id)&&id!==g.ids.at(-1)).sort((a,b)=>v(b)-v(a)||a-b)[0]??can[0]};
 export const autoSlot=(g,u)=>g.open(u)[0];
 
 // Ignores the last digits first, so the same product in another order never rounds differently.
@@ -175,12 +180,15 @@ export function scorePick(g,u,p){
   const user=g.listOf(u),r=ratingOf(user,p.id)||0,lead=p.slot==="lead",base=lead?leadScore(g.seed,p.id,p.ch):baseScore(g.seed,p.id,p.slot),s=p.special||{},notes=[],times=[],plus=[],pitch=g.pitch[u],big=bigOf(pitch).includes(p.slot),fit=fitOf(pitch,p.id,p.slot,p.ch??[]),duo=lead&&isDuo(p.id,p.ch);
   const add=(n,why)=>n&&notes.push([n,why]);add(powerOf(user,p.id),r?`Your ${r}/10`:`Guessed ${guessOf(p.id)}/10`);if(duo)add(tune.duo,"Iconic duo");
   if(s.kind==="signature")add(tune.bonus,s.owner===user?"Signature":"Stolen signature");else if(s.kind==="shared")add(tune.bonus,"Shared favorite");else if(s.kind==="nine")add(tune.nine,`${s.owner}'s 9/10`);else if(VARIANTS[s.kind]?.[2])add(VARIANTS[s.kind][2],VARIANTS[s.kind][0]);
-  const x=(big?tune.big:1)+(p.x2?1:0);if(x>1)times.push([x,big?p.x2?"Big slot and Double":"Big slot":"Double"]);if(s.kind==="glitch")times.push([glitchOf(g.seed,p.id),"Glitch"]);
+  if(big)times.push([tune.big,"Big slot"]);if(s.kind==="glitch")times.push([glitchOf(g.seed,p.id),"Glitch"]);
   if(fit)plus.push([fit*stampOf(pitch),fit>1?"Perfect fit":fit>0?"Fits":"Clashes"]);if(p.steal)plus.push([p.steal.n,`Stolen from ${g.listOf(p.steal.from)}`]);if(p.dump)plus.push([tune.dump,"Dumpster dive"]);
   const v=notes.reduce((a,[n])=>a+n,base);return{p,base,notes,times,plus,fit,duo,big,points:tenth(times.reduce((a,[n])=>a*n,Math.max(0,v))+plus.reduce((a,[n])=>a+n,0))}}
 // The same score told as points won and lost: [why, points, kind]. It's rounded as it goes, so the lines always add up to the card.
 export function breakdown(row,slot){
   const out=[];let v=row.base,x=1,flat=0,at=0;const add=(why,kind)=>{const n=tenth(Math.max(0,v)*x+flat);out.push([why,tenth(n-at),kind]);at=n};
   add(`${slot}, out of 10`,"base");for(const [n,why] of row.notes){v+=n;add(why,"note")}for(const [n,why] of row.times){x*=n;add(`${why} x${n}`,why==="Glitch"?"glitch":"times")}for(const [n,why] of row.plus){flat+=n;add(why,"fit")}
+  if(row.twice){flat+=row.twice;add("Double","times")}
   return out.filter(([,n,kind])=>n||kind==="base"||kind==="glitch")}
-export function scoreBuild(g,u){const rows=boardOf(g.pitch[u]).map(k=>g.builds[u].find(p=>p.slot===k)).filter(Boolean).map(p=>scorePick(g,u,p));return{rows,title:pitchName(g.pitch[u]),total:tenth(rows.reduce((s,r)=>s+r.points,0))}}
+// Double: when the draft is over, the worst show of whoever won that round counts twice, unless it's at zero or below. row.twice: what that added.
+export function scoreBuild(g,u){const rows=boardOf(g.pitch[u]).map(k=>g.builds[u].find(p=>p.slot===k)).filter(Boolean).map(p=>scorePick(g,u,p));
+  if(g.phase==="over"&&g.double===u){const low=rows.reduce((a,b)=>b.points<a.points?b:a);if(low.points>0){low.twice=low.points;low.points=tenth(low.points*2)}}return{rows,title:pitchName(g.pitch[u]),total:tenth(rows.reduce((s,r)=>s+r.points,0))}}

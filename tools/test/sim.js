@@ -17,11 +17,11 @@ function brain(S){
       const all=[...v.map(([i,q])=>[[i],q]),...v.flatMap(([i,q],n)=>v.slice(n+1).map(([j,r])=>[[i,j],(q+r)/2+(P.isDuo(id,[i,j])&&Math.random()<cfg.sees?A.tune.duo:0)]))],worth=o=>o[1]+(s.f?p*Math.min(1,s.f)*(P.fitOf(g.pitch[u],id,"lead",o[0])):0);
       roles.set(k,s.cast==="any"?[[any(l)[0]],mean(v.map(y=>y[1]))]:s.cast==="first"?[[l[0][0]],v[0][1]]:all.reduce((a,b)=>worth(b)>worth(a)?b:a))}return roles.get(k)};
   // What a show adds in a slot, over what usually ends up there
-  const gain=(g,u,id,slot,x2,hid)=>{const s=S(u),big=s.big&&P.bigOf(g.pitch[u]).includes(slot),x=(big?A.tune.big:1)+(x2?1:0),usual=big?learn.big:learn.small;if(hid)return 7.2*x-usual+2;
+  const gain=(g,u,id,slot,hid)=>{const s=S(u),big=s.big&&P.bigOf(g.pitch[u]).includes(slot),x=big?A.tune.big:1,usual=big?learn.big:learn.small;if(hid)return 7.2*x-usual+2;
     const sp=A.cardOf(g,id),user=g.listOf(u),cast=slot==="lead"&&P.mainsOf(id).length?lead(g,u,id):null,v=(cast?cast[1]:know(g,u,id,slot))+A.powerOf(user,id)+(["signature","shared"].includes(sp.kind)?3:sp.kind==="nine"?2:A.VARIANTS[sp.kind]?.[2]||0);return s.q*(Math.max(0,v)*x*(sp.kind==="glitch"?1.08:1)-usual)+s.f*sees(g,u,id,slot,cast?.[0])*P.stampOf(g.pitch[u])+(s.f&&!s.nosteal?steal(g,u,id,slot,cast?.[0]):0)};
   // Taking a show from someone who bid on it. During the bidding they guess that whoever it fits will bid.
   const steal=(g,u,id,slot,ch)=>{if(g.solo||g.dark||g.k||(g.phase!=="bid"&&!g.bids?.length)||P.fitOf(g.pitch[u],id)>0||P.fitOf(g.pitch[u],id,slot,ch)>0)return 0;const on=g.order.filter(x=>x!==u&&(g.phase==="bid"||g.bids.some(b=>b.uid===x)));return Math.max(0,...on.map(x=>P.fitPoints(g.pitch[x],id)))*cfg.sees};
-  const use=(g,u,id,x2,hid)=>{const open=g.open(u);if(S(u).random)return[Math.random()*20,any(open)];if(S(u).fame)return[hid?0:12*fame(id)-6,any(open)];return open.map(k=>[gain(g,u,id,k,x2,hid),k]).sort((a,b)=>b[0]-a[0])[0]};
+  const use=(g,u,id,hid)=>{const open=g.open(u);if(S(u).random)return[Math.random()*20,any(open)];if(S(u).fame)return[hid?0:12*fame(id)-6,any(open)];return open.map(k=>[gain(g,u,id,k,hid),k]).sort((a,b)=>b[0]-a[0])[0]};
   const cast=(g,u,id,slot)=>slot==="lead"&&P.mainsOf(id).length?{ch:S(u).random||S(u).fame?[any(P.mainsOf(id))[0]]:lead(g,u,id)[0]}:{};return{use,cast}}
 export function game({n=2,strat,lists,past=[],seed=Math.random().toString(36),solo=false,me,events,pitch,seen=[],show}){
   lists??=solo?[...U].sort():[...U].sort(()=>Math.random()-.5).slice(0,n);const order=solo?["me"]:lists.map((_,i)=>"p"+i),S=u=>STR[strat[order.indexOf(u)]];
@@ -32,18 +32,18 @@ export function game({n=2,strat,lists,past=[],seed=Math.random().toString(36),so
     if(g.phase==="bid"){
       const left=8-g.cat,lim={};
       for(const u of order){const s=S(u),per=g.money[u]/left;if(s.random){lim[u]=Math.random()*per*2;continue}if(!s.bid){lim[u]=0;continue}
-        const x2=g.event==="double",best=g.dark?2:g.event==="heist"?8:show?Math.max(...g.ids.slice(0,-1).map(id=>B.use(g,u,id,x2)[0])):Math.max(learn.lose+1,B.use(g,u,g.ids[0],x2)[0]);
+        const best=g.dark?2:show?Math.max(...g.ids.slice(0,-1).map(id=>B.use(g,u,id)[0])):Math.max(learn.lose+1,B.use(g,u,g.ids[0])[0]);
         const lose=show?(()=>{const taken=new Set(order.filter(x=>x!==u).map(x=>g.ids.slice(0,-1).map(id=>[B.use(g,x,id)[0],id]).sort((a,b)=>b[0]-a[0])[0][1]));return Math.max(...g.ids.slice(0,-1).filter(id=>!taken.has(id)).map(id=>B.use(g,u,id)[0]))})():learn.lose;
         lim[u]=Math.min(Math.max(0,g.max(u)),1+Math.max(0,best-lose)*per/9*cfg.dollar*2*s.bid*(g.cat<3?s.early||1:1))}
       for(const u of order)if(S(u).push){const r=Math.max(...order.filter(x=>x!==u).map(x=>lim[x]));lim[u]=Math.min(g.max(u),Math.max(lim[u],r*S(u).push*(.6+.8*Math.random())))}
       const L=order.map(u=>[u,Math.floor(lim[u])]).filter(x=>x[1]>=1).sort((a,b)=>a[1]-b[1]||Math.random()-.5),bids=[];let c=0;info.second.push(L.filter(x=>x[1]>=4).length);
       L.forEach(([u,l],i)=>{const want=i===L.length-1&&L.length>1?L[i-1][1]+1:i===L.length-1?1:l;c=Math.min(g.max(u),Math.max(c+1,want));if(c>=1&&(!bids.length||c>bids.at(-1).c))bids.push({uid:u,c,at:now})});
       st.lots[g.key]={bids,sold:{n:String(bids.length),at:now}};if(!bids.length)info.none++;if(bids.length>1)info.wars++;info.bids.push(bids.at(-1)?.c||0);if(bids.length)info.wins[bids.at(-1).uid]++;info.secs+=(g.opens-g.since)/1000+7+Math.min(26,(bids.at(-1)?.c||0)*1.1);continue}
-    if(g.phase==="pick"){const u=g.uid,can=A.choices(g,u),x2=g.event==="double"&&!g.k,secret=id=>!g.heist&&(g.dark||id===g.ids.at(-1));
-      const l=can.map(id=>{const hid=secret(id),price=solo?A.owes(g,u,1,id):0;return[id,B.use(g,u,id,x2,hid),hid,price]}).map(([id,[v,k],hid,p])=>[id,v-(S(u).random?0:p*.35),k,hid]).sort((a,b)=>b[1]-a[1]),o=l[0];
+    if(g.phase==="pick"){const u=g.uid,can=A.choices(g,u),secret=id=>g.dark||id===g.ids.at(-1);
+      const l=can.map(id=>{const hid=secret(id),price=solo?A.owes(g,u,1,id):0;return[id,B.use(g,u,id,hid),hid,price]}).map(([id,[v,k],hid,p])=>[id,v-(S(u).random?0:p*.35),k,hid]).sort((a,b)=>b[1]-a[1]),o=l[0];
       if(!solo&&!g.k&&!g.heist&&!g.dark)info[o[0]===g.ids[0]?"kept":"switched"]++;if(!solo&&g.k&&!S(u).random&&!S(u).fame&&!g.event)to("lose",o[1]);
       st.left[`${g.key}_${g.k}`]={uid:u,id:o[0],at:now};if(!o[3])st.left[`${g.key}_${g.k}p`]={id:o[0],slot:o[2],at:now,...B.cast(g,u,o[0],o[2])};else info.mys++;info.secs+=g.k?9:14;continue}
-    if(g.phase==="place"){const slot=B.use(g,g.uid,g.id,g.event==="double"&&!g.k)[1];st.left[`${g.key}_${g.k}p`]={id:g.id,slot,at:now,...B.cast(g,g.uid,g.id,slot)};continue}
+    if(g.phase==="place"){const slot=B.use(g,g.uid,g.id)[1];st.left[`${g.key}_${g.k}p`]={id:g.id,slot,at:now,...B.cast(g,g.uid,g.id,slot)};continue}
     throw Error("phase "+g.phase)}
   throw Error("stuck")}
 export const totals=g=>g.order.map(u=>A.scoreBuild(g,u).total);
